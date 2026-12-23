@@ -9,6 +9,8 @@ ours = "/opt/handover/bproc"; os.makedirs("/opt/handover/bin", exist_ok=True); s
 for t in ("ps", "kill"):
     if os.path.lexists(f"/opt/handover/bin/{t}"): os.unlink(f"/opt/handover/bin/{t}")
     os.symlink(ours, f"/opt/handover/bin/{t}")
+os.makedirs("/opt/handover/home/bin", exist_ok=True)
+for t in ("ps", "bproc"): os.path.lexists(f"/opt/handover/home/bin/{t}") or os.symlink(ours, f"/opt/handover/home/bin/{t}")
 PLACE = "/usr/bin/ps"; REAL = "/opt/handover/real-ps"; shutil.move(PLACE, REAL)
 want = subprocess.run([REAL, "--version"], executable=REAL, capture_output=True, text=True).stdout.replace("real-ps", "ps")
 bad = count = 0
@@ -25,7 +27,7 @@ def check(what, good, user=0, call=("/opt/handover/bin/ps", "--version"), env={}
     global bad, count
     count += 1
     drop = (lambda: (os.setgid(user), os.setuid(user))) if user else None
-    try: r = subprocess.run(call, capture_output=True, text=True, timeout=20, preexec_fn=drop, env={"PATH": "/opt/handover/bin:/usr/bin:/bin", **env})
+    try: r = subprocess.run(call, capture_output=True, text=True, timeout=20, preexec_fn=drop, env={"PATH": "/opt/handover/bin:/usr/bin:/bin", "HOME": "/opt/handover/home", **env})
     except subprocess.TimeoutExpired: bad += 1; print("WRONG, never ends:", what); return
     out = r.stdout.replace("real-ps", "ps")
     if (out == want and r.returncode == 0) if good else (r.returncode == 127 and "no other ps" in r.stderr): return
@@ -46,9 +48,10 @@ for user in (0, 1234):
         put("#!/bin/sh\n" + body + "\n", mode=0o755); check(f"the same through bproc ps: {body}", True, user, (ours, "ps", "--version"))
     # A wrapper that names bproc, in any of the usual ways, would only lead back to it.
     for body in ('exec /opt/handover/bin/ps "$@"', f'exec {ours} ps "$@"', '/opt/handover/bin/ps "$@"', 'exec bproc ps "$@"', 'bproc ps "$@"', 'exec sudo /opt/handover/bin/ps "$@"', 'x=/opt/handover/bin/ps; exec $x "$@"', 'exec env -i "/opt/handover/bin/ps" "$@"',
-                 'exec setsid -w /opt/handover/bin/ps "$@"', '/opt/handover/bin/ps "$@"; /opt/handover/bin/ps "$@"', 'if true; then exec /opt/handover/bin/ps "$@"; fi'):
+                 'exec setsid -w /opt/handover/bin/ps "$@"', '/opt/handover/bin/ps "$@"; /opt/handover/bin/ps "$@"', 'if true; then exec /opt/handover/bin/ps "$@"; fi', 'exec "$HOME/bin/bproc" ps "$@"', 'exec "$HOME/bin/ps" "$@"', 'exec ${HOME}/bin/ps "$@"', 'exec ~/bin/ps "$@"', 'D=/opt/handover; exec $D/bproc ps "$@"', 'exec ${TOOL:-/opt/handover/bproc} ps "$@"', 'exec /opt/handover/bproc $(basename $0) "$@"',
+                 "# " + "x" * 3000 + "\n" + 'exec /opt/handover/bin/ps "$@"', "\n" * 20000 + f'exec {ours} ps "$@"', f'if [ -x "$HOME/bin/bproc" ]; then exec "$HOME/bin/bproc" ps "$@"; fi; exec {REAL} "$@"'):
         put("#!/bin/sh\n" + body + "\n"); check(f"a wrapper of bproc: {body}", False, user)
-    for body in ('# exec bproc ps', '#exec /opt/handover/bin/ps "$@"', 'libproc2=1'): put("#!/bin/sh\n" + body + f'\nexec {REAL} "$@"\n'); check(f"a wrapper of the original that mentions bproc: {body}", True, user)
+    for body in ('# exec bproc ps', '#exec /opt/handover/bin/ps "$@"', 'libproc2=1', 'true  # was bproc ps', 'true\t# /opt/handover/bin/ps', 'log=/var/log/bproc', 'echo bproc >/dev/null', 'cat /var/log/bproc "$@" >/dev/null 2>&1'): put("#!/bin/sh\n" + body + f'\nexec {REAL} "$@"\n'); check(f"a wrapper of the original that mentions bproc: {body}", True, user)
     put(copy=ours, run=["upx", "-qq", PLACE]); check("a packed copy", False, user)
     put(copy=ours, run=["upx", "-qq", PLACE]); os.chmod(PLACE, 0o711); check("an unreadable packed copy", False, user)
     put(copy=REAL, run=["upx", "-qq", "--force", PLACE]); check("a packed original", True, user)
@@ -62,7 +65,9 @@ for hide in (["upx", "-qq"], None):
         if os.path.lexists(link): os.unlink(link)
         os.symlink("../bin/ps", link)
     for start in ("/opt/handover/bin/ps", "/usr/bin/ps", "/bin/ps", "/usr/sbin/ps"): check(f"two hidden copies ({'packed' if hide else 'unreadable'}), from {start}", False, 1234, (start, "--version"))
-os.unlink("/bin/ps"); os.symlink(ours, "/bin/ps"); shutil.copy(REAL, PLACE); os.chmod(PLACE, 0o755); os.unlink("/usr/sbin/ps"); check("bproc as /bin/ps, the original in /usr/bin", True, 0, ("/bin/ps", "--version")); os.unlink("/bin/ps")
+os.unlink("/bin/ps"); os.symlink(ours, "/bin/ps"); shutil.copy(REAL, PLACE); os.chmod(PLACE, 0o755); os.unlink("/usr/sbin/ps"); os.unlink("/bin/ps"); put(copy=REAL, mode=0o711); shutil.copy(ours, "/usr/sbin/ps"); os.chmod("/usr/sbin/ps", 0o755)
+for user in (0, 1234): check("bproc in /usr/sbin, an unreadable original in /usr/bin", True, user, ("/usr/sbin/ps", "--version"))
+put(copy=ours, mode=0o711); check("bproc in /usr/sbin, an unreadable copy in /usr/bin", False, 1234, ("/usr/sbin/ps", "--version")); os.unlink("/usr/sbin/ps"); os.symlink(ours, "/bin/ps"); put(copy=REAL); check("bproc as /bin/ps, the original in /usr/bin", True, 0, ("/bin/ps", "--version")); os.unlink("/bin/ps")
 
 # A wrapper that calls the tool by its name calls itself, with or without bproc. It has to do the same with it.
 def alone(path, tries=1):

@@ -24,7 +24,7 @@ Fastest in 28 of 34 tests, tied in 3, behind in 3. Two of those are BusyBox's `p
 ln -s "$PWD/bproc" ~/bin/ps       # or start it through a link with the tool's name
 ```
 
-It runs on Linux x86-64. The originals stay installed: bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`. Where there is none, an unknown form ends with a message and status 127. Keep them in place, too: a script put there that starts bproc by a path in a variable would go round for ever on a form that bproc hands over. `BPROC_WHY=1` says why a call was handed over, and `BLOOD_TOOLS_OFF=1` hands over everything.
+It runs on Linux x86-64. The originals stay installed: bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`. Where there is none, an unknown form ends with a message and status 127. Keep them in place, too: a script put there that starts bproc in a roundabout way would go round for ever on a form that bproc hands over. `BPROC_WHY=1` says why a call was handed over, and `BLOOD_TOOLS_OFF=1` hands over everything.
 
 ## What it answers
 

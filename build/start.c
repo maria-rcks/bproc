@@ -76,25 +76,48 @@ static long head_of(const char *path, char *h, long size) {
 
 static int ours(const char *h, long n) { return n > 0 && holds(h, n, "blood-tool", sizeof "blood-tool"); }
 
-/* Whether a script leads to a Blood tool: by the program in its first line, by a path to one, or by the word
-   `bproc`, all outside of comments. */
+static int is_blank(char c) { return c == ' ' || c == '\t'; }
+
+static const char *home(void) {
+  for (char **v = environ; v && *v; v++) if (holds(*v, 5, "HOME=", 5)) return *v + 5;
+  return "";
+}
+
+/* Whether a script leads to a Blood tool: by the program in its first line, by a path to one, also from `$HOME`
+   or `~`, or by a call `bproc NAME` behind any path. Comments don't count. */
 static int script_for_us(const char *h, long n) {
   static char other[1024];
-  long at = 2;
-  while (at < n) {
-    if (h[at] == '\n') {
-      at++;
-      while (at < n && (h[at] == ' ' || h[at] == '\t')) at++;
-      if (at < n && h[at] == '#') while (at < n && h[at] != '\n') at++;
+  char word[512];
+  long first = 2;
+  while (first < n && h[first] != '\n') first++;
+  for (long at = 2; at < n;) {
+    if (h[at] == '#' && (is_blank(h[at - 1]) || h[at - 1] == '\n')) {
+      while (at < n && h[at] != '\n') at++;
       continue;
     }
-    char word[256];
-    long k = 0;
-    while (at + k < n && k < 255 && (letter(h[at + k]) || holds("/.-+@%:,", 8, h + at + k, 1))) { word[k] = h[at + k]; k++; }
+    long from = at, k = 0, base_at = 0;
+    while (at < n && (letter(h[at]) || holds("/.-+@%:,", 8, h + at, 1))) at++;
+    if (at == from) { at++; continue; }
+    /* Where a path begins: `~/x`, `$HOME/x`, `${HOME}/x`. */
+    long p = from;
+    int at_home = 0;
+    if (h[from] == '/' && h[from - 1] == '~') at_home = 1;
+    if (h[from] == '/' && from >= 7 && holds(h + from - 7, 7, "${HOME}", 7)) at_home = 1;
+    if (at - from > 5 && h[from - 1] == '$' && holds(h + from, 5, "HOME/", 5)) { at_home = 1; p = from + 4; }
+    if (at_home) for (const char *c = home(); *c && k < 250; c++) word[k++] = *c;
+    for (long c = p; c < at && k < 511; c++) word[k++] = h[c];
     word[k] = 0;
-    if (k == 5 && holds(word, 5, "bproc", 5)) return 1;
     if (word[0] == '/' && ours(other, head_of(word, other, sizeof other))) return 1;
-    at += k ? k : 1;
+    for (long c = from; c < at; c++) if (h[c] == '/') base_at = c + 1 - from;
+    if (at - from - base_at != 5 || !holds(h + from + base_at, 5, "bproc", 5)) continue;
+    /* `#!/usr/bin/env bproc` */
+    if (at <= first) return 1;
+    /* `bproc ps`, or `bproc $NAME`, but not `--log /var/log/bproc "$@"`. */
+    long next = at;
+    while (next < n && (is_blank(h[next]) || h[next] == '"' || h[next] == '\'' || h[next] == '}')) next++;
+    for (k = 0; next + k < n && k < 30 && letter(h[next + k]); k++) word[k] = h[next + k];
+    word[k] = 0;
+    if (next > at && (is_tool(word) || (next + 1 < n && h[next] == '$' && h[next + 1] != '@' && h[next + 1] != '*'))) return 1;
   }
   return 0;
 }
@@ -125,13 +148,18 @@ static void place(char *path, const char *dir, const char *tool) {
    A script that calls the tool by its name calls itself, with or without us. That is its own affair. */
 static int find(const char *tool, const char *self, int from, char *path) {
   static const char *const dirs[] = {"/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"};
-  static char h[1024];
+  /* The mark is at the start. A script is read whole, up to this size. */
+  static char h[65536];
   struct file me = {0, 0}, at[4];
   long size = 0;
   int mine = 4;
   while (tool[size]) size++;
   if (size == 0 || size > 100) return -1;
-  int known = self && *self && look(self, &me);
+  int known = self && *self && look(self, &me), hidden = 0;
+  if (known) {
+    long n = head_of(self, h, 1024);
+    hidden = !ours(h, n);
+  }
   for (int i = 0; i < 4; i++) {
     place(path, dirs[i], tool);
     if (!look(path, &at[i])) at[i].device = at[i].number = 0;
@@ -143,12 +171,13 @@ static int find(const char *tool, const char *self, int from, char *path) {
     for (int j = 0; j < i; j++) skip |= same(&at[i], &at[j]);
     if (skip) continue;
     place(path, dirs[i], tool);
-    long n = head_of(path, h, sizeof h);
+    long n = head_of(path, h, 1024);
     if (ours(h, n)) continue;
     if (n >= 64 && h[0] == 127 && h[1] == 'E' && *(ul *)(h + 24) == (ul)kit_start) continue;
-    if (n > 2 && h[0] == '#' && h[1] == '!' && script_for_us(h, n)) continue;
-    /* Two hidden copies could start each other: from the second there is no way back to the first. */
-    if (mine < 4 && i < mine && (n < 0 || holds(h, n, "UPX!", 4))) continue;
+    if (n > 2 && h[0] == '#' && h[1] == '!' && script_for_us(h, head_of(path, h, sizeof h))) continue;
+    /* Two copies that hide what they are could start each other. So when this file is such a one, there is no
+       way back to one before it. */
+    if (hidden && i < mine && mine < 4 && (n < 0 || holds(h, n, "UPX!", 4))) continue;
     if (call3(21, path, (void *)1, 0) == 0) return i;
   }
   return -1;
