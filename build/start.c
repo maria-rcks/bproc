@@ -138,6 +138,37 @@ static void place(char *path, const char *dir, const char *tool) {
   while ((*path++ = *tool++)) {}
 }
 
+/* The folders where an original may be: the usual ones, those of other systems, and then whatever `PATH` names
+   in full. Writes the path of `tool` in the folder `i`, and returns 0 behind the last one. */
+enum { PLACES = 64, LONG = 600 };
+static int candidate(int i, const char *tool, char *path) {
+  static const char *const dirs[] = {"/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/", "/usr/local/sbin/", "/usr/local/bin/", "/run/wrappers/bin/", "/run/current-system/sw/bin/", "/nix/var/nix/profiles/default/bin/"};
+  int fixed = sizeof dirs / sizeof *dirs;
+  if (i < fixed) { place(path, dirs[i], tool); return 1; }
+  const char *p = "";
+  for (char **v = environ; v && *v; v++) if (holds(*v, 5, "PATH=", 5)) { p = *v + 5; break; }
+  for (i -= fixed; *p; i--) {
+    long n = 0;
+    while (p[n] && p[n] != ':') n++;
+    if (i == 0) {
+      path[0] = 0;
+      if (p[0] == '/' && n < LONG - 110) {
+        for (long k = 0; k < n; k++) path[k] = p[k];
+        path[n] = '/';
+        place(path + n + 1, "", tool);
+      }
+      return 1;
+    }
+    p += n + (p[n] == ':');
+  }
+  return 0;
+}
+
+/* Whether these first bytes of a file say that it is one of us. */
+static int one_of_us(const char *h, long n) {
+  return ours(h, n) || (n >= 64 && h[0] == 127 && h[1] == 'E' && *(ul *)(h + 24) == (ul)kit_start);
+}
+
 /* Finds the original called `tool` after the first `from` places, and writes its path. Returns the number of
    its place, or -1.
 
@@ -147,12 +178,11 @@ static void place(char *path, const char *dir, const char *tool) {
 
    A script that calls the tool by its name calls itself, with or without us. That is its own affair. */
 static int find(const char *tool, const char *self, int from, char *path) {
-  static const char *const dirs[] = {"/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"};
   /* The mark is at the start. A script is read whole, up to this size. */
   static char h[65536];
-  struct file me = {0, 0}, at[4];
+  struct file me = {0, 0}, at[PLACES];
   long size = 0;
-  int mine = 4;
+  int mine = PLACES, all = 0;
   while (tool[size]) size++;
   if (size == 0 || size > 100) return -1;
   int known = self && *self && look(self, &me), hidden = 0;
@@ -160,37 +190,47 @@ static int find(const char *tool, const char *self, int from, char *path) {
     long n = head_of(self, h, 1024);
     hidden = !ours(h, n);
   }
-  for (int i = 0; i < 4; i++) {
-    place(path, dirs[i], tool);
-    if (!look(path, &at[i])) at[i].device = at[i].number = 0;
-    if (known && same(&at[i], &me) && i < mine) mine = i;
+  for (; all < PLACES && candidate(all, tool, path); all++) {
+    if (!look(path, &at[all])) at[all].device = at[all].number = 0;
+    if (known && same(&at[all], &me) && all < mine) mine = all;
   }
-  for (int i = from; i < 4; i++) {
+  for (int i = from; i < all; i++) {
     /* Nothing there, this very file, or one that had its turn under another path. */
     int skip = !at[i].number || (known && same(&at[i], &me));
     for (int j = 0; j < i; j++) skip |= same(&at[i], &at[j]);
     if (skip) continue;
-    place(path, dirs[i], tool);
+    candidate(i, tool, path);
     long n = head_of(path, h, 1024);
-    if (ours(h, n)) continue;
-    if (n >= 64 && h[0] == 127 && h[1] == 'E' && *(ul *)(h + 24) == (ul)kit_start) continue;
+    if (one_of_us(h, n)) continue;
     if (n > 2 && h[0] == '#' && h[1] == '!' && script_for_us(h, head_of(path, h, sizeof h))) continue;
     /* Two copies that hide what they are could start each other. So when this file is such a one, there is no
        way back to one before it. */
-    if (hidden && i < mine && mine < 4 && (n < 0 || holds(h, n, "UPX!", 4))) continue;
+    if (hidden && i < mine && mine < PLACES && (n < 0 || holds(h, n, "UPX!", 4))) continue;
     if (call3(21, path, (void *)1, 0) == 0) return i;
   }
   return -1;
 }
 
+/* Whether anything called `tool` is there that isn't surely one of us: also a script that names us, and a file
+   that can't be read or run. What bproc only does on a system without an original is not for such a one. */
 int bproc_has_original(const char *tool, const char *self) {
-  char path[128];
-  return find(tool, self, 0, path) >= 0;
+  static char h[1024];
+  char path[LONG];
+  struct file me = {0, 0}, it;
+  long size = 0;
+  while (tool[size]) size++;
+  if (size == 0 || size > 100) return 1;
+  int known = self && *self && look(self, &me);
+  for (int i = 0; candidate(i, tool, path); i++) {
+    if (!look(path, &it) || (known && same(&it, &me))) continue;
+    if (!one_of_us(h, head_of(path, h, sizeof h))) return 1;
+  }
+  return 0;
 }
 
 /* Becomes the original called `tool`, always by its full path, or returns when there is none. */
 void bproc_hand_over(const char *tool, char **argv, const char *self) {
-  char path[128];
+  char path[LONG];
   for (int i = find(tool, self, 0, path); i >= 0; i = find(tool, self, i + 1, path)) call3(59, path, argv, environ);
 }
 

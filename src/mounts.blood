@@ -43,9 +43,11 @@ pub struct Wish {
     move_it: bool
     /// `nofail`: a disk that is missing is no failure.
     soft: bool
+    /// `-w`: never read-only instead.
+    firm: bool
 }
 
-pub fn Wish.new() -> Wish { Wish { flags: 0, set: 0, clear: 0, spread: 0, spread_all: false, own: [], remount: false, bind: false, recursive: false, move_it: false, soft: false } }
+pub fn Wish.new() -> Wish { Wish { flags: 0, set: 0, clear: 0, spread: 0, spread_all: false, own: [], remount: false, bind: false, recursive: false, move_it: false, soft: false, firm: false } }
 
 priv fn Wish.put(mut w: Wish, bit: u64, on: bool, flag: u64) {
     if on { w.set = w.set | bit; w.clear = w.clear & ~bit; w.flags = w.flags | flag } else { w.clear = w.clear | bit; w.set = w.set & ~bit; w.flags = w.flags & ~flag }
@@ -118,6 +120,7 @@ pub fn Wish.propagation(mut w: Wish, o: [u8]) -> bool {
 
 /// The same, with a file system that nobody can write to, for a disk that is write-protected.
 pub fn Wish.guarded(w: Wish) -> Option<Wish> {
+    if w.firm { return .None }
     for o in w.own { if same(o, b"ro") { return .None } }
     let x = w.clone()
     x.own = []
@@ -340,7 +343,7 @@ pub fn real_path(path: [u8]) -> std.bytes.Bytes needs { Sys, Mounts } {
 // The table.
 
 /// One line of `/proc/self/mountinfo`, as text.
-pub struct Mounted { number: std.bytes.Bytes, root: std.bytes.Bytes, to: std.bytes.Bytes, kind: std.bytes.Bytes, from: std.bytes.Bytes, options: std.bytes.Bytes }
+pub struct Mounted { id: u64, parent: u64, shared: bool, number: std.bytes.Bytes, root: std.bytes.Bytes, to: std.bytes.Bytes, kind: std.bytes.Bytes, from: std.bytes.Bytes, options: std.bytes.Bytes }
 
 /// The mount table, or `None` without `/proc`.
 pub fn mounted() -> Option<Vec<Mounted>> needs { Sys } {
@@ -363,8 +366,12 @@ pub fn mounted() -> Option<Vec<Mounted>> needs { Sys } {
         let dash: u64 = 6
         while dash < words.len() && !same(d[words[dash].0..words[dash].1], b"-") { dash += 1 }
         if dash + 3 >= words.len() { continue }
+        let k0 = words[0].0
+        let k1 = words[1].0
+        let shared = false
+        for n in 6..dash { if starts(d[words[n].0..words[n].1], b"shared:") { shared = true } }
         all.push(Mounted {
-            number: own(d[words[2].0..words[2].1]), root: unescaped(d[words[3].0..words[3].1]),
+            id: take_u64(d, mut k0), parent: take_u64(d, mut k1), shared, number: own(d[words[2].0..words[2].1]), root: unescaped(d[words[3].0..words[3].1]),
             to: unescaped(d[words[4].0..words[4].1]), kind: own(d[words[dash + 1].0..words[dash + 1].1]),
             from: unescaped(d[words[dash + 2].0..words[dash + 2].1]), options: merged(d[words[5].0..words[5].1], d[words[dash + 3].0..words[dash + 3].1]),
         })

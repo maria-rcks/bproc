@@ -46,8 +46,11 @@ pub fn mount(mut c: Ctx) -> bool needs { Sys, Mounts } {
         return remount(mut c, a, to)
     }
     let from = a.places[0].clone()
-    if alone && starts(a.kinds, b"no") { return c.pass(b"a choice of file systems; name one with -t") }
-    if alone && !w.remount && w.spread == 0 && !w.move_it && !w.recursive { let _ = attach(mut c, from, to, a.kinds, w, a.loud, true); return true }
+    if alone && !w.remount && w.spread == 0 && !w.move_it && !w.recursive {
+        let .Some(p) = plan(mut c, from, to, a.kinds, w) else { return false }
+        let _ = attach(mut c, p, a.loud, true)
+        return true
+    }
     if w.remount {
         if w.spread != 0 || a.kinds.len() > 0 { return c.pass(b"this mixture of operations") }
         if !w.bind { w.writable() }
@@ -164,7 +167,7 @@ pub fn source_is_plain(kind: [u8]) -> bool {
 }
 
 /// Whether `/sbin/mount.KIND` or its like is there.
-priv fn helper(what: [u8], kind: [u8]) -> bool needs { Sys } {
+pub fn helper(what: [u8], kind: [u8]) -> bool needs { Sys } {
     for dir in ["/sbin/", "/sbin/fs.d/", "/sbin/fs/", "/usr/sbin/"] {
         let p = own(dir)
         p.push_bytes(what)
@@ -225,7 +228,7 @@ pub fn Ask.read(mut a: Ask, words: Vec<std.bytes.Bytes>) -> bool {
                 'v' => a.loud = true
                 'a' => a.every = true
                 'r' => { a.options = true; let _ = a.wish.add(b"ro") }
-                'w' => { a.options = true; let _ = a.wish.add(b"rw") }
+                'w' => { a.options = true; let _ = a.wish.add(b"rw"); a.wish.firm = true }
                 'B' => { a.options = true; let _ = a.wish.add(b"bind") }
                 'R' => { a.options = true; let _ = a.wish.add(b"rbind") }
                 'M' => { a.options = true; let _ = a.wish.add(b"move") }
@@ -359,6 +362,7 @@ pub fn umount(mut c: Ctx) -> bool needs { Sys, Mounts } {
     if !alone && user_table() { return c.pass(b"mounts with notes in /run/mount/utab") }
     let root = Sys.sys_geteuid() == 0
     if !root && has_original(c.tool) { return c.pass(b"an ordinary user") }
+    if alone { for p in places { if is_tag(p) { return c.pass(b"a disk by its label or number") } } }
     if deep { return umount_deep(mut c, places, flags) }
     // Before anything is done: is there a device, or a file system with a helper program?
     let table = mounted()

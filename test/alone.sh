@@ -79,8 +79,9 @@ for kernel in new old; do
   in_there 1 "mount: /mnt: can't find in /etc/fstab." 'c mount /mnt'
   in_there 32 'mount: /mnt: special device /dev/x does not exist.' 'c mount /dev/x /mnt'
   in_there 1 "mount: /mnt: can't find LABEL=no." 'c mount LABEL=no /mnt'
-  in_there 0 'tmpfs' 'echo "t /mnt tmpfs size=1m 0 0" > /alone/etc/fstab; c mount -a && grep " /alone/mnt " /proc/self/mountinfo; r=$?; c umount /mnt; exit $r'
-  in_there 0 '/mnt                     : successfully mounted' 'echo "t /mnt tmpfs nofail 0 0" > /alone/etc/fstab; c mount -av; r=$?; c umount /mnt; exit $r'
+  in_there 0 'tmpfs' 'echo "t /mnt tmpfs size=1m 0 0" > /alone/etc/fstab; c mount -t proc proc /proc; c mount -a && grep " /alone/mnt " /proc/self/mountinfo; r=$?; c umount /mnt; c umount /proc; exit $r'
+  in_there 0 '/mnt                     : successfully mounted' 'echo "t /mnt tmpfs nofail 0 0" > /alone/etc/fstab; c mount -t proc proc /proc; c mount -av; r=$?; c umount /mnt; c umount /proc; exit $r'
+  in_there 127 "/proc/self/mountinfo can't be read" 'echo "t /mnt tmpfs size=1m 0 0" > /alone/etc/fstab; c mount -a'
   for disk in "ext4 mke2fs -q -t ext4 -L THUMB" "vfat mkfs.vfat -n THUMB"; do
     kind=${disk%% *}; truncate -s 40M "$w/disk"; ${disk#* } "$w/disk" >/dev/null
     in_there 0 " $kind /dev/usb" "l=\$(losetup -f --show /alone/disk); mkdir -p /alone/dev; rm -f /alone/dev/usb; mknod /alone/dev/usb b 7 \${l#/dev/loop}; c mount /dev/usb /mnt && grep ' /alone/mnt ' /proc/self/mountinfo; r=\$?; c umount /mnt; losetup -d \$l; exit \$r"

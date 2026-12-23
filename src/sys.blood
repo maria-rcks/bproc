@@ -4,6 +4,7 @@ namespace bproc
 @target(os: "linux")
 pub shareable extern service Sys {
     fn sys_read(fd: i32, mut buf: [u8]) -> i64 = "read";
+    fn sys_seek(fd: i32, off: i64, whence: i32) -> i64 = "lseek";
     fn sys_pread(fd: i32, mut buf: [u8], at: i64) -> i64 = "pread";
     fn sys_write(fd: i32, buf: [u8]) -> i64 = "write";
     fn sys_openat(dir: i32, @ptr path: [u8], flags: i32, ...mode: u32) -> i32 = "openat";

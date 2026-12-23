@@ -19,15 +19,15 @@
 
 `mount` and `umount` need nothing else on the machine: no `/proc`, no originals, and no newer mount calls in the kernel. There bproc also words the errors itself.
 
-**Where there is no original,** they do more, because nobody else can:
+**Where there is no original,** they do more, because nobody else can. There they refuse, with status 127 and a sentence, whatever isn't certain, before anything is mounted: too little can be put right, but a member of a RAID that is mounted for writing is lost.
 
-- a disk without `-t`, or with `-t auto` or a list: ext2, ext3, ext4, FAT, exFAT, XFS, Btrfs, SquashFS and ISO 9660 are recognised by their first bytes, and NTFS, which is untested. A disk that shows more than one of them, or is part of something larger (LUKS, LVM, swap), is refused.
-- `LABEL=`, `UUID=`, `-L` and `-U`, by the links in `/dev/disk` or by looking at every disk in `/dev`
-- `/etc/fstab`: `mount PLACE`, `mount SOURCE` and `mount -a`, with `-v` and `-o`, `noauto`, `nofail`, `user` and the like
-- `umount -a`, `umount -R` and `umount SOURCE`
-- `/dev/root` in the list appears by its real name
+- A disk without `-t`, or with `-t auto`: only ext2, ext3, ext4 and FAT, and only when nothing else shows on it. Refused are signs of RAID, LVM, LUKS, BitLocker, swap or ZFS, two file systems on one disk, anything but zeros behind the file system, and a disk that another device is built on.
+- `LABEL=` and `UUID=`, `-L` and `-U`: every disk in `/dev` is looked at. Two of one name are refused.
+- `/etc/fstab`: `mount PLACE`, `mount SOURCE` and `mount -a`, with `-v` and `-o`, `noauto`, `nofail`, `user` and the like. A damaged line, an option it doesn't know, all of those with `X-` and `x-` among them, or `-t` beside it are refused, and then nothing at all is mounted. `mount -a` needs `/proc`.
+- `umount SOURCE`, and `umount -a` and `umount -R` when no mount lies over another, was moved, or is shared.
+- `/dev/root` in the list appears by its real name.
 
-Not even there: files as disks, `PARTUUID=` and `PARTLABEL=`, `mount -a` with `-t`, `-O` or `-F`, helper programs, RAID that keeps its mark at the end of the disk. A folder that is bound in fstab is bound again by `mount -a` when something was mounted over its source since. `BPROC_ALONE=1` makes bproc act like this beside an original; it's meant for the tests.
+An original counts as there when anything of its name is in the usual folders, in those of NixOS, in `/usr/local`, or in `PATH`, even a script or a file that can't be read.
 
 `pkill` and `kill` can't be taken back. A pattern that might match more here than in the original goes to the original, before anything was sent.
 

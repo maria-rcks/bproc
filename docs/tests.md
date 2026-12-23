@@ -15,7 +15,8 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 |---|---|
 | `test/same.py`: 4,470 calls in several languages and widths, output, errors and status | no difference in the 3,170 answered here, except that a share of the processor may move between two calls |
 | `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in the last 1,962 steps: output, status and mount table |
-| `test/disks.py`: what `mount` and `umount` do without an original, beside the original: 17 kinds of disks, labels, fixed and random fstabs, `-a`, `-R` | 5,046 of 5,048 steps the same; the two others are a bound folder over whose source something was mounted since |
+| `test/disks.py`: what `mount` and `umount` do without an original, beside the original: disks, labels, fixed and random fstabs, `-a`, `-R` | 1,092 of 1,092 steps the same, 268 refused |
+| The same, with 167 rows that have to be refused: members of RAID and LVM, two disks of one name, damaged fstabs, mounts over each other; and an original in 7 other folders, in 6 forms | 167 of 167 refused, 42 of 42 |
 | `test/fuzz.py pgrep`, random patterns | no difference in 11,061 |
 | `test/fuzz.py ps`, random options | 4 kinds of difference in more than 240,000 calls, all fixed or handed over; none in the 15,275 since the last fix |
 | `test/kills.py`: real signals to made-up processes, 230 fixed calls and random ones, with signals in every place and spelling, in five languages and with command lines past 128 KiB | the same processes got the same signal in all 1,338 calls of the last run |
@@ -24,7 +25,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 | `test/top.py`: `top -b` on a made-up `/proc`, in which every number is chosen: fixed and random processes, one frame and two | no difference in 2,289 runs with three seeds, 2,094 of them answered here |
 | `test/logins.py`: which sessions of systemd `uptime` counts | 30 of 30 |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 105 of 105, in three crowds |
-| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there, also from fstab, by label and by the look of the disk | 81 of 81, with musl and with blibc |
+| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there, also from fstab, by label and by the look of the disk | 83 of 83, with musl and with blibc |
 | `test/edges.py`: pipes nobody reads, a full disk, few open files, threads instead of processes | no difference in 279 calls, 154 of them answered here |
 | `test/handover.py`: the original as a program, a wrapper, packed or unreadable; copies, links and scripts of bproc in its place; wrappers that call themselves, compared with a system without bproc; calls inside each other up to 260 deep | 298 of 298, with musl and with blibc |
 | `test/old-cpu.sh`: a processor without AVX2, where the originals run | 10 of 10 |
