@@ -13,6 +13,8 @@ struct Rule {
     named_valued: str
     /// Letters that end the call right where they stand, such as `-V`.
     ends: str
+    /// Letters that may have a value of their own right behind them.
+    maybe: str
     /// How it ends after a wrong call.
     status: u8
 }
@@ -21,15 +23,15 @@ struct Rule {
 struct Taken { letters: std.bytes.Bytes, values: Vec<std.bytes.Bytes>, free: Vec<std.bytes.Bytes>, wrong: std.bytes.Bytes, ended: bool }
 
 priv fn rule_of(tool: [u8]) -> Option<Rule> {
-    if same(tool, b"pgrep") { return .Some(Rule { known: "acdfghilnorstuvwxAFGHLOPUV", valued: "dgrstuFGOPU", names: " cgroup count delimiter echo euid exact full group help ignore-ancestors ignore-case inverse lightweight list-full list-name logpidfile newest ns nslist older oldest parent pgroup pidfile queue require-handler runstates session signal terminal uid version ", named_valued: " cgroup delimiter euid group ns nslist older parent pgroup pidfile queue runstates session signal terminal uid ", ends: "hV", status: 2 }) }
-    if same(tool, b"free") { return .Some(Rule { known: "bcghklmstvwLV", valued: "cs", names: " bytes committed count gibi giga help human kibi kilo line lohi mebi mega pebi peta seconds si tebi tera total version wide ", named_valued: " count seconds ", ends: "V", status: 1 }) }
-    if same(tool, b"uptime") { return .Some(Rule { known: "hpsV", valued: "", names: " help pretty since version ", named_valued: " ", ends: "hsV", status: 1 }) }
-    if same(tool, b"ss") { return .Some(Rule { known: "abdefhilmnoprstuvwxzABDEFHKMNOQSTVZ046", valued: "fADFN", names: " all bound-inactive bpf bpf-map-id bpf-maps cgroup context contexts dccp diag events extended family filter help inet-sockopt info ipv4 ipv6 kill listening memory mptcp net no-header no-queues numeric oneline options packet processes query raw resolve sctp socket summary tcp threads tipc tipcinfo tos udp unix version vsock xdp ", named_valued: " bpf-map-id diag family filter net query socket ", ends: "hV", status: 255 }) }
-    if same(tool, b"top") { return .Some(Rule { known: "bcdehinopsuwEHOSUV1", valued: "denopuEU", names: " accum-time-toggle batch batch-mode cmdline-toggle delay filter-any-user filter-only-euser help idle-toggle iterations list-fields pid scale-summary-mem scale-task-mem secure-mode single-cpu-toggle sort-override threads-show version width ", named_valued: " delay filter-any-user filter-only-euser iterations pid scale-summary-mem scale-task-mem sort-override ", ends: "hOV", status: 1 }) }
+    if same(tool, b"pgrep") { return .Some(Rule { known: "acdfghilnorstuvwxAFGHLOPUV", valued: "dgrstuFGOPU", names: " cgroup count delimiter echo euid exact full group help ignore-ancestors ignore-case inverse lightweight list-full list-name logpidfile newest ns nslist older oldest parent pgroup pidfile queue require-handler runstates session signal terminal uid version ", named_valued: " cgroup delimiter euid group ns nslist older parent pgroup pidfile queue runstates session signal terminal uid ", ends: "hV", maybe: "", status: 2 }) }
+    if same(tool, b"free") { return .Some(Rule { known: "bcghklmstvwLV", valued: "cs", names: " bytes committed count gibi giga help human kibi kilo line lohi mebi mega pebi peta seconds si tebi tera total version wide ", named_valued: " count seconds ", ends: "V", maybe: "", status: 1 }) }
+    if same(tool, b"uptime") { return .Some(Rule { known: "hpsV", valued: "", names: " help pretty since version ", named_valued: " ", ends: "hsV", maybe: "", status: 1 }) }
+    if same(tool, b"ss") { return .Some(Rule { known: "abdefhilmnoprstuvwxzABDEFHKMNOQSTVZ046", valued: "fADFN", names: " all bound-inactive bpf bpf-map-id bpf-maps cgroup context contexts dccp diag events extended family filter help inet-sockopt info ipv4 ipv6 kill listening memory mptcp net no-header no-queues numeric oneline options packet processes query raw resolve sctp socket summary tcp threads tipc tipcinfo tos udp unix version vsock xdp ", named_valued: " bpf-map-id diag family filter net query socket ", ends: "hVvzZ", maybe: "", status: 255 }) }
+    if same(tool, b"top") { return .Some(Rule { known: "bcdehinopsuwEHOSUV1", valued: "denopuEU", names: " accum-time-toggle batch batch-mode cmdline-toggle delay filter-any-user filter-only-euser help idle-toggle iterations list-fields pid scale-summary-mem scale-task-mem secure-mode single-cpu-toggle sort-override threads-show version width ", named_valued: " delay filter-any-user filter-only-euser iterations pid scale-summary-mem scale-task-mem sort-override ", ends: "hOV", maybe: "", status: 1 }) }
     // What can't be taken back. These rules only end a call, and nobody is hit by it.
-    if same(tool, b"pkill") { return .Some(Rule { known: "cefghinoqrstuxAFGHLOPUV", valued: "gqrstuFGOPU", names: " cgroup count delimiter echo euid exact full group help ignore-ancestors ignore-case inverse lightweight list-full list-name logpidfile newest ns nslist older oldest parent pgroup pidfile queue require-handler runstates session signal terminal uid version ", named_valued: " cgroup delimiter euid group ns nslist older parent pgroup pidfile queue runstates session signal terminal uid ", ends: "hV", status: 2 }) }
-    if same(tool, b"mount") { return .Some(Rule { known: "acfhilmnorstvwBFLMNORTUV", valued: "otLNOTU", names: " all bind fake fork fs fstab help internal-only label make- make-private make-rprivate make-rshared make-rslave make-runbindable make-shared make-slave make-unbindable map-groups map-users mkdir move namespace no-canonicalize no-mtab onlyonce options options-mode options-source options-source-force rbind read-only read-write rw show-labels source target target-prefix test-opts types uuid verbose version ", named_valued: " fs fstab label map-groups map-users namespace options options-mode options-source source target target-prefix test-opts types uuid ", ends: "hV", status: 1 }) }
-    if same(tool, b"umount") { return .Some(Rule { known: "acdfhilnqrtvANORV", valued: "tNO", names: " all all-targets detach-loop fake force help internal-only lazy namespace no-canonicalize no-mtab quiet read-only recursive test-opts types verbose version ", named_valued: " namespace test-opts types ", ends: "hV", status: 1 }) }
+    if same(tool, b"pkill") { return .Some(Rule { known: "cefghinoqrstuxAFGHLOPUV", valued: "gqrstuFGOPU", names: " cgroup count delimiter echo euid exact full group help ignore-ancestors ignore-case inverse lightweight list-full list-name logpidfile newest ns nslist older oldest parent pgroup pidfile queue require-handler runstates session signal terminal uid version ", named_valued: " cgroup delimiter euid group ns nslist older parent pgroup pidfile queue runstates session signal terminal uid ", ends: "hV", maybe: "", status: 2 }) }
+    if same(tool, b"mount") { return .Some(Rule { known: "acfhilmnorstvwBFLMNORTUV", valued: "otLNOTU", names: " all bind fake fork fs fstab help internal-only label make- make-private make-rprivate make-rshared make-rslave make-runbindable make-shared make-slave make-unbindable map-groups map-users mkdir move namespace no-canonicalize no-mtab onlyonce options options-mode options-source options-source-force rbind read-only read-write ro rw show-labels source target target-prefix test-opts types uuid verbose version ", named_valued: " fs fstab label map-groups map-users namespace options options-mode options-source source target target-prefix test-opts types uuid ", ends: "hV", maybe: "m", status: 1 }) }
+    if same(tool, b"umount") { return .Some(Rule { known: "acdfhilnqrtvANORV", valued: "tNO", names: " all all-targets detach-loop fake force help internal-only lazy namespace no-canonicalize no-mtab quiet read-only recursive test-opts types verbose version ", named_valued: " namespace test-opts types ", ends: "hV", maybe: "", status: 1 }) }
     .None
 }
 
@@ -87,6 +89,8 @@ priv fn take_apart(words: Vec<std.bytes.Bytes>, r: Rule) -> Taken {
             k += 1
             if !has_byte(r.known, b) { t.wrong = quoted("invalid option -- '", [b], "'"); return t }
             if has_byte(r.ends, b) { t.ended = true; return t }
+            // What stands right behind it may be its value, which it doesn't need.
+            if has_byte(r.maybe, b) && k < d.len() { t.ended = true; return t }
             t.letters.push_byte(b)
             if !has_byte(r.valued, b) { t.values.push(own(b"")); continue }
             if k < d.len() { t.values.push(own(d[k..])); k = d.len(); continue }
@@ -155,23 +159,27 @@ pub fn wrong_call(c: Ctx) -> Option<(u8, std.bytes.Bytes)> needs { Sys } {
     let t = take_apart(words, r)
     if t.ended { return .None }
     if t.wrong.len() > 0 { return .Some((r.status, t.wrong.clone())) }
-    let m = if same(tool, b"pgrep") || same(tool, b"pkill") { wrong_pgrep(t) } else if same(tool, b"mount") { own(if t.free.len() > 2 { "bad usage" } else { "" }) } else if same(tool, b"umount") { own(if t.free.len() == 0 && t.letters.len() == 0 { "bad usage" } else { "" }) } else if same(tool, b"free") { wrong_free(t) } else if same(tool, b"uptime") && t.free.len() > 0 { own(b"bad usage") } else { own(b"") }
+    let m = if same(tool, b"pgrep") || same(tool, b"pkill") { wrong_pgrep(t) } else if same(tool, b"mount") { own(if t.free.len() > 2 && !has_byte(t.letters, 'a') && !has_byte(t.letters, '-') { "bad usage" } else { "" }) } else if same(tool, b"umount") { own(if t.free.len() == 0 && t.letters.len() == 0 { "bad usage" } else { "" }) } else if same(tool, b"free") { wrong_free(t) } else if same(tool, b"uptime") && t.free.len() > 0 { own(b"bad usage") } else { own(b"") }
     if m.len() > 0 { .Some((r.status, m)) } else { .None }
 }
 
 priv fn wrong_pgrep(t: Taken) -> std.bytes.Bytes needs { Sys } {
     let bare = true
+    let whole = false
     for k in 0..t.letters.len() {
         let b = t.letters.view_of()[k]
         let v: [u8] = t.values[k].view_of()
         // A file that doesn't hold a number ends the call in another way.
         if b is 'F' | '-' { return own(b"") }
+        if b == 'x' { whole = true }
         if !(b is 'a' | 'c' | 'd' | 'e' | 'f' | 'i' | 'l' | 'w' | 'x') { bare = false }
         if b is 'P' | 'g' | 's' && v.len() > 0 && is_letter(v[0]) { return quoted("not a number: ", v, "") }
         if b is 'u' | 'U' | 'G' && unknown_name(v, b == 'G') { return quoted(if b == 'G' { "invalid group name: " } else { "invalid user name: " }, v, "") }
     }
     if t.free.len() > 1 { return own(b"only one pattern can be provided") }
     if t.free.len() == 0 { return own(if bare { "no matching criteria specified" } else { "" }) }
+    // `-x` puts the pattern in brackets of its own, and `a)(b` is right then.
+    if whole { return own(b"") }
     let why = broken_pattern(t.free[0])
     if why.len() > 0 { quoted("regex error: ", why, "") } else { own(b"") }
 }
@@ -190,7 +198,14 @@ priv fn wrong_free(t: Taken) -> std.bytes.Bytes {
 
 /// All that `ps L` lists.
 priv const PS_WORDS: str = " %cpu %mem _left _left2 _right _right2 _unlimited _unlimited2 ag_id ag_nice args atime blocked bsdstart bsdtime c caught cgname cgroup cgroupns class cls cmd comm command context cp cpuid cputime cputimes cuc cuu drs dsiz egid egroup eip esp etime etimes euid euser exe f fgid fgroup flag flags fname fsgid fsgroup fsuid fsuser fuid fuser gid group ignored intpri ipcns label lastcpu lim longtname lsession lstart luid lwp lxc m_drs m_size m_trs machine maj_flt majflt min_flt minflt mntns netns ni nice nlwp numa oom oomadj opri ouid pagein pcpu pending pgid pgrp pid pidns pmem policy ppid pri pri_api pri_bar pri_baz pri_foo priority psr pss rbytes rchars rgid rgroup rops rss rssize rsz rtprio ruid ruser s sched seat sess session sgi_p sgi_rss sgid sgroup sid sig sig_block sig_catch sig_ignore sig_pend sigcatch sigignore sigmask size slice spid stackp start start_stack start_time stat state stime suid supgid supgrp suser svgid svgroup svuid svuser sz tgid thcount tid time timens times tname tpgid trs trss tsig tsiz tt tty tty4 tty8 ucmd ucomm uid uid_hack uname unit user userns uss util utsns uunit vsize vsz wbytes wcbytes wchan wchars wname wops zone "
+/// The words of up to four small letters that it takes and doesn't list, found by asking it about all 531,441 of them and the 20,439 shorter ones.
+priv const PS_SHORT: str = " bnd cpu cwd jid re sl upr addr argc ctid emul jobc m_dt poip p_ru pset scnt tdev tsid "
 priv const PS_NAMES: str = " Group User cols columns context cumulative date-format deselect forest format group header headers heading headings help info lines no-header no-headers no-heading no-headings noheader noheaders noheading noheadings pid ppid quick-pid rows sid signames sort tty user version width "
+
+priv fn small(d: [u8]) -> bool {
+    for b in d { if !((b >= 'a' && b <= 'z') || b == '_') { return false } }
+    true
+}
 
 /// `ps` reads its words in three ways at once, so only whole words that stand alone are judged.
 priv fn wrong_ps(words: Vec<std.bytes.Bytes>) -> Option<std.bytes.Bytes> needs { Sys } {
@@ -222,6 +237,8 @@ priv fn wrong_ps(words: Vec<std.bytes.Bytes>) -> Option<std.bytes.Bytes> needs {
                     let e = at
                     while e < v.len() && (is_letter(v[e]) || is_digit(v[e])) { e += 1 }
                     if e == at || (e < v.len() && !(v[e] is ',' | '=' | ':')) { return .None }
+                    // `ps` knows more words than it lists. Only for the shortest are all of them known here.
+                    if !listed(PS_WORDS, v[at..e]) && (e - at > 4 || !small(v[at..e]) || listed(PS_SHORT, v[at..e])) { return .None }
                     if !listed(PS_WORDS, v[at..e]) { return .Some(quoted("unknown user-defined format specifier \"", v[at..e], "\"")) }
                     // A header of one's own goes on to the end.
                     if e < v.len() && v[e] == '=' { break }
@@ -257,7 +274,11 @@ priv fn wrong_kill(words: Vec<std.bytes.Bytes>) -> Option<std.bytes.Bytes> {
         }
     }
     if i < words.len() && same(words[i], b"--") { i += 1 } else { for k in i..words.len() { if words[k].len() > 1 && words[k].view_of()[0] == '-' { return .None } } }
-    if i >= words.len() { return .Some(own(b"bad usage")) }
+    if i >= words.len() {
+        // `-LOST` is a signal, but first of all `-L`, which lists them.
+        if i == 2 && has_byte(b"lL", words[1].view_of()[1]) { return .None }
+        return .Some(own(b"bad usage"))
+    }
     let d: [u8] = words[i].view_of()
     if d.len() == 0 || same(d, b"-") || is_letter(d[0]) { return .Some(quoted("failed to parse argument: '", d, "'")) }
     // `1x` and `1.5`: digits, and then something else.

@@ -17,7 +17,7 @@
 
 `watch`, `pstree`, `fuser`, `lsblk`, `findmnt`, `netstat`, `setsid`, `flock`, `renice`, `ionice`, `taskset` and `vmstat` are names it knows and hands over for now.
 
-**A wrong call,** such as `ps -o nope`, `free -s x` or `pgrep '('`, ends with the original's own status where there is none, so a script can tell it from an answer. That is 1, for `pgrep` and `pkill` 2 and for `ss` 255. A call that is right and only not done here ends with 127. When it can't be told which of the two it is, that is 127 as well.
+**A wrong call,** such as `ps -o nope`, `free -s x` or `pgrep '('`, ends with the original's own status where there is none, so a script can tell it from an answer. That is 1, for `pgrep` and `pkill` 2 and for `ss` 255. A call that is right and only not done here ends with 127. When it can't be told which of the two it is, that is 127 as well. So it is for most unknown words behind `ps -o`: `ps` knows more of them than it lists, and only those of up to four letters are all known here.
 
 `mount` and `umount` need nothing else on the machine: no `/proc`, no originals, and no newer mount calls in the kernel. There bproc also words the errors itself.
 

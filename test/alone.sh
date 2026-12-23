@@ -51,7 +51,7 @@ check 127 "$no" /bin/ps axm
 check 127 "$no" /sbin/free
 check 127 "$no" /usr/bin/pgrep x
 check 127 "$no" /bin/mount
-check 127 "$no" /bin/umount
+check 1 'bad usage' /bin/umount
 check 1 'No such process' /bin/kill 4194300
 # A small kernel, whose /proc/meminfo has less in it.
 printf 'MemTotal: 4000 kB\nMemFree: 1000 kB\nMemAvailable: 2000 kB\nBuffers: 10 kB\nCached: 900 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\nShmem: 5 kB\nSReclaimable: 40 kB\n' > "$w/meminfo"

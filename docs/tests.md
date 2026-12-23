@@ -23,7 +23,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 | `test/chars.py`: every character there is, in command lines, as `ps` and `pgrep` print it, in C and C.UTF-8 | no difference in 1,112,063 characters |
 | `test/cut.py`: where a command line past 128 KiB is cut, in `pgrep` | 640 of 640 |
 | `test/top.py`: `top -b` on a made-up `/proc`, in which every number is chosen: fixed and random processes, one frame and two | no difference in 2,289 runs with three seeds, 2,094 of them answered here |
-| `test/wrong.py`: wrong calls without an original, beside the original: the status and whether a bystander lives | 2,589 calls with two seeds end like the original, 2,321 with 127, none wrong |
+| `test/wrong.py`: wrong calls without an original, beside the original: the status and whether a bystander lives | 3,771 calls with two seeds end like the original, 2,739 with 127, none wrong |
 | All forms of `lsof`, `ss`, `ps` and `pgrep` once more with the long numbers of a machine that has run for months: sockets with nine digits (`test/numbers.c`), processes with seven | no difference in 3,859 calls, 2,703 of them answered here |
 | `test/logins.py`: which sessions of systemd `uptime` counts | 30 of 30 |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 105 of 105, in three crowds |

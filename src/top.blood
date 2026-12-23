@@ -122,6 +122,8 @@ pub fn top(mut c: Ctx) -> bool needs { Sys, Kids } {
                     _ => {
                         if l.by_user != 0 { return c.pass(b"options") }
                         if t[0] == '!' { l.not_user = true; t = t[1..] }
+                        // The original reads this as octal.
+                        if t.len() > 1 && t[0] == '0' { return c.pass(b"a number with a zero in front") }
                         if all_u64(t) is .Some(n) { if n >= 0xffff_ffff { return c.pass(b"options") }; l.user = n.to_u32() } else {
                             let .Some(n) = names.number(t) else { return c.pass(b"a user that isn't in /etc/passwd") }
                             l.user = n
@@ -164,6 +166,8 @@ pub fn top(mut c: Ctx) -> bool needs { Sys, Kids } {
     if env_get("LIBPROC_HIDE_KERNEL\0") is .Some(_) { return c.pass(b"LIBPROC_HIDE_KERNEL is set") }
     if env_get("COLUMNS\0") is .Some(_) || env_get("LINES\0") is .Some(_) { if env_width { return c.pass(b"a size from the environment") } }
     if env_width && full { l.width = 512 }
+    // Somebody without a name here may turn up in any frame, and only the original can ask elsewhere.
+    if rounds != 1 && foreign_names() { return c.pass(b"users from outside /etc/passwd") }
     let .Some(utf8) = utf8_locale() else { return c.pass(b"a language that may be missing") }
     l.utf8 = utf8
 
