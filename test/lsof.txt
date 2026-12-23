@@ -562,3 +562,69 @@ LANG=C.UTF-8 LOCPATH=/nosuch lsof -a -d txt -c zoo -c app
 LANG=C.UTF-8 LOCPATH=/nosuch lsof -nP -iTCP
 LANG=en_US.UTF-8 LOCPATH=/nosuch lsof -a -d txt -c zoo -c app
 LANG=en_US.UTF-8 LOCPATH=/nosuch lsof -nP -iTCP
+lsof -nP -iTCP -sTCP:LISTEN,LAST_ACK
+lsof -nP -iTCP -sTCP:LISTEN
+lsof -nP -iTCP -sTCP:LAST_ACK
+lsof -nP -iTCP -sTCP:LISTEN,ESTABLISHED
+lsof -nP -iTCP:3000 -sTCP:LISTEN,ESTABLISHED
+lsof -nP -i -sTCP:LISTEN,CLOSING
+lsof -nP -iTCP:3000 -iTCP:3001
+lsof -nP -iTCP -sTCP:CLOSE
+lsof -nP -t -iTCP -sTCP:LISTEN,LAST_ACK
+lsof -nP -a -c sockets -iTCP -sTCP:LISTEN,SYN_SENT
+lsof -nP -a -c sockets -c nosuch -iTCP
+lsof -nP -a -c sleep -c sockets -iTCP
+lsof -nP -a -c sockets -c sockets -iTCP
+lsof -nP -a -c sock -c sockets -iTCP
+lsof -nP -a -u root -u daemon -iTCP
+lsof -nP -a -u root,33 -iTCP
+lsof -nP -a -u root,99 -iTCP
+lsof -nP -a -p 130,131 -iTCP
+lsof -nP -a -p 130,99999 -iTCP
+lsof -nP -a -p 131 -iTCP
+lsof -nP -a -p 130,131 -c sockets -iTCP
+lsof -nP -a -p 130 -d 9999
+lsof -nP -d 9999
+lsof -nP -a -c sleep -d 9999
+lsof -nP -a -c nosuch -d 9999
+lsof -nP -a -u 33 -d 9999
+lsof -nP -a -u 99 -d cwd
+lsof -nP -u root,99
+lsof -nP -u 33 -u 33
+lsof -nP -c sleep -c nosuch
+lsof -nP -c slee -c sleep
+lsof -nP -c sleep -c slee -c s
+lsof -nP -a -c sleep -p 101,130
+lsof -nP -a -c sleep -p 101 -d cwd
+lsof -nP -a -c sleep -c files -p 131
+lsof -nP -a -u 33 -c sleep
+lsof -nP -a -u 33,0 -p 131 -d cwd
+lsof -nP -a -c files /tmp/zoo/read
+lsof -nP -a -c sleep /tmp/zoo/read
+lsof -nP -a -c files -c sleep /tmp/zoo/read
+lsof -nP -a -p 131,130 /tmp/zoo/read
+lsof -nP -a -c bound -iTCP
+lsof -nP -c bound
+lsof -nP -a -d 3-8 -c bound
+lsof -nP -a -c bound -Fn
+lsof -nP -p 129 -a -d 77
+lsof -nP -c gone
+lsof -nP -a -c gone -d cwd
+lsof -nP -p 101 -a -d 77
+lsof -nP -a -p 101 -c sleep
+lsof -nP -a -p 101 -c files
+lsof -nP -a -p 101 -u root -d cwd
+lsof -nP -a -p 101 -u 33 -d cwd
+lsof -nP -p 101,101
+lsof -nP -u 0,0 -a -d txt
+lsof -nP -a -d txt -c sleep -c files -c sockets
+lsof -nP -a -d txt -p 101,130,131
+lsof -nP -a -d txt -p 101,129
+lsof -nP -a -c gone -c sockets -iTCP
+lsof -nP -a -u 33 -c files
+lsof -nP -a -u 33 -c sleep -d cwd
+lsof -nP -a -u root -c sockets -iTCP
+lsof -nP -a -p 130 -c sockets -iTCP
+lsof -nP -a -p 131 -c sockets -iTCP
+lsof -nP -a -p 130 -u root -iTCP
+lsof -nP -a -p 130 -u 33 -iTCP

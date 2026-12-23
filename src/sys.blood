@@ -10,6 +10,8 @@ pub shareable extern service Sys {
     fn sys_getdents(fd: i32, mut buf: [u8]) -> i64 = "getdents";
     fn sys_ioctl(fd: i32, op: u64, ...@ptr mut arg: [u8]) -> i32 = "ioctl";
     fn sys_fd_flags(fd: i32, op: i32) -> i32 = "fcntl";
+    fn sys_limit(what: i32, @ptr mut pair: [u64]) -> i32 = "getrlimit";
+    fn sys_signal(number: i32, handler: u64) -> u64 = "signal";
     fn sys_execv(@ptr path: [u8], @ptr argv: [u64]) -> i32 = "execv";
     fn sys_exit(code: i32) = "_exit";
     fn sys_getenv(@ptr name: [u8]) -> Option<std.ffi.Ptr<u8>> = "getenv";

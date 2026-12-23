@@ -319,12 +319,12 @@ pub fn umount(mut c: Ctx) -> bool needs { Sys, Mounts } {
     }
     let done: u64 = 0
     for p in places {
-        // By its real name while it is in the table, which the one before may have changed, else as given.
-        let r = real_path(p)
-        if !same(r, p) {
-            let known = false
-            if mounted() is .Some(all) { for m in all { if same(m.to, r) { known = true } } }
-            if !known { r = p.clone() }
+        // A whole path is taken as given. Any other goes by its real name while that is in the table, which
+        // the one before may have changed.
+        let r = p.clone()
+        if !starts(p, b"/") {
+            let real = real_path(p)
+            if mounted() is .Some(all) { for m in all { if same(m.to, real) { r = real.clone() } } }
         }
         if Mounts.old_umount(c_path(r), flags) == 0 { done += 1; continue }
         let e = errno()

@@ -75,12 +75,14 @@ pub fn Crew.collect(w: Crew, k: u64, mut buf: std.bytes.Bytes) -> Option<u64> ne
 }
 
 /// Which of `pids` have a socket open that `wanted` knows, for the caller to look at closely.
-pub fn holders_among(dir: ProcDir, pids: Vec<u64>, wanted: Map<u64, u64>) -> Vec<u64> needs { Sys, Kids } {
+pub fn holders_among(mut dir: ProcDir, pids: Vec<u64>, wanted: Map<u64, u64>) -> Vec<u64> needs { Sys, Kids } {
     let w = Crew.start(pids.len(), 0)
     if w.parts == 1 { return pids.clone() }
     let own_part: Vec<u64> = []
     dir.search(pids, w.from(w.me), w.from(w.me + 1), wanted, w.is_copy(), mut own_part)
     if w.is_copy() {
+        // Without a result the first process does this part again, and learns why.
+        if dir.starved { Sys.sys_exit(1) }
         let b = std.bytes.Bytes.new()
         for p in own_part { b.push_u64_le(p) }
         w.hand_in(mut b, 0)
@@ -96,7 +98,7 @@ pub fn holders_among(dir: ProcDir, pids: Vec<u64>, wanted: Map<u64, u64>) -> Vec
     found
 }
 
-priv fn ProcDir.search(dir: ProcDir, pids: Vec<u64>, from: u64, to: u64, wanted: Map<u64, u64>, copy: bool, mut found: Vec<u64>) needs { Sys } {
+priv fn ProcDir.search(mut dir: ProcDir, pids: Vec<u64>, from: u64, to: u64, wanted: Map<u64, u64>, copy: bool, mut found: Vec<u64>) needs { Sys } {
     // Copies share the open folder, which is harmless: it is only looked up in, never listed.
     let path = std.bytes.Bytes.with_capacity(32)
     let list = std.bytes.Bytes.new()
@@ -107,7 +109,7 @@ priv fn ProcDir.search(dir: ProcDir, pids: Vec<u64>, from: u64, to: u64, wanted:
         path.push_u64(pids[k])
         path.push_str("/fd\0")
         let fd = Sys.sys_openat(dir.fd, path, O_DIR, 0)
-        if fd < 0 { continue }
+        if fd < 0 { dir.failed(); continue }
         fds.clear()
         numbers_in(fd, mut list, mut fds)
         for n in fds {

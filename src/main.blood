@@ -36,9 +36,21 @@ priv fn start() -> u8 needs { Sys, Kids, Mounts, std.sys.Env } {
     if env_get("BLOOD_TOOLS_OFF\0") is .Some(v) && std.bytes.eq(v, b"1") { let _ = c.pass(b"BLOOD_TOOLS_OFF is set"); return original(c) }
     // With one of these closed, the next file takes its number and what was meant for it.
     for fd in 0..3 { if Sys.sys_fd_flags(fd.to_i32(), 1) < 0 { let _ = c.pass(b"a standard stream is closed"); return original(c) } }
+    // RLIMIT_NOFILE. Copies of this program and lists of files need a few more than the original.
+    let limit: [u64; 2] = [0, 0]
+    if Sys.sys_limit(7, mut limit) == 0 && limit[0] < 24 { let _ = c.pass(b"very few open files are allowed"); return original(c) }
     if !run(mut c) { return original(c) }
     c.flush()
-    if c.lost != 0 && c.status == 0 { c.status = 1 }
+    // Nobody who reads on is no failure, whatever else is one. `ss` and `lsof` don't look.
+    if c.lost == 32 && std.bytes.eq(c.tool, b"ps") { c.status = 0 }
+    if !(c.lost is 0 | 32) && !std.bytes.eq(c.tool, b"ss") && !std.bytes.eq(c.tool, b"lsof") {
+        let m = own(c.tool)
+        m.push_str(": write error")
+        if !std.bytes.eq(c.tool, b"free") { m.push_str(": "); m.push_str(reason(c.lost)) }
+        m.push_byte('\n')
+        let _ = write_all(2, m)
+        c.status = 1
+    }
     leave(c)
     0
 }
@@ -90,6 +102,13 @@ priv fn original(c: Ctx) -> u8 needs { Sys } {
         let _ = write_all(2, m)
     }
     let args = CWords.new(c.words)
+    // When no file can be opened any more, those go that would be closed by the start anyway.
+    let probe = Sys.sys_openat(AT_CWD, b"/\0", O_READ, 0)
+    if probe >= 0 { let _ = Sys.sys_close(probe) } else if errno() is 23 | 24 {
+        let limit: [u64; 2] = [1024, 0]
+        let _ = Sys.sys_limit(7, mut limit)
+        for fd in 3..(if limit[0] < 65536 { limit[0] } else { 65536 }) { if Sys.sys_fd_flags(fd.to_i32(), 1) == 1 { let _ = Sys.sys_close(fd.to_i32()) } }
+    }
     for dir in ["/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"] {
         let p = own(dir)
         p.push_bytes(c.tool)

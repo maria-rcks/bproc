@@ -24,7 +24,7 @@ The originals stay where they are. bproc looks for them in `/usr/bin`, `/bin`, `
 |---|---|---|
 | `ps` | `aux`, `-ef` and the other usual formats and their mixtures, `-o` with 149 words, `--sort`, trees, selection by process, parent, user, group, session, terminal and name, `--cols`, `w`, `e` | threads (`-L`, `-T`, `H`, `m`), `-O`, trees with `--sort`, SELinux, systemd and container words, `%p` codes, `--help`, every wrong call |
 | `ss` | `-t` and `-u` with `-n`, and `-l -a -p -H -4 -6`, `state`, filters by port and IPv4 address | everything without `-n`, UNIX and other sockets, `-e -i -m -o -s`, output to a terminal |
-| `lsof` | `-i` in all its forms, `-sTCP:`, `-p`, `-u`, `-c`, `-d`, files by name, `-a`, `-t`, `-F` with the common letters | conditions without `-a` that add up, disks and mount points, sockets by path, `+D`, `-U`, `-R`, raw and packet sockets, host names that aren't in `/etc/hosts`, processes an ordinary user may not look at |
+| `lsof` | `-i` in all its forms, `-sTCP:`, `-p`, `-u`, `-c`, `-d`, files by name, `-a`, `-t`, `-F` with the common letters | conditions without `-a` that add up, disks and mount points, sockets by path, mixed lists of processes, users and commands, `+D`, `-U`, `-R`, raw and packet sockets, host names that aren't in `/etc/hosts`, processes an ordinary user may not look at |
 | `pgrep`, `pkill` | names, `-f`, `-x`, `-i`, `-v`, `-n`, `-o`, `-c`, `-l`, `-a`, `-d`, `-e`, `-P -u -U -G -g -s -r`, signals | `-t`, `-w`, `-A`, `-O`, `-F`, and patterns with a meaning of their own in glibc |
 | `kill` | a signal by name or number, and plain process numbers | groups, `0`, `-1`, lists of signals |
 | `mount` | the list, `-t KIND` with any options for the file system, `--bind`, `--rbind`, `--move`, `--make-private` and its relatives, `-o remount`, `-r`, `-w`, `-v` | mounts from `/etc/fstab`, `-a`, devices without `-t`, files as devices, `LABEL=` and `UUID=`, kinds with a helper program, ordinary users, and every mount that failed |
@@ -73,7 +73,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 
 | | |
 |---|---|
-| `test/same.py`: 3,838 calls in several languages and widths, output, errors and status | no difference in the 2,830 answered here, except that a share of the processor may move between two calls |
+| `test/same.py`: 4,131 calls in several languages and widths, output, errors and status | no difference in the 2,985 answered here, except that a share of the processor may move between two calls |
 | `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in 4,429 steps: output, status and mount table. Before the last fixes there were 6 kinds |
 | `test/fuzz.py pgrep`, random patterns | no difference in 11,061 |
 | `test/fuzz.py ps`, random options | 3 kinds of difference in 176,434 calls, fixed or handed over; none in the 57,474 after that |
@@ -82,6 +82,8 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 | `test/logins.py`: which sessions of systemd `uptime` counts | 30 of 30 |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 70 of 70 |
 | `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 60 of 60, with musl and with blibc |
+| `test/edges.py`: pipes nobody reads, a full disk, few open files, threads instead of processes | no difference in 273 calls, 153 of them answered here |
+| `test/old-cpu.sh`: a processor without AVX2, where the originals run | 10 of 10 |
 
 Whenever a call differs, the tests keep it with both outputs and what `/proc` said. With an ordinary user `lsof` hands over most lists.
 

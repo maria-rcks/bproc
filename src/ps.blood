@@ -117,9 +117,10 @@ priv fn Ps.part(mut p: Ps, pids: Vec<u64>, from: u64, to: u64, need: u32, keep: 
         let pid = pids[k]
         if !keep { text.clear() }
         let had = text.len()
-        if !p.dir.load(pid, 0, need, mut text, mut q) { text.truncate(had); continue }
+        if !p.dir.load(pid, 0, need, mut text, mut q) { if p.dir.starved { p.unsure = true; break }; text.truncate(had); continue }
+        if p.dir.starved { p.unsure = true; break }
         // A thread has a folder too, but no line of its own.
-        if need & NEED_STATUS != 0 && q.tgid != pid && !p.ask.quick { text.truncate(had); continue }
+        if need & NEED_STATUS != 0 && q.tgid != pid { text.truncate(had); continue }
         if !p.wanted(q, text) { text.truncate(had); continue }
         any = true
         if keep { all.push(q); continue }
@@ -159,7 +160,7 @@ priv fn join(mut all: Vec<Proc>, mut text: std.bytes.Bytes, some: Vec<Proc>, mor
 priv fn ps_give_up(mut c: Ctx, p: Ps) -> bool {
     c.out.clear()
     if p.odd { return c.pass(b"characters it can't judge") }
-    c.pass(b"a terminal it has no name for")
+    c.pass(if p.dir.starved { b"too many open files"[..] } else { b"a terminal it has no name for"[..] })
 }
 
 /// The width of a line, or 0 for no limit.
@@ -290,7 +291,8 @@ priv fn PsAsk.picked(a: PsAsk, q: Proc, text: std.bytes.Bytes, euid: u32, my_tty
     for l in a.lists {
         if l.by == .Comm {
             let name = text.view_range(q.comm.0, q.comm.1)
-            for n in l.names { if same(n, name) { return true } }
+            // The kernel keeps fifteen letters of a name, so of a longer one only those count.
+            for n in l.names { if same(n, name) || (n.len() > 15 && name.len() == 15 && starts(n, name)) { return true } }
             continue
         }
         let v: u64 = match l.by {

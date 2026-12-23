@@ -17,7 +17,9 @@ struct Filter { words: Vec<std.bytes.Bytes>, at: u64, tests: Vec<Test> }
 @derive(Copy)
 struct Holder { sock: u64, pid: u64, fd: u64, name: (u64, u64) }
 
-const ALL_STATES: u32 = 0xffe
+/// Also sockets that are bound but neither listen nor talk, which newer kernels list as a state of their
+/// own (0x2000), and a bit that stands for none.
+const ALL_STATES: u32 = 0x3fff
 
 pub fn ss(mut c: Ctx) -> bool needs { Sys, Kids } {
     let tcp = false
@@ -112,13 +114,13 @@ pub fn ss(mut c: Ctx) -> bool needs { Sys, Kids } {
     }
     let holders: Vec<Holder> = []
     let names = std.bytes.Bytes.new()
-    if owners && all.len() > 0 { find_holders(all, mut holders, mut names) }
+    if owners && all.len() > 0 && !find_holders(all, mut holders, mut names) { return c.pass(b"too many open files") }
     if !put_table(mut c, all, holders, names, tcp && udp, states.popcount() != 1, header, owners, screen) { return c.pass(b"a very narrow screen") }
     true
 }
 
 priv fn state_bits(w: [u8]) -> u32 {
-    for (name, bits) in [("established", 0x2u32), ("syn-sent", 0x4u32), ("syn-recv", 0x8u32), ("fin-wait-1", 0x10u32), ("fin-wait-2", 0x20u32), ("time-wait", 0x40u32), ("closed", 0x80u32), ("close-wait", 0x100u32), ("last-ack", 0x200u32), ("listening", 0x400u32), ("closing", 0x800u32), ("all", 0xffeu32), ("connected", 0xb7eu32), ("synchronized", 0xb7au32), ("bucket", 0x48u32), ("big", 0xfb6u32)] {
+    for (name, bits) in [("established", 0x2u32), ("syn-sent", 0x4u32), ("syn-recv", 0x8u32), ("fin-wait-1", 0x10u32), ("fin-wait-2", 0x20u32), ("time-wait", 0x40u32), ("closed", 0x80u32), ("close-wait", 0x100u32), ("last-ack", 0x200u32), ("listening", 0x400u32), ("closing", 0x800u32), ("all", 0x3fffu32), ("connected", 0x3b7fu32), ("synchronized", 0x3b7bu32), ("bucket", 0x48u32), ("big", 0x3fb7u32), ("bound-inactive", 0x2000u32)] {
         if same(w, name) { return bits }
     }
     0
@@ -154,22 +156,15 @@ priv fn Filter.push(mut f: Filter, t: Test) -> Option<u64> {
     .Some(f.tests.len() - 1)
 }
 
+/// Tests with `and`, `or` or nothing between them, which is `and`. Both count the same, so they are taken
+/// from left to right: `a or b and c` is `(a or b) and c`.
 priv fn Filter.either(mut f: Filter) -> Option<u64> {
-    let .Some(a) = f.both() else { return .None }
-    while f.next_is("or", "|", "||") {
-        f.at += 1
-        let .Some(b) = f.both() else { return .None }
-        a = f.push(.Or { a, b }) ?? 0
-    }
-    .Some(a)
-}
-
-priv fn Filter.both(mut f: Filter) -> Option<u64> {
     let .Some(a) = f.one() else { return .None }
-    while f.at < f.words.len() && !f.next_is("or", "|", "||") && !f.next_is(")", ")", ")") {
-        if f.next_is("and", "&", "&&") { f.at += 1 }
+    while f.at < f.words.len() && !f.next_is(")", ")", ")") {
+        let any = f.next_is("or", "|", "||")
+        if any || f.next_is("and", "&", "&&") { f.at += 1 }
         let .Some(b) = f.one() else { return .None }
-        a = f.push(.And { a, b }) ?? 0
+        a = f.push(if any { .Or { a, b } } else { .And { a, b } }) ?? 0
     }
     .Some(a)
 }
@@ -266,20 +261,20 @@ pub fn socket_inode(d: [u8]) -> u64 {
 }
 
 /// Looks through the open files of every process this user may see.
-priv fn find_holders(all: Vec<Sock>, mut holders: Vec<Holder>, mut names: std.bytes.Bytes) needs { Sys, Kids } {
+priv fn find_holders(all: Vec<Sock>, mut holders: Vec<Holder>, mut names: std.bytes.Bytes) -> bool needs { Sys, Kids } {
     let wanted: Map<u64, u64> = Map.new()
     for k in 0..all.len() { if all[k].inode != 0 { wanted.insert(all[k].inode.to_u64(), k) } }
     let dir = ProcDir.open()
-    if dir.fd < 0 { return }
+    if dir.fd < 0 { dir.failed(); return !dir.starved }
     let list = std.bytes.Bytes.new()
     let fds: Vec<u64> = []
     let link: [u8; 64] = [0; 64]
     let path = std.bytes.Bytes.with_capacity(32)
     let pids = dir.pids()
-    for pid in holders_among(dir, pids, wanted) {
+    for pid in holders_among(mut dir, pids, wanted) {
         dir.at(pid, b"/fd\0")
         let fd = Sys.sys_openat(dir.fd, dir.path, O_DIR, 0)
-        if fd < 0 { continue }
+        if fd < 0 { dir.failed(); continue }
         fds.clear()
         numbers_in(fd, mut list, mut fds)
         let name: (u64, u64) = (0, 0)
@@ -305,6 +300,7 @@ priv fn find_holders(all: Vec<Sock>, mut holders: Vec<Holder>, mut names: std.by
         }
         let _ = Sys.sys_close(fd)
     }
+    !dir.starved
 }
 
 // The table.

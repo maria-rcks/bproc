@@ -11,7 +11,9 @@ pub struct Lsof {
     pids: Vec<u64>
     pids_found: Vec<bool>
     users: Vec<u64>
+    users_found: Vec<bool>
     commands: Vec<std.bytes.Bytes>
+    commands_found: Vec<bool>
     /// The folders and the program: `cwd`, `rtd`, `txt`.
     places: [bool; 3]
     /// `-d` with `mem`, and with numbers, from and to.
@@ -24,6 +26,7 @@ pub struct Lsof {
     numeric_hosts: bool
     numeric_ports: bool
     states: u32
+    states_found: u32
     fields: std.bytes.Bytes
     name_width: u64
 }
@@ -47,7 +50,7 @@ pub struct Owner { pid: u64, uid: u32, name: (u64, u64) }
 priv const TCP_STATES: [str; 11] = ["ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1", "FIN_WAIT2", "TIME_WAIT", "CLOSE", "CLOSE_WAIT", "LAST_ACK", "LISTEN", "CLOSING"]
 
 pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
-    let a = Lsof { addresses: [], pids: [], pids_found: [], users: [], commands: [], places: [false, false, false], maps: false, numbers: [], named: [], all_of: false, terse: false, numeric_hosts: false, numeric_ports: false, states: 0, fields: std.bytes.Bytes.new(), name_width: 9 }
+    let a = Lsof { addresses: [], pids: [], pids_found: [], users: [], users_found: [], commands: [], commands_found: [], places: [false, false, false], maps: false, numbers: [], named: [], all_of: false, terse: false, numeric_hosts: false, numeric_ports: false, states: 0, states_found: 0, fields: std.bytes.Bytes.new(), name_width: 9 }
     let logins = Names.new(false)
     if !a.read(c.words, mut logins) { return c.pass(b"options, or files other than sockets") }
     let net = a.addresses.len() > 0
@@ -55,6 +58,10 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     let kinds: u64 = (if net { 1u64 } else { 0 }) + (if some_fd { 1 } else { 0 }) + (if a.pids.len() > 0 { 1 } else { 0 }) + (if a.users.len() > 0 { 1 } else { 0 }) + (if a.commands.len() > 0 { 1 } else { 0 }) + (if a.named.len() > 0 { 1 } else { 0 })
     // Without `-a`, two kinds of conditions add up, and files of all sorts come in.
     if !a.all_of && kinds > 1 { return c.pass(b"conditions that add up") }
+    // Which of several users, commands and processes count as found when they are mixed, or overlap, follows
+    // the order in which the original looks at them.
+    let many = a.pids.len() > 1 || a.users.len() > 1 || a.commands.len() > 1
+    if (many && a.mixed()) || a.overlaps() { return c.pass(b"lists of processes that are mixed or overlap") }
     if !net { return a.general(mut c, some_fd, mut logins) }
     if some_fd || a.named.len() > 0 { return c.pass(b"sockets by descriptor or file") }
 
@@ -81,21 +88,18 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
         let path = std.bytes.Bytes.with_capacity(32)
         let q = no_proc()
         let pids = if a.pids.len() > 0 { a.sorted_pids() } else { dir.pids() }
-        pids = holders_among(dir, pids, wanted)
+        pids = holders_among(mut dir, pids, wanted)
         for pid in pids {
             let had = text.len()
             let first = files.len()
             if a.commands.len() > 0 || a.users.len() > 0 || a.pids.len() > 0 {
                 // A thread has a folder of its own, but only processes are listed.
                 if !dir.load(pid, 0, NEED_COMM | NEED_STATUS | NEED_OWNER, mut text, mut q) || q.tgid != pid { text.truncate(had); continue }
-                if a.users.len() > 0 && !a.users.contains(q.euid.to_u64()) { text.truncate(had); continue }
-                let fits = a.commands.len() == 0
-                for w in a.commands { if starts(text.view_range(q.comm.0, q.comm.1), w) { fits = true } }
-                if !fits { text.truncate(had); continue }
+                if !a.fits(dir, q, text) { text.truncate(had); continue }
             }
             dir.at(pid, b"/fd\0")
             let fd = Sys.sys_openat(dir.fd, dir.path, O_DIR, 0)
-            if fd < 0 { continue }
+            if fd < 0 { dir.failed(); continue }
             fds.clear()
             numbers_in(fd, mut list, mut fds)
             for n in fds {
@@ -110,8 +114,8 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
                 if !a.note(socks[s], owners.len(), n, hosts, services, mut text, mut files) { return c.pass(b"names of hosts") }
             }
             let _ = Sys.sys_close(fd)
+            if dir.starved { return c.pass(b"too many open files") }
             if files.len() == first { continue }
-            for k in 0..a.pids.len() { if a.pids[k] == pid { a.pids_found[k] = true } }
             if !dir.load(pid, 0, NEED_COMM | NEED_OWNER, mut text, mut q) {
                 // It ended while its files were read.
                 files.truncate(first)
@@ -122,11 +126,55 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
             owners.push(Owner { pid, uid: q.euid, name: (q.comm.0, end) })
         }
     }
-    if !a.show(mut c, mut files, mut owners, mut text, mut logins) { return false }
-    c.status = if files.len() > 0 { 0 } else { 1 }
-    // Whatever was asked for and not found makes the call a failure, even with other lines printed.
+    // Whatever was asked for and not found makes the call a failure, even with other lines printed. For a
+    // process it's enough to be there, with or without a socket.
     for x in a.addresses { if !x.found { c.status = 1 } }
-    for ok in a.pids_found { if !ok { c.status = 1 } }
+    if a.states & ~a.states_found != 0 { c.status = 1 }
+    if c.status == 0 && !a.all_found() {
+        let dir = ProcDir.open()
+        let q = no_proc()
+        let some = std.bytes.Bytes.new()
+        for pid in (if a.pids.len() > 0 { a.sorted_pids() } else { dir.pids() }) {
+            some.clear()
+            if dir.load(pid, 0, NEED_COMM | NEED_STATUS | NEED_OWNER, mut some, mut q) && q.tgid == pid { let _ = a.fits(dir, q, some) }
+        }
+        if !a.all_found() { c.status = 1 }
+        if dir.starved { return c.pass(b"too many open files") }
+    }
+    if a.mixed() && !a.all_found() { return c.pass(b"conditions on processes that nobody meets together") }
+    if !a.show(mut c, mut files, mut owners, mut text, mut logins) { return false }
+    true
+}
+
+/// Whether the process `q` meets the conditions for processes, and notes which of them it meets.
+pub fn Lsof.fits(mut a: Lsof, dir: ProcDir, q: Proc, text: std.bytes.Bytes) -> bool needs { Sys } {
+    if a.users.len() > 0 && !a.users.contains(q.euid.to_u64()) { return false }
+    let name = text.view_range(q.comm.0, q.comm.1)
+    let hit = a.commands.len() == 0
+    for n in a.commands { if starts(name, n) { hit = true } }
+    if !hit { return false }
+    // Whoever is dead has no files, and doesn't count as found.
+    if a.pids.len() + a.users.len() + a.commands.len() > 0 && !pid_lives(dir, q.pid) && errno() is 2 | 3 { return false }
+    for k in 0..a.commands.len() { if starts(name, a.commands[k]) { a.commands_found[k] = true } }
+    for k in 0..a.users.len() { if a.users[k] == q.euid.to_u64() { a.users_found[k] = true } }
+    for k in 0..a.pids.len() { if a.pids[k] == q.pid { a.pids_found[k] = true } }
+    true
+}
+
+pub fn Lsof.mixed(a: Lsof) -> bool { (if a.pids.len() > 0 { 1u64 } else { 0 }) + (if a.users.len() > 0 { 1 } else { 0 }) + (if a.commands.len() > 0 { 1 } else { 0 }) > 1 }
+
+/// Whether something is asked for twice, or one name is the start of another.
+priv fn Lsof.overlaps(a: Lsof) -> bool {
+    for i in 0..a.pids.len() { for k in 0..i { if a.pids[i] == a.pids[k] { return true } } }
+    for i in 0..a.users.len() { for k in 0..i { if a.users[i] == a.users[k] { return true } } }
+    for i in 0..a.commands.len() { for k in 0..i { if starts(a.commands[i], a.commands[k]) || starts(a.commands[k], a.commands[i]) { return true } } }
+    false
+}
+
+pub fn Lsof.all_found(a: Lsof) -> bool {
+    for ok in a.pids_found { if !ok { return false } }
+    for ok in a.users_found { if !ok { return false } }
+    for ok in a.commands_found { if !ok { return false } }
     true
 }
 
@@ -356,9 +404,10 @@ priv fn Lsof.user_list(mut a: Lsof, v: [u8], mut logins: Names) -> bool needs { 
         let w = v[from..k]
         from = k + 1
         let n = all_u64(w)
-        if n is .Some(x) { a.users.push(x); continue }
+        if n is .Some(x) { a.users.push(x); a.users_found.push(false); continue }
         let .Some(x) = logins.number(w) else { return false }
         a.users.push(x.to_u64())
+        a.users_found.push(false)
     }
     true
 }
@@ -372,6 +421,7 @@ priv fn Lsof.command(mut a: Lsof, v: [u8], width: bool) -> bool {
     }
     if v.len() == 0 || v[0] == '^' || v[0] == '/' { return false }
     a.commands.push(own(v))
+    a.commands_found.push(false)
     true
 }
 
@@ -454,6 +504,7 @@ priv fn Address.end_fits(x: Address, s: Sock, a: [u8; 16], port: u32) -> bool {
 /// Writes down one open socket. `false` when a host has a name that only a resolver knows.
 pub fn Lsof.note(mut a: Lsof, s: Sock, owner: u64, fd: u64, hosts: std.bytes.Bytes, services: std.bytes.Bytes, mut text: std.bytes.Bytes, mut files: Vec<Open>) -> bool {
     let _ = a.wants(s, true)
+    if s.tcp { a.states_found = a.states_found | 1u32 << s.state.to_u32() }
     let o = no_file(owner)
     if !a.terse {
         o.mode = 'u'

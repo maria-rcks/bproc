@@ -40,7 +40,7 @@ pub fn Lsof.general(mut a: Lsof, mut c: Ctx, some_fd: bool, mut logins: Names) -
         }
         w.sought.push(Sought { dev: std.sys.stat_dev(st), ino: std.sys.stat_ino(st), found: false })
     }
-    let _ = slurp(w.dir.fd, b"locks\0", mut w.locks)
+    let _ = w.dir.whole(b"locks\0", mut w.locks)
 
     let text = std.bytes.Bytes.with_capacity(16384)
     let files: Vec<Open> = []
@@ -52,20 +52,20 @@ pub fn Lsof.general(mut a: Lsof, mut c: Ctx, some_fd: bool, mut logins: Names) -
             let first = files.len()
             // A thread has a folder of its own, but only processes are listed.
             let need = NEED_COMM | NEED_OWNER | (if a.pids.len() > 0 { NEED_STATUS } else { 0 })
-            if !w.dir.load(pid, 0, need, mut text, mut q) || q.tgid != pid { text.truncate(had); continue }
-            if a.users.len() > 0 && !a.users.contains(q.euid.to_u64()) { text.truncate(had); continue }
-            let fits = a.commands.len() == 0
-            for n in a.commands { if starts(text.view_range(q.comm.0, q.comm.1), n) { fits = true } }
-            if !fits { text.truncate(had); continue }
+            let read = w.dir.load(pid, 0, need, mut text, mut q)
+            if w.dir.starved { return c.pass(b"too many open files") }
+            if !read || q.tgid != pid { text.truncate(had); continue }
+            if !a.fits(w.dir, q, text) { text.truncate(had); continue }
             let name = q.comm
             w.process(mut a, pid, owners.len(), mut text, mut files)
+            if w.dir.starved { return c.pass(b"too many open files") }
             if w.why.len() > 0 { return c.pass(w.why) }
             if files.len() == first { text.truncate(had); continue }
-            for k in 0..a.pids.len() { if a.pids[k] == pid { a.pids_found[k] = true } }
             // The original reads the name up to the first bracket.
             owners.push(Owner { pid, uid: q.euid, name: (name.0, std.bytes.find_byte(text, name.0, name.1, ')')) })
         }
     }
+    if a.mixed() && !a.all_found() { return c.pass(b"conditions on processes that nobody meets together") }
     if !a.show(mut c, mut files, mut owners, mut text, mut logins) { return false }
     if complaints.len() > 0 {
         // Said before the list, whose lines are still waiting.
@@ -73,9 +73,10 @@ pub fn Lsof.general(mut a: Lsof, mut c: Ctx, some_fd: bool, mut logins: Names) -
         c.err(complaints)
         c.out = move list
     }
-    c.status = if files.len() > 0 && complaints.len() == 0 { 0 } else { 1 }
+    // Without any condition on processes there has to be a line at all.
+    c.status = if complaints.len() == 0 { 0 } else { 1 }
     for x in w.sought { if !x.found { c.status = 1 } }
-    for ok in a.pids_found { if !ok { c.status = 1 } }
+    if !a.all_found() { c.status = 1 }
     true
 }
 
@@ -153,6 +154,7 @@ priv fn Walk.process(mut w: Walk, mut a: Lsof, pid: u64, owner: u64, mut text: s
     w.dir.at(pid, b"/fd\0")
     let dir = Sys.sys_openat(w.dir.fd, w.dir.path, O_DIR, 0)
     if dir < 0 {
+        w.dir.failed()
         if !search && !(errno() is 2 | 3) { w.why = "a process that may not be looked at" }
         return
     }
@@ -173,7 +175,7 @@ priv fn Walk.process(mut w: Walk, mut a: Lsof, pid: u64, owner: u64, mut text: s
 }
 
 /// Whether the process is there and no zombie: a zombie has no root folder.
-priv fn pid_lives(dir: ProcDir, pid: u64) -> bool needs { Sys } {
+pub fn pid_lives(dir: ProcDir, pid: u64) -> bool needs { Sys } {
     let p = std.bytes.Bytes.new()
     p.push_u64(pid)
     p.push_str("/root\0")
@@ -185,7 +187,7 @@ priv fn pid_lives(dir: ProcDir, pid: u64) -> bool needs { Sys } {
 priv fn Walk.mapped(mut w: Walk, pid: u64, owner: u64, has_exe: bool, exe: std.sys.CStat, mut text: std.bytes.Bytes, mut files: Vec<Open>) needs { Sys } {
     let search = w.sought.len() > 0
     w.dir.at(pid, b"/maps\0")
-    let code = slurp(w.dir.fd, w.dir.path, mut w.dir.buf)
+    let code = w.dir.here()
     if code != 0 { if !search && !(code is 2 | 3) { w.why = "a process that may not be looked at" }; return }
     let d: [u8] = w.dir.buf.view_of()
     let seen: Vec<(u64, u64)> = []
@@ -239,7 +241,7 @@ priv fn Walk.info(mut w: Walk, pid: u64, fd: u64) needs { Sys } {
     w.dir.path.push_str("/fdinfo/")
     w.dir.path.push_u64(fd)
     w.dir.path.push_byte(0)
-    let _ = slurp(w.dir.fd, w.dir.path, mut w.dir.buf)
+    let _ = w.dir.here()
 }
 
 priv fn Walk.descriptor(mut w: Walk, mut a: Lsof, pid: u64, dir: i32, fd: u64, owner: u64, mut text: std.bytes.Bytes, mut files: Vec<Open>) needs { Sys } {
@@ -352,7 +354,7 @@ priv fn Walk.socket(mut w: Walk, mut a: Lsof, pid: u64, fd: u64, ino: u64, dev: 
         for k in 0..w.nets.socks.len() { w.nets.by_inode.insert(w.nets.socks[k].inode.to_u64(), k) }
         if !a.terse && !a.numeric_hosts { let _ = slurp(AT_CWD, b"/etc/hosts\0", mut w.nets.hosts) }
         if !a.terse && !a.numeric_ports { let _ = slurp(AT_CWD, b"/etc/services\0", mut w.nets.services) }
-        let _ = slurp(w.dir.fd, b"net/unix\0", mut w.nets.unix)
+        let _ = w.dir.whole(b"net/unix\0", mut w.nets.unix)
         let d: [u8] = w.nets.unix.view_of()
         let at = std.bytes.find_byte(d, 0, d.len(), '\n') + 1
         while at < d.len() {

@@ -7,7 +7,7 @@ Package {
         symbols: [
             "read", "write", "open", "openat", "close", "getdents", "ioctl", "fcntl", "execv", "execve", "memmove", "_exit",
             "getenv", "getauxval", "strlen", "kill", "getpid", "getppid", "geteuid", "getuid", "getpgid", "getsid", "clock_gettime", "localtime_r",
-            "readlinkat", "fstatat", "stat", "access", "socket", "sendto", "recv", "bind", "syscall", "__errno_location", "nanosleep", "fork", "waitpid", "memfd_create", "sched_getaffinity", "lseek", "mount", "umount2", "getcwd", "getxattr",
+            "readlinkat", "fstatat", "stat", "access", "socket", "sendto", "recv", "bind", "syscall", "__errno_location", "nanosleep", "fork", "waitpid", "memfd_create", "sched_getaffinity", "lseek", "getrlimit", "signal", "mount", "umount2", "getcwd", "getxattr",
         ]
     }
 }

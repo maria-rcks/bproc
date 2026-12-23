@@ -24,6 +24,8 @@ pub fn Ctx.pass(mut c: Ctx, why: [u8]) -> bool {
 
 pub fn Ctx.flush(mut c: Ctx) needs { Sys } {
     if c.out.len() == 0 { return }
+    // `ps` alone takes it as an ordinary end when nobody reads on.
+    if !c.wrote && std.bytes.eq(c.tool, b"ps") { let _ = Sys.sys_signal(13, 1) }
     c.wrote = true
     let code = write_all(1, c.out)
     if code != 0 { c.lost = code }

@@ -15,6 +15,8 @@ What was tried for speed and what came of it. Milliseconds are medians from `ben
 
 The last two were measured on a busier machine than the rest, so compare only within a line.
 
+| **a correction:** also asking for sockets that are bound and no more, as `ss -a` does on newer kernels | `ss -tan`, few sockets | 3.0 to 3.1 | 4.0 to 4.2 | kept: the answer was wrong without it. The kernel walks one more table |
+
 ## What limits the lost rows
 
 - **`ss -tan` with few sockets.** Nearly all of the time is one system call, in which the kernel walks through its 131,072 lists of connections: 3 of about 4 ms. A program can't split it. toybox gets there through `/proc/net/tcp`, which is a little quicker when they are empty, but doesn't say to which device a socket is bound.

@@ -214,6 +214,15 @@ def main():
         f = open("/tmp/zoo/big", "w"); os.ftruncate(f.fileno(), 10**10); os.lseek(f.fileno(), 12345678901, 0); keep.append(f)
         z = open("/dev/zero", "rb", 0); keep.append(z); os.lseek(z.fileno(), 0, 0); keep.append(pty.openpty())
     child(anons)
+    for n in ("containerd-shim-runc-v2", "containerd-shim", "containerd-shi", "fifteen-letters"):
+        shutil.copy("/tmp/zoo-wait", "/tmp/zoo/" + n); child(none, sleep("/tmp/zoo/" + n), "/tmp/zoo/" + n)
+    def bound():
+        """TCP sockets that are bound, and no more than that."""
+        name(b"bound")
+        for f, a in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET, "0.0.0.0"), (socket.AF_INET6, "::1"), (socket.AF_INET6, "::")):
+            s = socket.socket(f); f == socket.AF_INET6 and s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1); s.bind((a, 3900 + len(keep) % 50 if a in ("127.0.0.1", "::1") else 3990)); keep.append(s)
+        keep.append(socket.socket())
+    child(bound)
     shutil.copy("/tmp/zoo-wait", "/tmp/zoo/short-lived"); child(none, sleep("short-lived"), "/tmp/zoo/short-lived"); os.unlink("/tmp/zoo/short-lived")
     # Characters past ASCII: plain, wide, unprintable, unassigned, controls, and bytes that are none.
     for n, w in enumerate(("app h\xe9llo", "app \u2028\u6f22 \u0378", "app \x85\x9f\x01\x7f\tx", b"app \xff\xc3 \xe2\x80 \xed\xa0\x80 \xc0\xaf \xf4\x90\x80\x80 end", "app e\u0301 \u200b\U0001f600")):

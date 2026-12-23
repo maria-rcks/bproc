@@ -32,6 +32,19 @@ static const char *base(const char *s) {
   return r;
 }
 
+/* Whether bproc answers to `name`. Nothing else is ever started. The list is that of src/main.blood. */
+static int is_tool(const char *name) {
+  static const char all[] = " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat ";
+  if (!*name) return 0;
+  for (const char *p = all; p[1]; p++) {
+    if (*p != ' ') continue;
+    int k = 0;
+    while (name[k] && name[k] != ' ' && p[1 + k] == name[k]) k++;
+    if (!name[k] && p[1 + k] == ' ') return 1;
+  }
+  return 0;
+}
+
 /* The name by which bproc knows itself, in a note. The linker puts notes first in the file, and strip
    keeps them because they are loaded with the program. */
 __attribute__((used, section(".note.bproc"), aligned(4))) static const struct { int name, text, kind; char a[8], b[8]; } mark = {6, 6, 1, "bproc", "bproc"};
@@ -57,8 +70,11 @@ __attribute__((used)) void kit_gate(ul *sp) {
   /* The path that was run (AT_EXECFN) knows the tool even under another name; then what it was called. */
   const char *names[2] = {"", sp[0] ? argv[0] : ""};
   for (aux++; aux[0]; aux += 2) if (aux[0] == 31) names[0] = (const char *)aux[1];
+  /* `bproc NAME ...` is a call of NAME with the words from there on. */
+  if (sp[0] > 1 && !is_tool(base(names[0])) && !is_tool(base(names[1]))) { argv++; names[1] = argv[0]; }
   static const char *const dirs[] = {"/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"};
   for (int i = 0; i < 8; i++) {
+    if (!is_tool(base(names[i >> 2]))) continue;
     char path[300];
     int n = 0;
     for (const char *p = dirs[i & 3]; *p; p++) path[n++] = *p;

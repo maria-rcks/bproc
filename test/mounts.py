@@ -32,6 +32,7 @@ mount -t tmpfs -o bogus=1 x /m/a; mount --bind /m/no /m/a; mount --bind /m/f /m/
 umount /m/a /nowhere /m/a /m/zz; mount -t tmpfs t /m/a; umount /m/a /m; umount /nowhere /m; umount; umount -zz; umount ""
 mount -t tmpfs t /m/a; umount -f /m/a; umount -l /m/a; mount -t tmpfs t /m/a; mount -t tmpfs u /m/a; umount /m/a; umount -fl /m/a; umount --lazy /m/a
 mount -t tmpfs t /m/a; mount -t tmpfs t /m/a/deep 2>/dev/null; cd /m/a; umount /m/a; cd /; umount /m/a
+mount -t tmpfs t /m/a; mount -t tmpfs u /m/a/busy 2>/dev/null; mkdir /m/a/in; mount -t tmpfs v /m/a/in; umount /m/link; umount /m/a/; umount /m/b/../a; umount /m//a; cd /m; umount link; umount ./a; umount a; umount b; umount a/in; umount link/
 mount -t tmpfs "a source" "/m/with blank"; mount -t tmpfs; mount -t proc; mount -t noproc,tmpfs; mount -t nosuch; mount; umount "/m/with blank"
 mount -t tmpfs -o size=50%,nr_inodes=1k,huge=never t /m/a; mount -t proc -o hidepid=2,gid=5 p /m/b; mount -t tmpfs -o "size=1m,,mode=755," t /m/c
 mount -t ext4 LOOP0 /m/a; mount -t ext4 -o noload,ro,errors=continue LOOP0 /m/b; umount /m/a; umount /m/b

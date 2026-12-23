@@ -77,7 +77,8 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
             w.hand_in(mut b, if odd { 1 } else { 0 })
         }
     }
-    if odd { return c.pass(b"characters it can't judge") }
+    if dir.starved { return c.pass(b"too many open files") }
+    if odd { return c.pass(b"characters it can't judge, or too many open files") }
     if (g.newest || g.oldest) && found.len() > 0 {
         // Of two that started together, the later one is the newest and the first the oldest.
         let best = found[0]
@@ -148,7 +149,7 @@ priv fn Grep.look_at(g: Grep, mut dir: ProcDir, me: u64, pids: Vec<u64>, from: u
         let pid = pids[k]
         if pid == me { continue }
         text.clear()
-        if !dir.load(pid, 0, need, mut text, mut q) { continue }
+        if !dir.load(pid, 0, need, mut text, mut q) { if dir.starved { return false }; continue }
         let hit = g.fits(q)
         if hit && look {
             line.clear()

@@ -22,6 +22,8 @@ clang -c -O2 -march=x86-64 -mno-sse -ffreestanding -fno-stack-protector -fno-pic
 m=${MUSL:-/usr/lib/x86_64-linux-musl}
 clang -O2 -march=x86-64-v3 -flto=full -fuse-ld=lld -static -nostdlib -Wl,--gc-sections -Wl,-O2 -Wl,-s -Wl,--build-id=none \
   -Wl,-z,norelro -Wl,-z,noseparate-code -Wl,-e,kit_start "$m/crt1.o" "$m/crti.o" "$w"/o/*.o "$m/libc.a" "$(clang --print-libgcc-file-name)" "$m/crtn.o" -o "$w/bproc"
+# Both lists of names have to be the same.
+[ "$(grep -o '" ps ss [^"]*"' build/start.c)" = "$(grep -o '" ps ss [^"]*"' src/main.blood)" ] || { echo "build/start.c and src/main.blood name different tools" >&2; exit 1; }
 # bproc knows itself by the note in build/start.c. Without it, two copies could start each other for ever.
 head -c 1024 "$w/bproc" | grep -aq bproc || { echo "the mark isn't at the start of the file; check build.sh" >&2; exit 1; }
 mv "$w/bproc" "$out"

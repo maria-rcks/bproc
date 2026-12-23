@@ -184,10 +184,29 @@ pub fn unpacked(d: [u8], at: u64) -> Proc {
 }
 
 /// `/proc`, opened once, and the buffers that every process reuses.
-pub struct ProcDir { fd: i32, path: std.bytes.Bytes, buf: std.bytes.Bytes }
+/// `starved` is set when a file couldn't be opened because too many are open already. What was found then
+/// isn't all there is.
+pub struct ProcDir { fd: i32, path: std.bytes.Bytes, buf: std.bytes.Bytes, starved: bool }
+
+/// Reads the whole file `path` below `/proc` into `buf`, and notes when there was no way to open it.
+pub fn ProcDir.whole(mut p: ProcDir, path: [u8], mut buf: std.bytes.Bytes) -> i32 needs { Sys } {
+    let code = slurp(p.fd, path, mut buf)
+    if code is 12 | 23 | 24 { p.starved = true }
+    code
+}
+
+/// The same for the file that `path` names.
+pub fn ProcDir.here(mut p: ProcDir) -> i32 needs { Sys } {
+    let code = slurp(p.fd, p.path, mut p.buf)
+    if code is 12 | 23 | 24 { p.starved = true }
+    code
+}
+
+/// Notes why the last call failed, if that has to do with this program and not with the process.
+pub fn ProcDir.failed(mut p: ProcDir) needs { Sys } { if errno() is 12 | 23 | 24 { p.starved = true } }
 
 pub fn ProcDir.open() -> ProcDir needs { Sys } {
-    ProcDir { fd: Sys.sys_openat(AT_CWD, b"/proc\0", O_DIR, 0), path: std.bytes.Bytes.with_capacity(64), buf: std.bytes.Bytes.with_capacity(8192) }
+    ProcDir { fd: Sys.sys_openat(AT_CWD, b"/proc\0", O_DIR, 0), path: std.bytes.Bytes.with_capacity(64), buf: std.bytes.Bytes.with_capacity(8192), starved: false }
 }
 
 /// The numbered entries of the folder `fd`, as the kernel lists them.
@@ -244,7 +263,9 @@ pub fn ProcDir.at_task(mut p: ProcDir, pid: u64, tid: u64, name: [u8]) {
 /// Reads file `name` of the process into `p.buf`, or of the thread `tid` when that isn't 0.
 pub fn ProcDir.read(mut p: ProcDir, pid: u64, tid: u64, name: [u8]) -> i32 needs { Sys } {
     if tid == 0 { p.at(pid, name) } else { p.at_task(pid, tid, name) }
-    slurp_short(p.fd, p.path, mut p.buf)
+    let code = slurp_short(p.fd, p.path, mut p.buf)
+    if code is 12 | 23 | 24 { p.starved = true }
+    code
 }
 
 /// Reads what `need` asks for. `text` receives the strings. `false` when the process is gone.
