@@ -1,6 +1,6 @@
 # bproc
 
-The Linux tools that look at processes, sockets and memory, as one small static program in [Blood](https://blood-lang.org). It answers to `ps`, `ss`, `lsof`, `free`, `kill`, `pgrep`, `pkill` and `uptime` with the output, order, errors and exit codes of Debian 13's own tools, and hands every form it doesn't know to them.
+The Linux tools that look at processes, sockets and memory, as one small static program in [Blood](https://blood-lang.org). It answers to `ps`, `ss`, `lsof`, `free`, `kill`, `pgrep`, `pkill`, `uptime`, `mount` and `umount` with the output, order, errors and exit codes of Debian 13's own tools, and hands every form it doesn't know to them.
 
 Early work: try it beside the originals before you rely on it.
 
@@ -24,13 +24,17 @@ The originals stay where they are. bproc looks for them in `/usr/bin`, `/bin`, `
 |---|---|---|
 | `ps` | `aux`, `-ef` and the other usual formats and their mixtures, `-o` with 149 words, `--sort`, trees, selection by process, parent, user, group, session, terminal and name, `--cols`, `w`, `e` | threads (`-L`, `-T`, `H`, `m`), `-O`, trees with `--sort`, SELinux, systemd and container words, `%p` codes, `--help`, every wrong call |
 | `ss` | `-t` and `-u` with `-n`, and `-l -a -p -H -4 -6`, `state`, filters by port and IPv4 address | everything without `-n`, UNIX and other sockets, `-e -i -m -o -s`, output to a terminal |
-| `lsof` | `-i` in all its forms with numbers, `-sTCP:`, `-t`, `-F`, and `-a` with `-p`, `-u`, `-c`; `-d` with `cwd`, `rtd` and `txt` | files by name, `-p` alone, `+D`, `-U`, `-R`, host names that aren't in `/etc/hosts` |
+| `lsof` | `-i` in all its forms, `-sTCP:`, `-p`, `-u`, `-c`, `-d`, files by name, `-a`, `-t`, `-F` with the common letters | conditions without `-a` that add up, disks and mount points, sockets by path, `+D`, `-U`, `-R`, raw and packet sockets, host names that aren't in `/etc/hosts`, processes an ordinary user may not look at |
 | `pgrep`, `pkill` | names, `-f`, `-x`, `-i`, `-v`, `-n`, `-o`, `-c`, `-l`, `-a`, `-d`, `-e`, `-P -u -U -G -g -s -r`, signals | `-t`, `-w`, `-A`, `-O`, `-F`, and patterns with a meaning of their own in glibc |
 | `kill` | a signal by name or number, and plain process numbers | groups, `0`, `-1`, lists of signals |
+| `mount` | the list, `-t KIND` with any options for the file system, `--bind`, `--rbind`, `--move`, `--make-private` and its relatives, `-o remount`, `-r`, `-w`, `-v` | mounts from `/etc/fstab`, `-a`, devices without `-t`, files as devices, `LABEL=` and `UUID=`, kinds with a helper program, ordinary users, and every mount that failed |
+| `umount` | folders, `-l`, `-f` | `-a`, `-R`, `-v`, `-q`, devices |
 | `free` | all options | wrong calls, `--help` |
 | `uptime` | alone, `-p`, `-s` | wrong calls, `--help` |
 
-`top`, `mount`, `umount`, `watch`, `pstree`, `fuser`, `lsblk`, `findmnt`, `netstat`, `setsid`, `flock`, `renice`, `ionice`, `taskset` and `vmstat` are names it knows and hands over for now.
+`top`, `watch`, `pstree`, `fuser`, `lsblk`, `findmnt`, `netstat`, `setsid`, `flock`, `renice`, `ionice`, `taskset` and `vmstat` are names it knows and hands over for now.
+
+`mount` and `umount` need nothing else on the machine: no `/proc`, no originals, and no newer mount calls in the kernel. There bproc also words the errors itself.
 
 `pkill` and `kill` can't be taken back. A pattern that might match more here than in the original goes to the original, before anything was sent.
 
@@ -63,16 +67,20 @@ musl-gcc -O1 -static -s -o /tmp/zoo-wait test/wait.c      # outside, then copy i
 useradd -u 1000 -m dev; useradd -u 1001 -m averylongusername
 python3 test/zoo.py & sleep 4
 for t in ps ss lsof pgrep kill free uptime; do python3 test/same.py ./bproc test/$t.txt; done
+python3 test/mounts.py ./bproc
 ```
 
 | | |
 |---|---|
-| `test/same.py`: 2,661 calls, output, errors and status | no difference in the 2,291 answered here, also as an ordinary user. In one of twelve runs two calls of `ps` differed, and it has not been found out which |
+| `test/same.py`: 2,885 calls, output, errors and status | no difference in the 2,486 answered here |
+| `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in 4,429 steps: output, status and mount table |
 | `test/fuzz.py pgrep`, random patterns | no difference in 11,061 |
-| `test/fuzz.py ps`, random options | no difference in 16,874 |
+| `test/fuzz.py ps`, random options | 12 kinds of difference in the first 200,000, all found by letting it run for hours, all fixed or handed over |
 | `test/kills.py`: random `pkill` and `kill`, who dies of what | 3,430 of 3,431; in the other one the process died after the test had looked |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 70 of 70 |
-| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies | 29 of 29, with musl and with blibc |
+| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 56 of 56, with musl and with blibc |
+
+Whenever a call differs, the tests keep it with both outputs and what `/proc` said. With an ordinary user `lsof` hands over most lists.
 
 Not tested: other architectures, SELinux, real hardware, kernels other than Linux 7.0, and locales other than C and C.UTF-8. A locale it doesn't know is handed over as soon as a character past ASCII turns up.
 

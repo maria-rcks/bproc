@@ -59,7 +59,7 @@ Median time of a whole call in milliseconds, from start to end, output to `/dev/
 
 | | peak memory, 100 processes | 10,000 processes | size on disk |
 |---|---|---|---|
-| bproc | under 1.8 MB | up to 3.2 MB in each of up to 8 copies | 0.53 MB for all tools |
+| bproc | under 1.8 MB | up to 3.2 MB in each of up to 8 copies | 0.65 MB for all tools |
 | originals | 3.9 MB | 14.5 MB (`ps`), 5.0 MB (`lsof`) | 0.72 MB for these eight, plus their libraries |
 | BusyBox 1.37.0, toybox 0.8.15 | under 1.8 MB | under 1.8 MB | 2.0 and 0.8 MB for all their tools |
 | uutils procps f5a0147 | 4.9 MB | 32 MB | 3.1 MB for `ps` alone |
