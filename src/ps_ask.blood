@@ -306,7 +306,7 @@ priv fn PsAsk.order(mut a: PsAsk, v: [u8]) -> bool {
         let signed = w[0] == '-' || w[0] == '+'
         let .Some(k) = word_at(if signed { w[1..] } else { w }) else { return false }
         // Sorted by something else than what the column shows.
-        if word_kind(k) is .Fgid | .Size | .Trs { return false }
+        if word_kind(k) is .Fgid | .Size | .Trs | .Drs { return false }
         // The original takes `vsize` as a key and then leaves the order alone.
         let kind = if same(if signed { w[1..] } else { w }, b"vsize") { Kind.Addr } else { word_kind(k) }
         a.sort.push(SortKey { kind, down: w[0] == '-' })

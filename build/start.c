@@ -32,6 +32,16 @@ static const char *base(const char *s) {
   return r;
 }
 
+/* Whether `path` is bproc itself, under this or another path. Its ELF header carries a mark. */
+static int is_bproc(const char *path) {
+  char h[16];
+  long fd = call3(2, path, (void *)0x80000, 0), n;
+  if (fd < 0) return 0;
+  n = call3(0, (void *)fd, h, (void *)16);
+  call3(3, (void *)fd, 0, 0);
+  return n == 16 && h[9] == 'b' && h[10] == 'p' && h[11] == 'r' && h[12] == 'o' && h[13] == 'c';
+}
+
 /* sp: argc, argv..., 0, envp..., 0, auxv... */
 __attribute__((used)) void kit_gate(ul *sp) {
   if (fast_enough()) return;
@@ -48,7 +58,7 @@ __attribute__((used)) void kit_gate(ul *sp) {
     for (const char *p = dirs[i & 3]; *p; p++) path[n++] = *p;
     for (const char *p = base(names[i >> 2]); *p && n < 299; p++) path[n++] = *p;
     path[n] = 0;
-    call3(59, path, argv, envp);
+    if (!is_bproc(path)) call3(59, path, argv, envp);
   }
   static const char no[] = "this processor lacks AVX2, and the original is missing\n";
   call3(1, (void *)2, no, (void *)(sizeof no - 1));

@@ -84,6 +84,7 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys } {
         }
         found.push(pid)
     }
+    if found.len() == 0 && !dir.alive() { return c.pass(b"/proc can't be read") }
     let first = true
     let sent: u64 = 0
     for pid in found {

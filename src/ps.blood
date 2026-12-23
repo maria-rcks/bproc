@@ -88,6 +88,7 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys } {
     if p.users.missed || p.groups.missed {
         if !c.wrote && foreign_names() { c.out.clear(); return c.pass(b"a user from outside /etc/passwd") }
     }
+    if !any && !p.dir.alive() { c.out.clear(); return c.pass(b"/proc can't be read") }
     c.status = if any { 0 } else { 1 }
     true
 }

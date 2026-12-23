@@ -65,7 +65,7 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys } {
     }
     if !net || socks.len() > 0 {
         let dir = ProcDir.open()
-        if dir.fd < 0 { return c.pass(b"/proc can't be read") }
+        if !dir.alive() { return c.pass(b"/proc can't be read") }
         let list = std.bytes.Bytes.new()
         let fds: Vec<u64> = []
         let link: [u8; 64] = [0; 64]

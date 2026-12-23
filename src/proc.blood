@@ -104,6 +104,13 @@ pub fn ProcDir.pids(mut p: ProcDir) -> Vec<u64> needs { Sys } {
     v
 }
 
+/// Whether `/proc` is really there. A folder with nothing in it would look like a system without
+/// processes, and "nothing found" would be a wrong answer.
+pub fn ProcDir.alive(p: ProcDir) -> bool needs { Sys } {
+    let st = std.sys.zero_stat()
+    p.fd >= 0 && Sys.sys_statat(p.fd, b"self\0", mut st, 0x100) == 0
+}
+
 /// Points `path` at `NAME` of process `pid`. `name` ends in a NUL.
 pub fn ProcDir.at(mut p: ProcDir, pid: u64, name: [u8]) {
     p.path.clear()

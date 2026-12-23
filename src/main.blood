@@ -87,22 +87,29 @@ priv fn original(c: Ctx) -> u8 needs { Sys } {
         let p = own(dir)
         p.push_bytes(c.tool)
         p.push_byte(0)
-        // A folder may hold this very program under the tool's name. Starting it again would never end.
-        if same_file(p, b"/proc/self/exe\0") { continue }
+        // A folder may hold bproc itself under the tool's name, as a link or as another copy. Starting
+        // that would never end.
+        if is_bproc(p) { continue }
         let _ = Sys.sys_execv(p, args.at)
         if !args.alive() { break }
     }
     let m = own(c.tool)
-    m.push_str(": not supported here: ")
+    m.push_str(": bproc can't do this yet, and there is no other ")
+    m.push_bytes(c.tool)
+    m.push_str(" here to ask: ")
     m.push_bytes(c.why)
     m.push_byte('\n')
     let _ = write_all(2, m)
     127
 }
 
-priv fn same_file(a: [u8], b: [u8]) -> bool needs { Sys } {
-    let x = std.sys.zero_stat()
-    let y = std.sys.zero_stat()
-    if Sys.sys_statat(AT_CWD, a, mut x, 0) != 0 || Sys.sys_statat(AT_CWD, b, mut y, 0) != 0 { return false }
-    std.sys.stat_dev(x) == std.sys.stat_dev(y) && std.sys.stat_ino(x) == std.sys.stat_ino(y)
+/// Whether the program at `path` is bproc. The build leaves a mark in the unused bytes of the ELF
+/// header, so this needs no `/proc` and also finds copies.
+priv fn is_bproc(path: [u8]) -> bool needs { Sys } {
+    let fd = Sys.sys_openat(AT_CWD, path, O_READ, 0)
+    if fd < 0 { return false }
+    let head: [u8; 16] = [0; 16]
+    let n = Sys.sys_read(fd, mut head)
+    let _ = Sys.sys_close(fd)
+    n == 16 && same(head[9..14], b"bproc")
 }
