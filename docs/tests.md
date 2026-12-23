@@ -7,13 +7,13 @@ musl-gcc -O1 -static -s -o /tmp/zoo-wait test/wait.c      # outside, then copy i
 useradd -u 1000 -m dev; useradd -u 1001 -m averylongusername
 python3 test/zoo.py & sleep 4
 for t in ps ss lsof pgrep kill free uptime; do python3 test/same.py ./bproc test/$t.txt; done
-python3 test/mounts.py ./bproc; python3 test/disks.py ./bproc 1 60; python3 test/top.py ./bproc 1 60
+python3 test/mounts.py ./bproc; python3 test/disks.py ./bproc 1 60; python3 test/top.py ./bproc 1 60; python3 test/wrong.py ./bproc 1 60
 python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 ```
 
 | | |
 |---|---|
-| `test/same.py`: 4,470 calls in several languages and widths, output, errors and status | no difference in the 3,170 answered here, except that a share of the processor may move between two calls |
+| `test/same.py`: 4,520 calls in several languages and widths, output, errors and status | no difference in the 3,182 answered here, except that a share of the processor may move between two calls |
 | `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in the last 1,962 steps: output, status and mount table |
 | `test/disks.py`: what `mount` and `umount` do without an original, beside the original: disks, labels, fixed and random fstabs, `-a`, `-R` | 1,092 of 1,092 steps the same, 268 refused |
 | The same, with 167 rows that have to be refused: members of RAID and LVM, two disks of one name, damaged fstabs, mounts over each other; and an original in 7 other folders, in 6 forms | 167 of 167 refused, 42 of 42 |
@@ -23,6 +23,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 | `test/chars.py`: every character there is, in command lines, as `ps` and `pgrep` print it, in C and C.UTF-8 | no difference in 1,112,063 characters |
 | `test/cut.py`: where a command line past 128 KiB is cut, in `pgrep` | 640 of 640 |
 | `test/top.py`: `top -b` on a made-up `/proc`, in which every number is chosen: fixed and random processes, one frame and two | no difference in 2,289 runs with three seeds, 2,094 of them answered here |
+| `test/wrong.py`: wrong calls without an original, beside the original: the status and whether a bystander lives | 2,589 calls with two seeds end like the original, 2,321 with 127, none wrong |
 | `test/logins.py`: which sessions of systemd `uptime` counts | 30 of 30 |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 105 of 105, in three crowds |
 | `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there, also from fstab, by label and by the look of the disk | 83 of 83, with musl and with blibc |

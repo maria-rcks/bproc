@@ -62,10 +62,19 @@ pub fn ps_parse(words: Vec<std.bytes.Bytes>, mut users: Names, mut groups: Names
 
 priv fn PsAsk.read(mut a: PsAsk, words: Vec<std.bytes.Bytes>, loose: bool, mut users: Names, mut groups: Names) -> bool needs { Sys } {
     let i: u64 = 1
+    // Behind a bare number everything else is taken for more of the list, and is wrong then.
+    let listing = false
+    let closed = false
     while i < words.len() {
         let w: [u8] = words[i].view_of()
         i += 1
-        if w.len() == 0 { return false }
+        if w.len() == 0 || same(w, b"-") || (listing && (!is_digit(w[0]) || closed)) { return false }
+        if is_digit(w[0]) || (w[0] is '+' | '-' && w.len() > 1 && is_digit(w[1])) {
+            // A comma has no place in it.
+            if std.bytes.find_byte(w, 0, w.len(), ',') < w.len() { return false }
+            listing = true
+            closed = !is_digit(w[0])
+        }
         a.apart = false
         let ok = if starts(w, b"--") { a.gnu(words, w, mut i, mut users, mut groups) } else if w[0] == '-' && w.len() > 1 && !loose {
             if is_digit(w[1]) { a.bsd = true; a.list(.Pgrp, w[1..], mut users, mut groups, true) } else { a.sysv(words, w, mut i, mut users, mut groups) }

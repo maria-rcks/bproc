@@ -884,3 +884,53 @@ ps aux n --sort -group
 ps aux n --sort uid
 ps -eo user,pid n --sort user
 ps axn --sort euser,pid
+ps -
+ps 1 -
+ps - 1
+ps aux -
+ps -e -
+ps - -e
+ps -p 1 -
+ps -o pid -
+ps 1 l
+ps 1 1 a
+ps 1 aux
+ps 1 x
+ps 1 -e
+ps 1 -f
+ps 1 --forest
+ps 1 --no-headers
+ps 1 -o pid
+ps 1 2 3
+ps 1 130
+ps 1,130 1
+ps l 1
+ps -f 1
+ps 1 o pid
+ps 1 +1
+ps 1 -1
+ps +1 l
+ps -1 l
+ps 1 u
+ps u 1
+ps ww 1
+ps 1 ww
+ps -o pid 1
+ps 1 130 x
+ps 1 1,130
+ps 130 1 1,2
+ps +1 130
+ps -1 130
+ps +1 +1
+ps -1 -1
+ps 1,130
+ps +1
+ps -1
+ps 1 130 131
+ps -e 1
+ps -u root 1
+ps a 1 130
+ps 1 130 l
+ps +1,130
+ps -1,130
+ps x 1,130

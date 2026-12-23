@@ -131,6 +131,14 @@ priv fn original(c: Ctx) -> u8 needs { Sys } {
     Sys.sys_hand_over(name, args.at, started_by())
     let _ = args.alive()
     let m = own(c.tool)
+    // Nobody there to ask. A call that is wrong anyway ends as it does with the original.
+    if !has_original(c.tool) && wrong_call(c) is .Some(x) {
+        m.push_str(": ")
+        m.push_bytes(x.1)
+        m.push_byte('\n')
+        let _ = write_all(2, m)
+        return x.0
+    }
     m.push_str(": bproc can't do this yet, and there is no other ")
     m.push_bytes(c.tool)
     m.push_str(" here to ask: ")

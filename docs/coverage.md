@@ -17,6 +17,8 @@
 
 `watch`, `pstree`, `fuser`, `lsblk`, `findmnt`, `netstat`, `setsid`, `flock`, `renice`, `ionice`, `taskset` and `vmstat` are names it knows and hands over for now.
 
+**A wrong call,** such as `ps -o nope`, `free -s x` or `pgrep '('`, ends with the original's own status where there is none, so a script can tell it from an answer. That is 1, for `pgrep` 2 and for `ss` 255. A call that is right and only not done here ends with 127. When it can't be told which of the two it is, that is 127 as well.
+
 `mount` and `umount` need nothing else on the machine: no `/proc`, no originals, and no newer mount calls in the kernel. There bproc also words the errors itself.
 
 **Where there is no original,** they do more, because nobody else can. There they refuse, with status 127 and a sentence, whatever isn't certain, before anything is mounted: too little can be put right, but a member of a RAID that is mounted for writing is lost.
