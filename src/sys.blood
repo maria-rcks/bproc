@@ -28,6 +28,7 @@ pub shareable extern service Sys {
     fn sys_localtime(@ptr t: [i64], mut tm: Tm) -> u64 = "localtime_r";
     fn sys_readlinkat(dir: i32, @ptr path: [u8], mut buf: [u8]) -> i64 = "readlinkat";
     fn sys_statat(dir: i32, @ptr path: [u8], mut st: std.sys.CStat, flags: i32) -> i32 = "fstatat";
+    fn sys_getxattr(@ptr path: [u8], @ptr name: [u8], mut value: [u8]) -> i64 = "getxattr";
     fn sys_access(@ptr path: [u8], mode: i32) -> i32 = "access";
     fn sys_socket(family: i32, kind: i32, protocol: i32) -> i32 = "socket";
     fn sys_sendto(fd: i32, buf: [u8], flags: i32, @ptr to: [u8], len: u32) -> i64 = "sendto";

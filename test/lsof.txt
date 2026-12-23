@@ -313,3 +313,210 @@ lsof +c 0 -nP -iTCP:4100
 lsof +c0 -nP -iTCP:4100
 lsof +c 15 -nP -iTCP:4100
 lsof -R -nP -iTCP:3000
+lsof -nP -p 100
+lsof -p 100
+lsof -nP -p 100 -Fpcfatn
+lsof -t -p 100
+lsof -a -d cwd -Fn -p 100
+lsof -nP -p 101
+lsof -p 101
+lsof -nP -p 101 -Fpcfatn
+lsof -t -p 101
+lsof -a -d cwd -Fn -p 101
+lsof -nP -p 102
+lsof -p 102
+lsof -nP -p 102 -Fpcfatn
+lsof -t -p 102
+lsof -a -d cwd -Fn -p 102
+lsof -nP -p 106
+lsof -p 106
+lsof -nP -p 106 -Fpcfatn
+lsof -t -p 106
+lsof -a -d cwd -Fn -p 106
+lsof -nP -p 108
+lsof -p 108
+lsof -nP -p 108 -Fpcfatn
+lsof -t -p 108
+lsof -a -d cwd -Fn -p 108
+lsof -nP -p 111
+lsof -p 111
+lsof -nP -p 111 -Fpcfatn
+lsof -t -p 111
+lsof -a -d cwd -Fn -p 111
+lsof -nP -p 114
+lsof -p 114
+lsof -nP -p 114 -Fpcfatn
+lsof -t -p 114
+lsof -a -d cwd -Fn -p 114
+lsof -nP -p 123
+lsof -p 123
+lsof -nP -p 123 -Fpcfatn
+lsof -t -p 123
+lsof -a -d cwd -Fn -p 123
+lsof -nP -p 129
+lsof -p 129
+lsof -nP -p 129 -Fpcfatn
+lsof -t -p 129
+lsof -a -d cwd -Fn -p 129
+lsof -nP -p 130
+lsof -p 130
+lsof -nP -p 130 -Fpcfatn
+lsof -t -p 130
+lsof -a -d cwd -Fn -p 130
+lsof -nP -p 131
+lsof -p 131
+lsof -nP -p 131 -Fpcfatn
+lsof -t -p 131
+lsof -a -d cwd -Fn -p 131
+lsof -nP -p 132
+lsof -p 132
+lsof -nP -p 132 -Fpcfatn
+lsof -t -p 132
+lsof -a -d cwd -Fn -p 132
+lsof -nP -p 133
+lsof -p 133
+lsof -nP -p 133 -Fpcfatn
+lsof -t -p 133
+lsof -a -d cwd -Fn -p 133
+lsof -nP -p 138
+lsof -p 138
+lsof -nP -p 138 -Fpcfatn
+lsof -t -p 138
+lsof -a -d cwd -Fn -p 138
+lsof -nP -p 153
+lsof -p 153
+lsof -nP -p 153 -Fpcfatn
+lsof -t -p 153
+lsof -a -d cwd -Fn -p 153
+lsof -nP -p 154
+lsof -p 154
+lsof -nP -p 154 -Fpcfatn
+lsof -t -p 154
+lsof -a -d cwd -Fn -p 154
+lsof -nP -p 161
+lsof -p 161
+lsof -nP -p 161 -Fpcfatn
+lsof -t -p 161
+lsof -a -d cwd -Fn -p 161
+lsof -nP -p 162
+lsof -p 162
+lsof -nP -p 162 -Fpcfatn
+lsof -t -p 162
+lsof -a -d cwd -Fn -p 162
+lsof -nP -p 163
+lsof -p 163
+lsof -nP -p 163 -Fpcfatn
+lsof -t -p 163
+lsof -a -d cwd -Fn -p 163
+lsof /tmp/zoo/read
+lsof -t /tmp/zoo/read
+lsof -Fpcfn /tmp/zoo/read
+lsof -nP /tmp/zoo/read
+lsof /tmp/zoo
+lsof -t /tmp/zoo
+lsof -Fpcfn /tmp/zoo
+lsof -nP /tmp/zoo
+lsof /bin/sleep
+lsof -t /bin/sleep
+lsof -Fpcfn /bin/sleep
+lsof -nP /bin/sleep
+lsof /dev/null
+lsof -t /dev/null
+lsof -Fpcfn /dev/null
+lsof -nP /dev/null
+lsof /tmp/zoo/fifo
+lsof -t /tmp/zoo/fifo
+lsof -Fpcfn /tmp/zoo/fifo
+lsof -nP /tmp/zoo/fifo
+lsof -a -c sleep -c p /usr/lib/x86_64-linux-gnu/libc.so.6
+lsof -a -c sleep -t /usr/lib/x86_64-linux-gnu/libc.so.6
+lsof -a -c sleep -Fpcfn /usr/lib/x86_64-linux-gnu/libc.so.6
+lsof -a -c sleep -nP /usr/lib/x86_64-linux-gnu/libc.so.6
+lsof /usr/bin/python3
+lsof -t /usr/bin/python3
+lsof -Fpcfn /usr/bin/python3
+lsof -nP /usr/bin/python3
+lsof /tmp
+lsof -t /tmp
+lsof -Fpcfn /tmp
+lsof -nP /tmp
+lsof /tmp/zoo.log
+lsof -t /tmp/zoo.log
+lsof -Fpcfn /tmp/zoo.log
+lsof -nP /tmp/zoo.log
+lsof /etc/passwd
+lsof -t /etc/passwd
+lsof -Fpcfn /etc/passwd
+lsof -nP /etc/passwd
+lsof /nosuch
+lsof -t /nosuch
+lsof -Fpcfn /nosuch
+lsof -nP /nosuch
+lsof "/tmp/zoo/plain file"
+lsof -t "/tmp/zoo/plain file"
+lsof -Fpcfn "/tmp/zoo/plain file"
+lsof -nP "/tmp/zoo/plain file"
+lsof /tmp/zoo/stream.sock
+lsof -t /tmp/zoo/stream.sock
+lsof -Fpcfn /tmp/zoo/stream.sock
+lsof -nP /tmp/zoo/stream.sock
+lsof /proc/131/stat
+lsof -t /proc/131/stat
+lsof -Fpcfn /proc/131/stat
+lsof -nP /proc/131/stat
+lsof /
+lsof -t /
+lsof -Fpcfn /
+lsof -nP /
+lsof /dev/pts/0
+lsof -t /dev/pts/0
+lsof -Fpcfn /dev/pts/0
+lsof -nP /dev/pts/0
+lsof /tmp/zoo/locka
+lsof -t /tmp/zoo/locka
+lsof -Fpcfn /tmp/zoo/locka
+lsof -nP /tmp/zoo/locka
+lsof /tmp/zoo/read /nosuch
+lsof -t /tmp/zoo/read /nosuch
+lsof -Fpcfn /tmp/zoo/read /nosuch
+lsof -nP /tmp/zoo/read /nosuch
+lsof /nosuch /tmp/zoo/read /tmp/zoo/append
+lsof -t /nosuch /tmp/zoo/read /tmp/zoo/append
+lsof -Fpcfn /nosuch /tmp/zoo/read /tmp/zoo/append
+lsof -nP /nosuch /tmp/zoo/read /tmp/zoo/append
+lsof /tmp/zoo/read /etc/passwd
+lsof -t /tmp/zoo/read /etc/passwd
+lsof -Fpcfn /tmp/zoo/read /etc/passwd
+lsof -nP /tmp/zoo/read /etc/passwd
+lsof /nosuch /none
+lsof -t /nosuch /none
+lsof -Fpcfn /nosuch /none
+lsof -nP /nosuch /none
+lsof -t -- /tmp/zoo/read
+lsof -- /tmp/zoo/read
+lsof /tmp/zoo/read -t
+lsof -a -p 131 /tmp/zoo/read
+lsof -a -p 130 /tmp/zoo/read
+lsof -a -c files /tmp/zoo/read /tmp/zoo/append
+lsof -p 131 /tmp/zoo/read
+lsof -p 130,131 -nP
+lsof -p 131,999999
+lsof -a -d 0-2 -p 131
+lsof -a -d 0,3-5,22 -nP -p 130
+lsof -a -d mem -p 101
+lsof -a -d cwd,mem,1 -p 101,102
+lsof -a -d txt,mem -p 163
+lsof -d 3 -nP
+lsof -c sleep
+lsof -c sleep -c files
+lsof -a -c sleep -u dev
+lsof -u dev -nP
+lsof -u 33
+lsof -c files -Fn
+lsof -c anons
+lsof -c anons -Fpcfatn
+lsof -d cwd -Fn -a -c sleep
+lsof -a -d ^cwd -p 101
+lsof -d fd -a -p 131
+lsof -p abc
+lsof -p ^100

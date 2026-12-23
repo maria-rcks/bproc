@@ -1,13 +1,12 @@
 /// `lsof`: who has which internet sockets open, and where processes work.
 ///
-/// Answered here are lists chosen by `-i`, and `-d` with `cwd`, `rtd` and `txt`. All other kinds of
-/// open files go to the original.
+/// Sockets chosen by `-i` are here. Everything else is in `lsof_files.blood`.
 namespace bproc
 
 /// One `-i`. Every part left out matches everything.
-struct Address { v4: bool, v6: bool, tcp: bool, udp: bool, ip: Option<[u8; 4]>, ports: Vec<(u32, u32)>, found: bool }
+pub struct Address { v4: bool, v6: bool, tcp: bool, udp: bool, ip: Option<[u8; 4]>, ports: Vec<(u32, u32)>, found: bool }
 
-struct Lsof {
+pub struct Lsof {
     addresses: Vec<Address>
     pids: Vec<u64>
     pids_found: Vec<bool>
@@ -15,6 +14,11 @@ struct Lsof {
     commands: Vec<std.bytes.Bytes>
     /// The folders and the program: `cwd`, `rtd`, `txt`.
     places: [bool; 3]
+    /// `-d` with `mem`, and with numbers, from and to.
+    maps: bool
+    numbers: Vec<(u64, u64)>
+    /// Files given by name.
+    named: Vec<std.bytes.Bytes>
     all_of: bool
     terse: bool
     numeric_hosts: bool
@@ -26,28 +30,33 @@ struct Lsof {
 
 /// One line. Texts lie in a buffer beside it.
 @derive(Copy)
-struct Open { proc: u64, fd: (u64, u64), kind: Shape, device: (u64, u64), size: (u64, u64), node: (u64, u64), name: (u64, u64) }
+pub struct Open { proc: u64, fd: (u64, u64), mode: u8, lock: u8, kind: (u64, u64), device: (u64, u64), size: (u64, u64), node: (u64, u64), name: (u64, u64), note: (u64, u64) }
 
-@derive(Copy, Eq)
-enum Shape { Ip4, Ip6, Dir, Reg }
+pub fn no_file(proc: u64) -> Open { Open { proc, fd: (0, 0), mode: ' ', lock: ' ', kind: (0, 0), device: (0, 0), size: (0, 0), node: (0, 0), name: (0, 0), note: (0, 0) } }
 
-priv fn Shape.text(k: Shape) -> str { match k { .Ip4 => "IPv4", .Ip6 => "IPv6", .Dir => "DIR", .Reg => "REG" } }
+/// Adds `d` to `text` and returns where it is.
+pub fn noted(mut text: std.bytes.Bytes, d: [u8]) -> (u64, u64) {
+    let at = text.len()
+    text.push_bytes(d)
+    (at, text.len())
+}
 
 @derive(Copy)
-struct Owner { pid: u64, uid: u32, name: (u64, u64) }
+pub struct Owner { pid: u64, uid: u32, name: (u64, u64) }
 
 priv const TCP_STATES: [str; 11] = ["ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1", "FIN_WAIT2", "TIME_WAIT", "CLOSE", "CLOSE_WAIT", "LAST_ACK", "LISTEN", "CLOSING"]
 
-pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids } {
-    let a = Lsof { addresses: [], pids: [], pids_found: [], users: [], commands: [], places: [false, false, false], all_of: false, terse: false, numeric_hosts: false, numeric_ports: false, states: 0, fields: std.bytes.Bytes.new(), name_width: 9 }
+pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
+    let a = Lsof { addresses: [], pids: [], pids_found: [], users: [], commands: [], places: [false, false, false], maps: false, numbers: [], named: [], all_of: false, terse: false, numeric_hosts: false, numeric_ports: false, states: 0, fields: std.bytes.Bytes.new(), name_width: 9 }
     let logins = Names.new(false)
     if !a.read(c.words, mut logins) { return c.pass(b"options, or files other than sockets") }
     let net = a.addresses.len() > 0
-    let place = a.places[0] || a.places[1] || a.places[2]
-    if net == place { return c.pass(b"files other than sockets") }
+    let some_fd = a.places[0] || a.places[1] || a.places[2] || a.maps || a.numbers.len() > 0
+    let kinds: u64 = (if net { 1u64 } else { 0 }) + (if some_fd { 1 } else { 0 }) + (if a.pids.len() > 0 { 1 } else { 0 }) + (if a.users.len() > 0 { 1 } else { 0 }) + (if a.commands.len() > 0 { 1 } else { 0 }) + (if a.named.len() > 0 { 1 } else { 0 })
     // Without `-a`, two kinds of conditions add up, and files of all sorts come in.
-    if !a.all_of && (a.pids.len() > 0 || a.users.len() > 0 || a.commands.len() > 0) { return c.pass(b"conditions that add up") }
-    let utf8 = utf8_locale()
+    if !a.all_of && kinds > 1 { return c.pass(b"conditions that add up") }
+    if !net { return a.general(mut c, some_fd, mut logins) }
+    if some_fd || a.named.len() > 0 { return c.pass(b"sockets by descriptor or file") }
 
     let text = std.bytes.Bytes.with_capacity(16384)
     let files: Vec<Open> = []
@@ -63,7 +72,7 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids } {
         if !a.terse && !a.numeric_hosts { let _ = slurp(AT_CWD, b"/etc/hosts\0", mut hosts) }
         if !a.terse && !a.numeric_ports { let _ = slurp(AT_CWD, b"/etc/services\0", mut services) }
     }
-    if !net || socks.len() > 0 {
+    if socks.len() > 0 {
         let dir = ProcDir.open()
         if !dir.alive() { return c.pass(b"/proc can't be read") }
         let list = std.bytes.Bytes.new()
@@ -72,7 +81,7 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids } {
         let path = std.bytes.Bytes.with_capacity(32)
         let q = no_proc()
         let pids = if a.pids.len() > 0 { a.sorted_pids() } else { dir.pids() }
-        if net { pids = holders_among(dir, pids, wanted) }
+        pids = holders_among(dir, pids, wanted)
         for pid in pids {
             let had = text.len()
             let first = files.len()
@@ -84,31 +93,23 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids } {
                 for w in a.commands { if starts(text.view_range(q.comm.0, q.comm.1), w) { fits = true } }
                 if !fits { text.truncate(had); continue }
             }
-            if place {
-                for k in 0..3 {
-                    if !a.places[k] { continue }
-                    let ok = dir.place(pid, k, owners.len(), mut text, mut files)
-                    if ok == 2 { return c.pass(b"a process that may not be looked at") }
-                }
-            } else {
-                dir.at(pid, b"/fd\0")
-                let fd = Sys.sys_openat(dir.fd, dir.path, O_DIR, 0)
-                if fd < 0 { continue }
-                fds.clear()
-                numbers_in(fd, mut list, mut fds)
-                for n in fds {
-                    path.clear()
-                    path.push_u64(n)
-                    path.push_byte(0)
-                    let got = Sys.sys_readlinkat(fd, path, mut link)
-                    if got < 10 { continue }
-                    let inode = socket_inode(link[0..got.to_u64()])
-                    if inode == 0 { continue }
-                    let .Some(s) = wanted.get_cloned(inode) else { continue }
-                    if !a.note(socks[s], owners.len(), n, hosts, services, mut text, mut files) { return c.pass(b"names of hosts") }
-                }
-                let _ = Sys.sys_close(fd)
+            dir.at(pid, b"/fd\0")
+            let fd = Sys.sys_openat(dir.fd, dir.path, O_DIR, 0)
+            if fd < 0 { continue }
+            fds.clear()
+            numbers_in(fd, mut list, mut fds)
+            for n in fds {
+                path.clear()
+                path.push_u64(n)
+                path.push_byte(0)
+                let got = Sys.sys_readlinkat(fd, path, mut link)
+                if got < 10 { continue }
+                let inode = socket_inode(link[0..got.to_u64()])
+                if inode == 0 { continue }
+                let .Some(s) = wanted.get_cloned(inode) else { continue }
+                if !a.note(socks[s], owners.len(), n, hosts, services, mut text, mut files) { return c.pass(b"names of hosts") }
             }
+            let _ = Sys.sys_close(fd)
             if files.len() == first { continue }
             for k in 0..a.pids.len() { if a.pids[k] == pid { a.pids_found[k] = true } }
             if !dir.load(pid, 0, NEED_COMM | NEED_OWNER, mut text, mut q) {
@@ -121,6 +122,17 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids } {
             owners.push(Owner { pid, uid: q.euid, name: (q.comm.0, end) })
         }
     }
+    if !a.show(mut c, mut files, mut owners, mut text, mut logins) { return false }
+    c.status = if files.len() > 0 { 0 } else { 1 }
+    // Whatever was asked for and not found makes the call a failure, even with other lines printed.
+    for x in a.addresses { if !x.found { c.status = 1 } }
+    for ok in a.pids_found { if !ok { c.status = 1 } }
+    true
+}
+
+/// Prints what was found. `false` when only the original can.
+pub fn Lsof.show(a: Lsof, mut c: Ctx, mut files: Vec<Open>, mut owners: Vec<Owner>, mut text: std.bytes.Bytes, mut logins: Names) -> bool needs { Sys } {
+    let utf8 = utf8_locale()
     // Which characters past ASCII can be printed is a question of the locale.
     if utf8 != .Some(false) {
         for o in owners { if high(text.view_range(o.name.0, o.name.1)) { return c.pass(b"characters past ASCII") } }
@@ -150,10 +162,6 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids } {
         for o in owners { c.out.push_u64(o.pid); c.out.push_byte('\n') }
     } else if a.fields.len() > 0 { a.put_fields(mut c, files, owners, text, mut logins) } else if files.len() > 0 { a.put_lines(mut c, files, owners, text, mut logins) }
     if logins.missed { c.out.clear(); return c.pass(b"a user without a name") }
-    c.status = if files.len() > 0 { 0 } else { 1 }
-    // Whatever was asked for and not found makes the call a failure, even with other lines printed.
-    for x in a.addresses { if !x.found { c.status = 1 } }
-    for ok in a.pids_found { if !ok { c.status = 1 } }
     true
 }
 
@@ -183,7 +191,7 @@ priv fn escaped(mut text: std.bytes.Bytes, from: u64, to: u64, blank: bool) -> (
     (at, text.len())
 }
 
-priv fn Lsof.sorted_pids(a: Lsof) -> Vec<u64> {
+pub fn Lsof.sorted_pids(a: Lsof) -> Vec<u64> {
     let v: Vec<u64> = []
     for p in a.pids { if !v.contains(p) { v.push(p) } }
     v.sort()
@@ -198,7 +206,10 @@ priv fn Lsof.read(mut a: Lsof, words: Vec<std.bytes.Bytes>, mut logins: Names) -
         let w: std.bytes.Bytes = own(words[i])
         let d: [u8] = w.view_of()
         i += 1
-        if d.len() < 2 || (d[0] != '-' && d[0] != '+') || d[1] == '-' { return false }
+        if same(d, b"--") { while i < words.len() { a.named.push(own(words[i])); i += 1 }; break }
+        // After the first name, everything is one.
+        if d.len() > 0 && d[0] != '-' && d[0] != '+' { a.named.push(own(d)); while i < words.len() { a.named.push(own(words[i])); i += 1 }; break }
+        if d.len() < 2 || d[1] == '-' { return false }
         let plus = d[0] == '+'
         let k: u64 = 1
         while k < d.len() {
@@ -319,7 +330,13 @@ priv fn Lsof.place_list(mut a: Lsof, v: [u8]) -> bool {
     for k in 0..v.len() + 1 {
         if k < v.len() && v[k] != ',' { continue }
         let w = v[from..k]
-        if same(w, b"cwd") { a.places[0] = true } else if same(w, b"rtd") { a.places[1] = true } else if same(w, b"txt") { a.places[2] = true } else { return false }
+        if same(w, b"cwd") { a.places[0] = true } else if same(w, b"rtd") { a.places[1] = true } else if same(w, b"txt") { a.places[2] = true } else if same(w, b"mem") { a.maps = true } else {
+            let dash = std.bytes.find_byte(w, 0, w.len(), '-')
+            let .Some(lo) = all_u64(w[0..dash]) else { return false }
+            let hi = lo
+            if dash < w.len() { let .Some(h) = all_u64(w[dash + 1..]) else { return false }; if h <= lo { return false }; hi = h }
+            a.numbers.push((lo, hi))
+        }
         from = k + 1
     }
     true
@@ -327,7 +344,7 @@ priv fn Lsof.place_list(mut a: Lsof, v: [u8]) -> bool {
 
 priv fn Lsof.field_list(mut a: Lsof, v: [u8]) -> bool {
     if v.len() == 0 || a.fields.len() > 0 { return false }
-    for b in v { if !(b is 'p' | 'c' | 'u' | 'L' | 'f' | 't' | 'P' | 'n') { return false } }
+    for b in v { if !(b is 'p' | 'c' | 'u' | 'L' | 'f' | 'a' | 't' | 'P' | 'n') { return false } }
     a.fields.push_bytes(v)
     true
 }
@@ -361,7 +378,7 @@ priv fn Lsof.command(mut a: Lsof, v: [u8], width: bool) -> bool {
 // Sockets.
 
 /// The sockets that some `-i` wants. Returns why not, when the original has to look.
-priv fn Lsof.sockets(mut a: Lsof, mut socks: Vec<Sock>) -> str needs { Sys } {
+pub fn Lsof.sockets(mut a: Lsof, mut socks: Vec<Sock>) -> str needs { Sys } {
     let tcp = false
     let udp = false
     let v4 = false
@@ -435,10 +452,12 @@ priv fn Address.end_fits(x: Address, s: Sock, a: [u8; 16], port: u32) -> bool {
 }
 
 /// Writes down one open socket. `false` when a host has a name that only a resolver knows.
-priv fn Lsof.note(mut a: Lsof, s: Sock, owner: u64, fd: u64, hosts: std.bytes.Bytes, services: std.bytes.Bytes, mut text: std.bytes.Bytes, mut files: Vec<Open>) -> bool {
+pub fn Lsof.note(mut a: Lsof, s: Sock, owner: u64, fd: u64, hosts: std.bytes.Bytes, services: std.bytes.Bytes, mut text: std.bytes.Bytes, mut files: Vec<Open>) -> bool {
     let _ = a.wants(s, true)
-    let o = Open { proc: owner, fd: (0, 0), kind: if s.v6 { .Ip6 } else { .Ip4 }, device: (0, 0), size: (0, 0), node: (0, 0), name: (0, 0) }
+    let o = no_file(owner)
     if !a.terse {
+        o.mode = 'u'
+        o.kind = noted(mut text, if s.v6 { "IPv6" } else { "IPv4" })
         let at = text.len()
         if fd > 9999 { text.push_byte('*'); put_zeros(mut text, fd % 1000, 3) } else { text.push_u64(fd) }
         o.fd = (at, text.len())
@@ -455,15 +474,14 @@ priv fn Lsof.note(mut a: Lsof, s: Sock, owner: u64, fd: u64, hosts: std.bytes.By
         }
         o.name = (o.node.1, text.len())
         // The state is no part of the name in `-F`.
-        if a.fields.len() == 0 {
-            text.push_byte(' ')
-            if s.tcp && s.state > 0 && s.state < 12 {
-                text.push_byte('(')
-                text.push_str(TCP_STATES[(s.state - 1).to_u64()])
-                text.push_byte(')')
-            }
-            o.name.1 = text.len()
+        let at = text.len()
+        text.push_byte(' ')
+        if s.tcp && s.state > 0 && s.state < 12 {
+            text.push_byte('(')
+            text.push_str(TCP_STATES[(s.state - 1).to_u64()])
+            text.push_byte(')')
         }
+        o.note = (at, text.len())
     }
     files.push(o)
     true
@@ -532,34 +550,6 @@ priv fn service_name(services: std.bytes.Bytes, port: u32, tcp: bool) -> (u64, u
     (0, 0)
 }
 
-// Folders and programs.
-
-/// Adds `cwd`, `rtd` or `txt` of a process. 0: added, 1: it has none, 2: not allowed.
-priv fn ProcDir.place(mut dir: ProcDir, pid: u64, which: u64, owner: u64, mut text: std.bytes.Bytes, mut files: Vec<Open>) -> u8 needs { Sys } {
-    dir.at(pid, match which { 0 => "/cwd\0", 1 => "/root\0", _ => "/exe\0" })
-    dir.buf.resize(4096, 0)
-    let n = Sys.sys_readlinkat(dir.fd, dir.path, mut dir.buf.slice_mut(0, 4096))
-    if n <= 0 { return if errno() is 2 | 3 { 1 } else { 2 } }
-    let st = std.sys.zero_stat()
-    if Sys.sys_statat(dir.fd, dir.path, mut st, 0) != 0 { return 2 }
-    let at = text.len()
-    text.push_str(match which { 0 => "cwd", 1 => "rtd", _ => "txt" })
-    let o = Open { proc: owner, fd: (at, at + 3), kind: if which < 2 { .Dir } else { .Reg }, device: (0, 0), size: (0, 0), node: (0, 0), name: (0, 0) }
-    let dev = std.sys.stat_dev(st)
-    text.push_u64(dev >> 8 & 0xfff | dev >> 32 & 0xfffff000)
-    text.push_byte(',')
-    text.push_u64(dev & 0xff | dev >> 12 & 0xffffff00)
-    o.device = (at + 3, text.len())
-    text.push_u64(std.sys.stat_size(st).to_u64())
-    o.size = (o.device.1, text.len())
-    text.push_u64(std.sys.stat_ino(st))
-    o.node = (o.size.1, text.len())
-    text.push_bytes(dir.buf.view_range(0, n.to_u64()))
-    o.name = (o.node.1, text.len())
-    files.push(o)
-    0
-}
-
 // Output.
 
 priv fn login(uid: u32, mut logins: Names, mut out: std.bytes.Bytes) needs { Sys } {
@@ -583,8 +573,9 @@ priv fn Lsof.put_fields(a: Lsof, mut c: Ctx, files: Vec<Open>, owners: Vec<Owner
             if a.has('L') { c.out.push_byte('L'); login(o.uid, mut logins, mut c.out); c.out.push_byte('\n') }
         }
         if a.has('f') { c.out.push_byte('f'); c.out.push_bytes(text.view_range(f.fd.0, f.fd.1)); c.out.push_byte('\n') }
-        if a.has('t') { c.out.push_byte('t'); c.out.push_str(f.kind.text()); c.out.push_byte('\n') }
-        if a.has('P') && f.kind is .Ip4 | .Ip6 { c.out.push_byte('P'); c.out.push_bytes(text.view_range(f.node.0, f.node.1)); c.out.push_byte('\n') }
+        if a.has('a') { c.out.push_byte('a'); c.out.push_byte(f.mode); c.out.push_byte('\n') }
+        if a.has('t') { c.out.push_byte('t'); c.out.push_bytes(text.view_range(f.kind.0, f.kind.1)); c.out.push_byte('\n') }
+        if a.has('P') && (same(text.view_range(f.kind.0, f.kind.1), b"IPv4") || same(text.view_range(f.kind.0, f.kind.1), b"IPv6")) { c.out.push_byte('P'); c.out.push_bytes(text.view_range(f.node.0, f.node.1)); c.out.push_byte('\n') }
         if a.has('n') { c.out.push_byte('n'); c.out.push_bytes(text.view_range(f.name.0, f.name.1)); c.out.push_byte('\n') }
     }
 }
@@ -619,6 +610,7 @@ priv fn Lsof.put_lines(a: Lsof, mut c: Ctx, files: Vec<Open>, owners: Vec<Owner>
     }
     for f in files {
         wider(mut fds, f.fd)
+        wider(mut kinds, f.kind)
         wider(mut devices, f.device)
         wider(mut sizes, f.size)
         wider(mut nodes, f.node)
@@ -650,9 +642,11 @@ priv fn Lsof.put_lines(a: Lsof, mut c: Ctx, files: Vec<Open>, owners: Vec<Owner>
         put_padded(mut c.out, who.view_range(u.0, u.1), users)
         c.out.push_byte(' ')
         put_padded(mut c.out, text.view_range(f.fd.0, f.fd.1), fds)
-        // How it is open, and whether it is locked. Sockets are for reading and writing.
-        c.out.push_str(if f.kind is .Ip4 | .Ip6 { "u  " } else { "   " })
-        put_padded(mut c.out, f.kind.text(), kinds)
+        // How it is open, and whether it is locked.
+        c.out.push_byte(f.mode)
+        c.out.push_byte(f.lock)
+        c.out.push_byte(' ')
+        put_padded(mut c.out, text.view_range(f.kind.0, f.kind.1), kinds)
         c.out.push_byte(' ')
         put_padded(mut c.out, text.view_range(f.device.0, f.device.1), devices)
         c.out.push_byte(' ')
@@ -661,6 +655,7 @@ priv fn Lsof.put_lines(a: Lsof, mut c: Ctx, files: Vec<Open>, owners: Vec<Owner>
         put_padded(mut c.out, text.view_range(f.node.0, f.node.1), nodes)
         c.out.push_byte(' ')
         c.out.push_bytes(text.view_range(f.name.0, f.name.1))
+        c.out.push_bytes(text.view_range(f.note.0, f.note.1))
         c.out.push_byte('\n')
     }
 }

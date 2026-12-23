@@ -199,7 +199,10 @@ priv fn Ps.needs(p: Ps) -> u32 {
     for col in p.ask.cols { n = n | kind_needs(col.kind) }
     for s in p.ask.sort { n = n | kind_needs(s.kind) }
     if p.ask.environ { n = n | NEED_ENV }
-    if p.ask.true_name && n & NEED_ARGS != 0 { n = n & ~NEED_ARGS | NEED_STAT }
+    // `c` shows names, but sorting by command goes by all of its words.
+    let by_words = false
+    for s in p.ask.sort { if s.kind == .Args { by_words = true } }
+    if p.ask.true_name && n & NEED_ARGS != 0 { n = (if by_words { n } else { n & ~NEED_ARGS }) | NEED_STAT }
     let a = p.ask
     for l in a.lists {
         n = n | match l.by {
@@ -363,8 +366,9 @@ priv fn Ps.row(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.bytes.Byt
         let start = p.ask.cols[k].start
         if p.ask.cols[k].left {
             if k > 0 { advance(mut out, mut cur, start) }
-            // The last column may be as long as it likes, up to the edge of the screen.
-            let room: u64 = if k + 1 < count { width } else if p.limit == 0 { std.u64.MAX } else if p.limit > cur { p.limit - cur } else { 1 }
+            // The last column may be as long as it likes, up to the edge of the screen. When the columns
+            // before it went past the edge, there is none.
+            let room: u64 = if k + 1 < count { width } else if p.limit == 0 { std.u64.MAX } else if p.limit > cur { p.limit - cur } else if p.limit == cur { 1 } else { std.u64.MAX }
             // The lines of the tree lose whole levels where they don't fit.
             let step: u64 = if p.ask.forest == 'H' { 2 } else { 4 }
             let lines = branch[0..(if branch.len() <= room { branch.len() } else { room / step * step })]
@@ -836,7 +840,10 @@ priv fn Ps.text_of(mut p: Ps, k: Kind, q: Proc, text: std.bytes.Bytes) -> std.by
     match k {
         _ => {
             let o = std.bytes.Bytes.new()
+            let names = p.ask.true_name
+            p.ask.true_name = false
             let _ = p.left_cell(mut o, k, q, text, b"", std.u64.MAX)
+            p.ask.true_name = names
             o
         }
     }

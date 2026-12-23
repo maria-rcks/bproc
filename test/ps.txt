@@ -696,3 +696,10 @@ ps -ad
 ps -a -a
 ps -d -d
 ps -d -a --ppid 1
+ps --sort +cp,cmd,sid -l c --no-headers
+ps axc --sort args
+ps axc -o pid,args,comm --sort=-cmd
+COLUMNS=19 ps -opid,uid,rtprio,ruser:27=ab,time:2,cmd --sort +sz,+pid
+ps -opid,time:2,cmd
+ps -opid,ruser:27=ab,pid
+ps -eo pid,sz --sort sz,pid

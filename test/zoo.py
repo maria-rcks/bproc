@@ -4,7 +4,7 @@
 usage: zoo.py [EXTRA]      as root in a throwaway container. Stays until it is killed.
 EXTRA adds that many plain processes. Prints `ready` when everything stands.
 """
-import ctypes, mmap, os, pty, signal, socket, struct, sys, threading, time
+import ctypes, mmap, os, pty, shutil, signal, socket, struct, sys, threading, time
 
 libc = ctypes.CDLL(None, use_errno=True)
 keep = []
@@ -202,6 +202,19 @@ def main():
         s = socket.socket(); s.bind(("127.0.0.1", 4200)); s.listen(1); keep.append(s)
         for fd in (321, 1999, 10001, 23456): os.dup2(s.fileno(), fd)
     child(high)
+    def anons():
+        """Descriptors that are no files, locks, offsets and a program that is gone."""
+        import fcntl, select
+        name(b"anons"); e = select.epoll(); keep.append(e); p = os.pipe(); e.register(p[0])
+        for _ in range(3): e.register(os.eventfd(0))
+        keep.append(select.epoll()); os.pidfd_open(1); libc.inotify_init(); libc.timerfd_create(1, 0)
+        for n, how, part in (("a", fcntl.LOCK_EX, 0), ("b", fcntl.LOCK_SH, 0), ("c", fcntl.LOCK_EX, 5), ("d", fcntl.LOCK_SH, 5)):
+            f = open("/tmp/zoo/lock" + n, "w+"); keep.append(f)
+            fcntl.lockf(f, how, part) if part else fcntl.flock(f, how)
+        f = open("/tmp/zoo/big", "w"); os.ftruncate(f.fileno(), 10**10); os.lseek(f.fileno(), 12345678901, 0); keep.append(f)
+        z = open("/dev/zero", "rb", 0); keep.append(z); os.lseek(z.fileno(), 0, 0); keep.append(pty.openpty())
+    child(anons)
+    shutil.copy("/tmp/zoo-wait", "/tmp/zoo/short-lived"); child(none, sleep("short-lived"), "/tmp/zoo/short-lived"); os.unlink("/tmp/zoo/short-lived")
     for k in range(extra):
         if os.fork() == 0:
             os.execv("/tmp/zoo-wait", ["worker", "--id", str(k), "--config", "/etc/app/worker.toml", "--queue", "q%d" % (k % 7)])
