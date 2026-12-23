@@ -14,7 +14,7 @@ Linux x86-64 needs Blood 0.0.19, clang 16 or newer, lld and musl's development f
 ln -s "$PWD/bproc" ~/bin/ps       # or start it through a link with the tool's name
 ```
 
-The originals stay where they are. bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, and knows itself by a mark at the start of the file that survives `strip`, so it never starts another copy of itself, also without `/proc`. A file there that may be started but not read is passed over. On a system that has no original, an unknown form ends with a message and status 127. A processor without AVX2 gets the originals for everything.
+The originals stay where they are. bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, and knows itself and the other Blood tools by a mark at the start of the file that survives `strip`, so it never starts another copy of itself or a tool that would hand the call back, also without `/proc`. A file there that may be started but not read is passed over. On a system that has no original, an unknown form ends with a message and status 127. A processor without AVX2 gets the originals for everything.
 
 `BPROC_WHY=1` says why a call was handed over. `BLOOD_TOOLS_OFF=1` hands over everything.
 
@@ -81,7 +81,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 | `test/chars.py`: every character there is, in command lines, as `ps` and `pgrep` print it, in C and C.UTF-8 | no difference in 1,112,063 characters |
 | `test/logins.py`: which sessions of systemd `uptime` counts | 30 of 30 |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 70 of 70 |
-| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 60 of 60, with musl and with blibc |
+| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 61 of 61, with musl and with blibc |
 | `test/edges.py`: pipes nobody reads, a full disk, few open files, threads instead of processes | no difference in 273 calls, 153 of them answered here |
 | `test/old-cpu.sh`: a processor without AVX2, where the originals run | 10 of 10 |
 

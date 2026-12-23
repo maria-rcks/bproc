@@ -45,20 +45,29 @@ static int is_tool(const char *name) {
   return 0;
 }
 
-/* The name by which bproc knows itself, in a note. The linker puts notes first in the file, and strip
+/* The mark all Blood tools share, and which one this is. The linker puts notes first in the file, and strip
    keeps them because they are loaded with the program. */
-__attribute__((used, section(".note.bproc"), aligned(4))) static const struct { int name, text, kind; char a[8], b[8]; } mark = {6, 6, 1, "bproc", "bproc"};
+__attribute__((used, section(".note.blood-tool"), aligned(4))) static const struct { unsigned name, text, kind; char who[12], what[8]; } mark = {
+    sizeof "blood-tool", sizeof "bproc", 1, "blood-tool", "bproc"};
 
-/* Whether `path` may be bproc, under this or another path: its start has the name in it, or can't be read. */
-static int is_bproc(const char *path) {
+static int holds(const char *h, long n, const char *text, long size) {
+  for (long i = 0; i + size <= n; i++) {
+    long k = 0;
+    while (k < size && h[i + k] == text[k]) k++;
+    if (k == size) return 1;
+  }
+  return 0;
+}
+
+/* Whether `path` may be bproc, a script that starts it, or another Blood tool, which could hand the call back
+   for ever: its start says so, or can't be read. */
+static int is_ours(const char *path) {
   static char h[1024];
   long fd = call3(2, path, (void *)0x80000, 0), n;
   if (fd < 0) return fd != -2 && fd != -20;
   n = call3(0, (void *)fd, h, (void *)sizeof h);
   call3(3, (void *)fd, 0, 0);
-  if (n < 0) return 1;
-  for (long i = 0; i + 5 <= n; i++) if (h[i] == 'b' && h[i + 1] == 'p' && h[i + 2] == 'r' && h[i + 3] == 'o' && h[i + 4] == 'c') return 1;
-  return 0;
+  return n < 0 || holds(h, n, "bproc", 5) || holds(h, n, "blood-tool", sizeof "blood-tool");
 }
 
 /* sp: argc, argv..., 0, envp..., 0, auxv... */
@@ -80,7 +89,7 @@ __attribute__((used)) void kit_gate(ul *sp) {
     for (const char *p = dirs[i & 3]; *p; p++) path[n++] = *p;
     for (const char *p = base(names[i >> 2]); *p && n < 299; p++) path[n++] = *p;
     path[n] = 0;
-    if (!is_bproc(path)) call3(59, path, argv, envp);
+    if (!is_ours(path)) call3(59, path, argv, envp);
   }
   static const char no[] = "this processor lacks AVX2, and the original is missing\n";
   call3(1, (void *)2, no, (void *)(sizeof no - 1));

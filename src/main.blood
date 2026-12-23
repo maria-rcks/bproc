@@ -113,9 +113,10 @@ priv fn original(c: Ctx) -> u8 needs { Sys } {
         let p = own(dir)
         p.push_bytes(c.tool)
         p.push_byte(0)
-        // A folder may hold bproc itself under the tool's name, as a link or as another copy. Starting
+        // A folder may hold bproc itself under the tool's name, as a link or as another copy, or another
+        // of our tools that hands calls back. Starting
         // that would never end.
-        if is_bproc(p) { continue }
+        if is_ours(p) { continue }
         let _ = Sys.sys_execv(p, args.at)
         if !args.alive() { break }
     }
@@ -135,19 +136,22 @@ pub fn has_original(tool: [u8]) -> bool needs { Sys } {
         let p = own(dir)
         p.push_bytes(tool)
         p.push_byte(0)
-        if Sys.sys_access(p, 1) == 0 && !is_bproc(p) { return true }
+        if Sys.sys_access(p, 1) == 0 && !is_ours(p) { return true }
     }
     false
 }
 
-/// Whether the program at `path` may be bproc. The build puts its name into a note at the very start of
-/// the file, which is loaded with the program, so `strip` leaves it alone. That needs no `/proc`, and
+/// Whether the program at `path` may be bproc or another Blood tool, which could hand the call back for
+/// ever. All of them carry the text `blood-tool` in a note at the very start of the file, with their own
+/// name behind it. It is loaded with the program, so `strip` leaves it alone. That needs no `/proc`, and
 /// also finds copies and scripts that start bproc. A file that can be started but not read may be one.
-priv fn is_bproc(path: [u8]) -> bool needs { Sys } {
+priv fn is_ours(path: [u8]) -> bool needs { Sys } {
     let fd = Sys.sys_openat(AT_CWD, path, O_READ, 0)
     if fd < 0 { return !(errno() is 2 | 20) }
     let head: [u8; 1024] = [0; 1024]
     let n = Sys.sys_read(fd, mut head)
     let _ = Sys.sys_close(fd)
-    n < 0 || std.bytes.find(head, 0, n.to_u64(), b"bproc") < n.to_u64()
+    if n < 0 { return true }
+    for mark in ["bproc", "blood-tool\0"] { if std.bytes.find(head, 0, n.to_u64(), mark) < n.to_u64() { return true } }
+    false
 }

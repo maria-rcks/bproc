@@ -85,6 +85,18 @@ check 127 "$no" /bin/top
 chmod 711 "$w/usr/bin/top" "$w/bin/top"
 flags="-v $w:/alone debian:trixie chroot --userspec=4321:4321 /alone"
 check 127 "$no" /usr/bin/top
+# Another of our tools under the same name, which hands the call back.
+rm "$w/usr/bin/top"
+cat > "$w/other.c" <<'C'
+#include <unistd.h>
+__attribute__((used, section(".note.blood-tool"), aligned(4))) static const struct { unsigned name, text, kind; char who[12], what[8]; } mark = {
+    sizeof "blood-tool", sizeof "other", 1, "blood-tool", "other"};
+int main(int n, char **words) { return n + execv("/bin/top", words); }
+C
+musl-gcc -static -s -o "$w/usr/bin/top" "$w/other.c" || exit 1
+chmod 755 "$w/usr/bin/top" "$w/bin/top"
+flags="-v $w:/alone debian:trixie chroot /alone"
+check 127 "$no" /bin/top
 # Scripts under the tool's name that start bproc.
 rm "$w/usr/bin/top" "$w/bin/top"; cp "$1" "$w/bin/bproc"
 printf '#!/bin/bproc top\n' > "$w/usr/bin/top"; cp "$w/usr/bin/top" "$w/bin/top"; chmod 755 "$w/usr/bin/top" "$w/bin/top"
