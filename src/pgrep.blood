@@ -22,7 +22,7 @@ struct Grep {
 priv const PGREP_LONG: [str; 18] = ["full", "exact", "ignore-case", "list-name", "list-full", "count", "newest", "oldest", "inverse", "echo", "delimiter", "parent", "euid", "uid", "group", "pgroup", "session", "signal"]
 priv const PGREP_SHORT: [u8; 18] = [102, 120, 105, 108, 97, 99, 110, 111, 118, 101, 100, 80, 117, 85, 71, 103, 115, 1]
 
-pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys } {
+pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
     let g = Grep { full: false, exact: false, fold: false, names: false, lines: false, count: false, newest: false, oldest: false, not: false, echo: false, signal: 15, comma: own(b"\n"), lists: [], states: std.bytes.Bytes.new(), pattern: .None }
     let users = Names.new(false)
     let groups = Names.new(true)
@@ -54,40 +54,44 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys } {
     if g.newest || g.oldest || g.states.len() > 0 { need = need | NEED_STAT }
     if need & NEED_STAT != 0 { need = need & ~NEED_COMM }
     if need & NEED_STATUS != 0 { need = need & ~NEED_OWNER }
+    // Taken before there are copies, which have numbers of their own.
     let me = Sys.sys_getpid().to_u64()
-    let text = std.bytes.Bytes.with_capacity(4096)
-    let line = std.bytes.Bytes.with_capacity(4096)
-    let q = no_proc()
-    let found: Vec<u64> = []
-    let best: u64 = 0
-    for pid in dir.pids() {
-        if pid == me { continue }
-        text.clear()
-        if !dir.load(pid, 0, need, mut text, mut q) { continue }
-        let hit = g.fits(q)
-        if hit && look {
-            line.clear()
-            if g.full {
-                if !dir.whole_line(q, need & NEED_STAT != 0, text, utf8, mut line) { continue }
-            } else {
-                clean_all(mut line, text.view_range(q.comm.0, q.comm.1), utf8)
+    let pids = dir.pids()
+    let w = Crew.start(pids.len(), 0)
+    let found: Vec<(u64, u64)> = []
+    let odd = false
+    for k in 0..w.parts {
+        // The others' parts come from the copies, or from here when there was no copy.
+        if w.parts > 1 && !w.is_copy() && k != w.home {
+            let buf = std.bytes.Bytes.new()
+            if w.collect(k, mut buf) is .Some(code) {
+                if code != 0 { odd = true }
+                for i in 0..buf.len() / 16 { found.push((std.bytes.load_u64_le(buf, i * 16), std.bytes.load_u64_le(buf, i * 16 + 8))) }
+                continue
             }
-            if locale is .None && (odd_in(text)) { return c.pass(b"characters of a locale it doesn't know") }
-            hit = pattern.matches(line, utf8)
+        } else if w.is_copy() && k != w.me { continue }
+        if !g.look_at(mut dir, me, pids, w.from(k), w.from(k + 1), need, look, mut pattern, utf8, locale is .None, mut found) { odd = true }
+        if w.is_copy() {
+            let b = std.bytes.Bytes.new()
+            for f in found { b.push_u64_le(f.0); b.push_u64_le(f.1) }
+            w.hand_in(mut b, if odd { 1 } else { 0 })
         }
-        if hit == g.not { continue }
-        if g.newest || g.oldest {
-            // Of two that started together, the later one is the newest and the first the oldest.
-            if found.len() > 0 && (if g.newest { q.start < best } else { q.start >= best }) { continue }
-            found.clear()
-            best = q.start
-        }
-        found.push(pid)
     }
+    if odd { return c.pass(b"characters of a locale it doesn't know") }
+    if (g.newest || g.oldest) && found.len() > 0 {
+        // Of two that started together, the later one is the newest and the first the oldest.
+        let best = found[0]
+        for f in found { if g.newest && f.1 >= best.1 { best = f } else if g.oldest && f.1 < best.1 { best = f } }
+        found = [best]
+    }
+    let q = no_proc()
+    let text = std.bytes.Bytes.new()
+    let line = std.bytes.Bytes.new()
     if found.len() == 0 && !dir.alive() { return c.pass(b"/proc can't be read") }
     let first = true
     let sent: u64 = 0
-    for pid in found {
+    for hit in found {
+        let pid = hit.0
         if sends {
             text.clear()
             // Without a pattern the original never learns the name, and prints none.
@@ -131,6 +135,31 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys } {
     }
     if g.count { c.out.push_u64(found.len()); c.out.push_byte('\n') } else if !first { c.out.push_byte('\n') }
     c.status = if (if sends { sent } else { found.len() }) > 0 { 0 } else { 1 }
+    true
+}
+
+/// Looks at `pids[from..to]`, and notes those that fit with the time they started. `false` when a
+/// name has characters that only the original can judge. `me` is this program, which never fits.
+priv fn Grep.look_at(g: Grep, mut dir: ProcDir, me: u64, pids: Vec<u64>, from: u64, to: u64, need: u32, look: bool, mut pattern: Pattern, utf8: bool, unknown: bool, mut found: Vec<(u64, u64)>) -> bool needs { Sys } {
+    let text = std.bytes.Bytes.with_capacity(4096)
+    let line = std.bytes.Bytes.with_capacity(4096)
+    let q = no_proc()
+    for k in from..to {
+        let pid = pids[k]
+        if pid == me { continue }
+        text.clear()
+        if !dir.load(pid, 0, need, mut text, mut q) { continue }
+        let hit = g.fits(q)
+        if hit && look {
+            line.clear()
+            if g.full {
+                if !dir.whole_line(q, need & NEED_STAT != 0, text, utf8, mut line) { continue }
+            } else { clean_all(mut line, text.view_range(q.comm.0, q.comm.1), utf8) }
+            if unknown && odd_in(text) { return false }
+            hit = pattern.matches(line, utf8)
+        }
+        if hit != g.not { found.push((pid, q.start)) }
+    }
     true
 }
 

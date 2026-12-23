@@ -69,6 +69,120 @@ pub fn no_proc() -> Proc {
     Proc { pid: 0, tgid: 0, state: '?', ppid: 0, pgrp: 0, sid: 0, tty: 0, tpgid: 0, flags: 0, minflt: 0, majflt: 0, utime: 0, stime: 0, cutime: 0, cstime: 0, prio: 0, nice: 0, threads: 0, start: 0, vsize: 0, rss: 0, startcode: 0, endcode: 0, stack: 0, esp: 0, eip: 0, wchan: 0, cpu: 0, rtprio: 0, policy: 0, euid: 0, ruid: 0, suid: 0, fuid: 0, egid: 0, rgid: 0, sgid: 0, fgid: 0, locked: 0, data: 0, resident: 0, stk: 0, sigpnd: 0, shdpnd: 0, sigblk: 0, sigign: 0, sigcgt: 0, comm: (0, 0), args: (0, 0), env: (0, 0) }
 }
 
+/// A process as 424 bytes and back, for the way between two copies of this program.
+pub const PACKED: u64 = 424
+
+pub fn Proc.push(q: Proc, mut out: std.bytes.Bytes) {
+    out.push_u64_le(q.pid)
+    out.push_u64_le(q.tgid)
+    out.push_u64_le(q.state.to_u64())
+    out.push_u64_le(q.ppid)
+    out.push_u64_le(q.pgrp)
+    out.push_u64_le(q.sid)
+    out.push_u64_le(q.tty.to_u64())
+    out.push_u64_le(q.tpgid.to_u64())
+    out.push_u64_le(q.flags)
+    out.push_u64_le(q.minflt)
+    out.push_u64_le(q.majflt)
+    out.push_u64_le(q.utime)
+    out.push_u64_le(q.stime)
+    out.push_u64_le(q.cutime)
+    out.push_u64_le(q.cstime)
+    out.push_u64_le(q.prio.to_u64())
+    out.push_u64_le(q.nice.to_u64())
+    out.push_u64_le(q.threads)
+    out.push_u64_le(q.start)
+    out.push_u64_le(q.vsize)
+    out.push_u64_le(q.rss)
+    out.push_u64_le(q.startcode)
+    out.push_u64_le(q.endcode)
+    out.push_u64_le(q.stack)
+    out.push_u64_le(q.esp)
+    out.push_u64_le(q.eip)
+    out.push_u64_le(q.wchan)
+    out.push_u64_le(q.cpu)
+    out.push_u64_le(q.rtprio)
+    out.push_u64_le(q.policy)
+    out.push_u64_le(q.euid.to_u64())
+    out.push_u64_le(q.ruid.to_u64())
+    out.push_u64_le(q.suid.to_u64())
+    out.push_u64_le(q.fuid.to_u64())
+    out.push_u64_le(q.egid.to_u64())
+    out.push_u64_le(q.rgid.to_u64())
+    out.push_u64_le(q.sgid.to_u64())
+    out.push_u64_le(q.fgid.to_u64())
+    out.push_u64_le(q.locked)
+    out.push_u64_le(q.data)
+    out.push_u64_le(q.resident)
+    out.push_u64_le(q.stk)
+    out.push_u64_le(q.sigpnd)
+    out.push_u64_le(q.shdpnd)
+    out.push_u64_le(q.sigblk)
+    out.push_u64_le(q.sigign)
+    out.push_u64_le(q.sigcgt)
+    out.push_u64_le(q.comm.0)
+    out.push_u64_le(q.comm.1)
+    out.push_u64_le(q.args.0)
+    out.push_u64_le(q.args.1)
+    out.push_u64_le(q.env.0)
+    out.push_u64_le(q.env.1)
+}
+
+pub fn unpacked(d: [u8], at: u64) -> Proc {
+    Proc {
+        pid: std.bytes.load_u64_le(d, at + 0),
+        tgid: std.bytes.load_u64_le(d, at + 8),
+        state: std.bytes.load_u64_le(d, at + 16).to_u8(),
+        ppid: std.bytes.load_u64_le(d, at + 24),
+        pgrp: std.bytes.load_u64_le(d, at + 32),
+        sid: std.bytes.load_u64_le(d, at + 40),
+        tty: std.bytes.load_u64_le(d, at + 48).to_u32(),
+        tpgid: std.bytes.load_u64_le(d, at + 56).to_i64(),
+        flags: std.bytes.load_u64_le(d, at + 64),
+        minflt: std.bytes.load_u64_le(d, at + 72),
+        majflt: std.bytes.load_u64_le(d, at + 80),
+        utime: std.bytes.load_u64_le(d, at + 88),
+        stime: std.bytes.load_u64_le(d, at + 96),
+        cutime: std.bytes.load_u64_le(d, at + 104),
+        cstime: std.bytes.load_u64_le(d, at + 112),
+        prio: std.bytes.load_u64_le(d, at + 120).to_i64(),
+        nice: std.bytes.load_u64_le(d, at + 128).to_i64(),
+        threads: std.bytes.load_u64_le(d, at + 136),
+        start: std.bytes.load_u64_le(d, at + 144),
+        vsize: std.bytes.load_u64_le(d, at + 152),
+        rss: std.bytes.load_u64_le(d, at + 160),
+        startcode: std.bytes.load_u64_le(d, at + 168),
+        endcode: std.bytes.load_u64_le(d, at + 176),
+        stack: std.bytes.load_u64_le(d, at + 184),
+        esp: std.bytes.load_u64_le(d, at + 192),
+        eip: std.bytes.load_u64_le(d, at + 200),
+        wchan: std.bytes.load_u64_le(d, at + 208),
+        cpu: std.bytes.load_u64_le(d, at + 216),
+        rtprio: std.bytes.load_u64_le(d, at + 224),
+        policy: std.bytes.load_u64_le(d, at + 232),
+        euid: std.bytes.load_u64_le(d, at + 240).to_u32(),
+        ruid: std.bytes.load_u64_le(d, at + 248).to_u32(),
+        suid: std.bytes.load_u64_le(d, at + 256).to_u32(),
+        fuid: std.bytes.load_u64_le(d, at + 264).to_u32(),
+        egid: std.bytes.load_u64_le(d, at + 272).to_u32(),
+        rgid: std.bytes.load_u64_le(d, at + 280).to_u32(),
+        sgid: std.bytes.load_u64_le(d, at + 288).to_u32(),
+        fgid: std.bytes.load_u64_le(d, at + 296).to_u32(),
+        locked: std.bytes.load_u64_le(d, at + 304),
+        data: std.bytes.load_u64_le(d, at + 312),
+        resident: std.bytes.load_u64_le(d, at + 320),
+        stk: std.bytes.load_u64_le(d, at + 328),
+        sigpnd: std.bytes.load_u64_le(d, at + 336),
+        shdpnd: std.bytes.load_u64_le(d, at + 344),
+        sigblk: std.bytes.load_u64_le(d, at + 352),
+        sigign: std.bytes.load_u64_le(d, at + 360),
+        sigcgt: std.bytes.load_u64_le(d, at + 368),
+        comm: (std.bytes.load_u64_le(d, at + 376), std.bytes.load_u64_le(d, at + 384)),
+        args: (std.bytes.load_u64_le(d, at + 392), std.bytes.load_u64_le(d, at + 400)),
+        env: (std.bytes.load_u64_le(d, at + 408), std.bytes.load_u64_le(d, at + 416)),
+    }
+}
+
 /// `/proc`, opened once, and the buffers that every process reuses.
 pub struct ProcDir { fd: i32, path: std.bytes.Bytes, buf: std.bytes.Bytes }
 

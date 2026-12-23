@@ -38,7 +38,7 @@ struct Owner { pid: u64, uid: u32, name: (u64, u64) }
 
 priv const TCP_STATES: [str; 11] = ["ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1", "FIN_WAIT2", "TIME_WAIT", "CLOSE", "CLOSE_WAIT", "LAST_ACK", "LISTEN", "CLOSING"]
 
-pub fn lsof(mut c: Ctx) -> bool needs { Sys } {
+pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids } {
     let a = Lsof { addresses: [], pids: [], pids_found: [], users: [], commands: [], places: [false, false, false], all_of: false, terse: false, numeric_hosts: false, numeric_ports: false, states: 0, fields: std.bytes.Bytes.new(), name_width: 9 }
     let logins = Names.new(false)
     if !a.read(c.words, mut logins) { return c.pass(b"options, or files other than sockets") }
@@ -71,7 +71,9 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys } {
         let link: [u8; 64] = [0; 64]
         let path = std.bytes.Bytes.with_capacity(32)
         let q = no_proc()
-        for pid in (if a.pids.len() > 0 { a.sorted_pids() } else { dir.pids() }) {
+        let pids = if a.pids.len() > 0 { a.sorted_pids() } else { dir.pids() }
+        if net { pids = holders_among(dir, pids, wanted) }
+        for pid in pids {
             let had = text.len()
             let first = files.len()
             if a.commands.len() > 0 || a.users.len() > 0 || a.pids.len() > 0 {

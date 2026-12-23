@@ -19,7 +19,7 @@ struct Holder { sock: u64, pid: u64, fd: u64, name: (u64, u64) }
 
 const ALL_STATES: u32 = 0xffe
 
-pub fn ss(mut c: Ctx) -> bool needs { Sys } {
+pub fn ss(mut c: Ctx) -> bool needs { Sys, Kids } {
     let tcp = false
     let udp = false
     let v4 = false
@@ -260,7 +260,7 @@ pub fn socket_inode(d: [u8]) -> u64 {
 }
 
 /// Looks through the open files of every process this user may see.
-priv fn find_holders(all: Vec<Sock>, mut holders: Vec<Holder>, mut names: std.bytes.Bytes) needs { Sys } {
+priv fn find_holders(all: Vec<Sock>, mut holders: Vec<Holder>, mut names: std.bytes.Bytes) needs { Sys, Kids } {
     let wanted: Map<u64, u64> = Map.new()
     for k in 0..all.len() { if all[k].inode != 0 { wanted.insert(all[k].inode.to_u64(), k) } }
     let dir = ProcDir.open()
@@ -269,7 +269,8 @@ priv fn find_holders(all: Vec<Sock>, mut holders: Vec<Holder>, mut names: std.by
     let fds: Vec<u64> = []
     let link: [u8; 64] = [0; 64]
     let path = std.bytes.Bytes.with_capacity(32)
-    for pid in dir.pids() {
+    let pids = dir.pids()
+    for pid in holders_among(dir, pids, wanted) {
         dir.at(pid, b"/fd\0")
         let fd = Sys.sys_openat(dir.fd, dir.path, O_DIR, 0)
         if fd < 0 { continue }

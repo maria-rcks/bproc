@@ -27,7 +27,7 @@ struct Ps {
     unsure: bool = false
 }
 
-pub fn ps(mut c: Ctx) -> bool needs { Sys } {
+pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
     for name in ["PS_FORMAT\0", "PS_PERSONALITY\0", "CMD_ENV\0", "I_WANT_A_BROKEN_PS\0", "POSIXLY_CORRECT\0", "POSIX2\0", "UNIX95\0", "_XPG\0", "LIBPROC_HIDE_KERNEL\0", "PS_COLORS\0"] {
         if env_get(name) is .Some(_) { return c.pass(b"the environment asks for another kind of ps") }
     }
@@ -48,11 +48,7 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys } {
     let need = p.needs()
     p.has_stat = need & NEED_STAT != 0
     if !p.facts() { return c.pass(b"/proc lacks something") }
-    let text = std.bytes.Bytes.with_capacity(4096)
-    let q = no_proc()
-    let any = false
     let keep = p.ask.sort.len() > 0 || p.ask.forest != 0
-    let all: Vec<Proc> = []
     let pids = p.candidates()
     p.place()
     // The last column ends where a line of the screen does, on the second or third if it has to.
@@ -62,24 +58,44 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys } {
         p.limit = p.limit * ((last.start + least - 1) / p.limit + 1)
     }
     p.header(mut c.out)
-    let hold = false
-    let checked = false
-    for pid in pids {
-        if !keep { text.clear() }
-        let had = text.len()
-        if !p.dir.load(pid, 0, need, mut text, mut q) { text.truncate(had); continue }
-        // A thread has a folder too, but no line of its own.
-        if need & NEED_STATUS != 0 && q.tgid != pid && !p.ask.quick { text.truncate(had); continue }
-        if !p.wanted(q, text) { text.truncate(had); continue }
-        any = true
-        if keep { all.push(q); continue }
-        p.row(mut c.out, q, text, b"")
-        if p.unsure { return ps_give_up(mut c, p) }
-        if c.out.len() >= 65536 && !hold {
-            if !checked { checked = true; hold = foreign_names() || p.utf8 is .None }
-            if !hold { c.flush() }
+    let me = Sys.sys_getpid().to_u64()
+    let place: u64 = 0
+    for k in 0..pids.len() { if pids[k] == me { place = k } }
+    let w = Crew.start(pids.len(), place)
+    let rows = std.bytes.Bytes.new()
+    let all: Vec<Proc> = []
+    let text = std.bytes.Bytes.with_capacity(4096)
+    let any = p.part(pids, w.from(w.me), w.from(w.me + 1), need, keep, mut rows, mut text, mut all)
+    if w.is_copy() {
+        if keep { pack(mut rows, all, text) }
+        w.hand_in(mut rows, (if any { 1 } else { 0 }) | (if p.unsure { 2 } else { 0 }) | (if p.users.missed || p.groups.missed { 4 } else { 0 }))
+    }
+    if w.parts > 1 {
+        // The other parts, in their order. Nothing is printed before all of them are there.
+        let mine = move rows
+        let my_all = move all
+        let my_text = move text
+        rows = std.bytes.Bytes.with_capacity(pids.len() * 100)
+        all = []
+        text = std.bytes.Bytes.new()
+        let buf = std.bytes.Bytes.new()
+        for k in 0..w.parts {
+            if k == w.home {
+                if keep { join(mut all, mut text, my_all, my_text) } else { rows.push_bytes(mine) }
+                continue
+            }
+            if w.collect(k, mut buf) is .Some(code) {
+                if code & 1 != 0 { any = true }
+                if code & 2 != 0 { p.unsure = true }
+                if code & 4 != 0 { p.users.missed = true }
+                if keep { unpack(buf, mut all, mut text) } else { rows.push_bytes(buf) }
+                continue
+            }
+            if p.part(pids, w.from(k), w.from(k + 1), need, keep, mut rows, mut text, mut all) { any = true }
         }
     }
+    if p.unsure { return ps_give_up(mut c, p) }
+    c.out.push_bytes(rows)
     if keep {
         let order = p.sorted(all, text)
         if p.ask.forest != 0 { p.tree(mut c.out, all, order, text) } else { for k in order { p.row(mut c.out, all[k], text, b"") } }
@@ -91,6 +107,53 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys } {
     if !any && !p.dir.alive() { c.out.clear(); return c.pass(b"/proc can't be read") }
     c.status = if any { 0 } else { 1 }
     true
+}
+
+/// Reads the processes `pids[from..to]` and writes their rows, or keeps them for sorting.
+priv fn Ps.part(mut p: Ps, pids: Vec<u64>, from: u64, to: u64, need: u32, keep: bool, mut rows: std.bytes.Bytes, mut text: std.bytes.Bytes, mut all: Vec<Proc>) -> bool needs { Sys } {
+    let q = no_proc()
+    let any = false
+    for k in from..to {
+        let pid = pids[k]
+        if !keep { text.clear() }
+        let had = text.len()
+        if !p.dir.load(pid, 0, need, mut text, mut q) { text.truncate(had); continue }
+        // A thread has a folder too, but no line of its own.
+        if need & NEED_STATUS != 0 && q.tgid != pid && !p.ask.quick { text.truncate(had); continue }
+        if !p.wanted(q, text) { text.truncate(had); continue }
+        any = true
+        if keep { all.push(q); continue }
+        p.row(mut rows, q, text, b"")
+        if p.unsure { break }
+    }
+    any
+}
+
+priv fn pack(mut out: std.bytes.Bytes, all: Vec<Proc>, text: std.bytes.Bytes) {
+    out.clear()
+    out.push_u64_le(all.len())
+    for q in all { q.push(mut out) }
+    out.push_bytes(text)
+}
+
+priv fn unpack(b: std.bytes.Bytes, mut all: Vec<Proc>, mut text: std.bytes.Bytes) {
+    let d: [u8] = b.view_of()
+    let count = std.bytes.load_u64_le(d, 0)
+    let some: Vec<Proc> = [unpacked(d, 8 + k * PACKED) for k in 0..count]
+    join(mut all, mut text, some, d[8 + count * PACKED..])
+}
+
+/// Adds processes whose texts lie in `more`.
+priv fn join(mut all: Vec<Proc>, mut text: std.bytes.Bytes, some: Vec<Proc>, more: [u8]) {
+    let by = text.len()
+    text.push_bytes(more)
+    for q in some {
+        let r = q
+        r.comm = (q.comm.0 + by, q.comm.1 + by)
+        r.args = (q.args.0 + by, q.args.1 + by)
+        r.env = (q.env.0 + by, q.env.1 + by)
+        all.push(r)
+    }
 }
 
 priv fn ps_give_up(mut c: Ctx, p: Ps) -> bool {

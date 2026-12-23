@@ -3,12 +3,12 @@
 namespace bproc
 
 pub fn main() -> u8 {
-    provide { Sys, std.sys.SystemEnv } { start() }
+    provide { Sys, Kids, std.sys.SystemEnv } { start() }
 }
 
 priv const TOOLS: str = " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat "
 
-priv fn start() -> u8 needs { Sys, std.sys.Env } {
+priv fn start() -> u8 needs { Sys, Kids, std.sys.Env } {
     let words: Vec<std.bytes.Bytes> = []
     if std.os.argv0_bytes() is .Some(w) { words.push(own(w)) } else { words.push(own(b"bproc")) }
     let i: u64 = 0
@@ -61,7 +61,7 @@ priv fn is_tool(name: [u8]) -> bool {
 }
 
 /// Runs the tool, or answers `false` for the original.
-priv fn run(mut c: Ctx) -> bool needs { Sys } {
+priv fn run(mut c: Ctx) -> bool needs { Sys, Kids } {
     let t = c.tool.clone()
     let n: [u8] = t.view_of()
     if std.bytes.eq(n, b"ps") { return ps(mut c) }
