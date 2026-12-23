@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""A set of made-up processes that hold still, so that two programs run after each other see the same.
+
+usage: zoo.py [EXTRA]      as root in a throwaway container. Stays until it is killed.
+EXTRA adds that many plain processes. Prints `ready` when everything stands.
+"""
+import ctypes, mmap, os, pty, signal, socket, struct, sys, threading, time
+
+libc = ctypes.CDLL(None, use_errno=True)
+keep = []
+
+def name(text):
+    libc.prctl(15, text + b"\0", 0, 0, 0)
+
+def child(setup, argv=None, exe="/bin/sleep"):
+    """Forks, runs `setup`, then becomes `exe` under `argv`, or just waits."""
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        try:
+            os.close(r)
+            os.set_inheritable(w, False)
+            setup()
+            if argv is not None:
+                os.execv(exe, argv)
+            os.write(w, b"x")
+            os.close(w)
+            while True:
+                signal.pause()
+        except BaseException as e:
+            sys.stderr.write("zoo: %r\n" % (e,))
+            os._exit(1)
+    os.close(w)
+    os.read(r, 1)
+    os.close(r)
+    return pid
+
+def user(uid, gid, groups=()):
+    os.setgroups(list(groups))
+    os.setresgid(gid, gid, gid)
+    os.setresuid(uid, uid, uid)
+
+def on_tty(fore):
+    """A session with a terminal of its own, and a second process in it."""
+    m, s = pty.openpty()
+    keep.append(m)
+    def run():
+        os.setsid()
+        libc.ioctl(s, 0x540E, 0)
+        for fd in (0, 1, 2):
+            os.dup2(s, fd)
+        other = os.fork()
+        if other == 0:
+            os.setpgid(0, 0)
+            os.execv("/bin/sleep", ["behind", "99999"])
+        try: os.setpgid(other, other)
+        except OSError: pass
+        if fore:
+            signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+            os.tcsetpgrp(0, other)
+    return run
+
+def threads():
+    name(b"many threads")
+    for _ in range(3):
+        threading.Thread(target=signal.pause if False else (lambda: time.sleep(10**8)), daemon=True).start()
+
+def locked():
+    name(b"locked")
+    m = mmap.mmap(-1, 65536)
+    m.write(b"x" * 65536)
+    libc.mlockall(1)
+    keep.append(m)
+
+def zombie():
+    name(b"parent")
+    if os.fork() == 0:
+        name(b"gone")
+        os._exit(3)
+    time.sleep(0.05)
+
+def stopped(): name(b"stopped")
+
+def sockets():
+    name(b"sockets")
+    def tcp(fam, addr, port, n=5):
+        s = socket.socket(fam, socket.SOCK_STREAM)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if fam == socket.AF_INET6: s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0 if addr == "::" else 1)
+        s.bind((addr, port)); s.listen(n); keep.append(s); return s
+    a = tcp(socket.AF_INET, "127.0.0.1", 3000, 511)
+    tcp(socket.AF_INET, "0.0.0.0", 8080, 128)
+    tcp(socket.AF_INET6, "::", 5173, 4096)
+    b = tcp(socket.AF_INET6, "::1", 6000)
+    tcp(socket.AF_INET, "127.0.0.1", 22)
+    for srv, fam, to in ((a, socket.AF_INET, ("127.0.0.1", 3000)), (b, socket.AF_INET6, ("::1", 6000))):
+        for k in range(2):
+            c = socket.socket(fam, socket.SOCK_STREAM); c.connect(to); keep.append(c)
+            s, _ = srv.accept(); keep.append(s)
+            if k: s.shutdown(socket.SHUT_WR)
+    c.send(b"unread")
+    w = socket.create_connection(("127.0.0.1", 3000)); keep.append(w)   # waits in the queue
+    for fam, addr, port in ((socket.AF_INET, "0.0.0.0", 5353), (socket.AF_INET, "127.0.0.1", 53), (socket.AF_INET6, "::", 5353)):
+        u = socket.socket(fam, socket.SOCK_DGRAM); 
+        if fam == socket.AF_INET6: u.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+        u.bind((addr, port)); keep.append(u)
+    u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(("127.0.0.1", 4001)); u.connect(("127.0.0.1", 53)); keep.append(u)
+    for kind, path in ((socket.SOCK_STREAM, "/tmp/zoo/stream.sock"), (socket.SOCK_DGRAM, "/tmp/zoo/dgram.sock"), (socket.SOCK_SEQPACKET, "\0abstract name")):
+        x = socket.socket(socket.AF_UNIX, kind); x.bind(path); keep.append(x)
+        if kind != socket.SOCK_DGRAM: x.listen(3)
+        if kind == socket.SOCK_STREAM:
+            y = socket.socket(socket.AF_UNIX, kind); y.connect(path); keep.append(y); keep.append(x.accept()[0])
+    keep.extend(socket.socketpair())
+    r = socket.socket(socket.AF_INET, socket.SOCK_RAW, 1); keep.append(r)
+    keep.append(socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(3)))
+    keep.append(socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, 0))
+
+def files():
+    name(b"files")
+    keep.append(open("/tmp/zoo/plain file", "w+")); keep[-1].write("x" * 5000); keep[-1].flush()
+    keep.append(open("/tmp/zoo/read", "r")); keep.append(open("/tmp/zoo/append", "a"))
+    g = open("/tmp/zoo/gone", "w"); keep.append(g); os.unlink("/tmp/zoo/gone")
+    keep.append(open(b"/tmp/zoo/odd\n\xff\x01name", "w"))
+    keep.extend(os.pipe()); keep.append(os.open("/tmp/zoo/fifo", os.O_RDWR))
+    keep.append(os.eventfd(0)); keep.append(os.memfd_create("a memfd")); keep.append(os.open("/tmp", os.O_RDONLY))
+    import select
+    keep.append(select.epoll()); keep.append(open("/dev/null")); keep.append(open("/dev/urandom", "rb"))
+    keep.append(open("/proc/self/stat"))
+    os.chdir("/tmp/zoo")
+
+def main():
+    # The same process numbers on every run: 100 for this one, its children from 101 on.
+    with open("/proc/sys/kernel/ns_last_pid", "w") as f: f.write("99")
+    if os.fork(): os._exit(0)
+    os.setsid()
+    extra = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+    signal.signal(signal.SIGCHLD, signal.SIG_DFL)
+    os.makedirs("/tmp/zoo", exist_ok=True)
+    for n in os.listdir(b"/tmp/zoo"): os.unlink(b"/tmp/zoo/" + n)
+    open("/tmp/zoo/read", "w").write("hello\n"); os.mkfifo("/tmp/zoo/fifo")
+    sleep = lambda *w: [x if isinstance(x, bytes) else x.encode() for x in w]
+    none = lambda: None
+    child(none, sleep("sleep", "99999"))
+    child(none, sleep("node", "/srv/app/server.js", "--port", "3000"), "/tmp/zoo-wait")
+    child(none, sleep("/usr/bin/python3", "-m", "http.server", "a b", "", "last"), "/tmp/zoo-wait")
+    child(none, sleep("long", "x" * 3000, "y" * 200, "end"), "/tmp/zoo-wait")
+    child(none, sleep(b"odd\n\t\x01\x7f\xff", "é ü 漢字 🙂".encode(), b"\xc3\x28", b"\x1b[31mred"), "/tmp/zoo-wait")
+    child(lambda: name(b"we ird)( R 1\n"))
+    child(lambda: name("é漢字".encode()))
+    child(lambda: name(b""))
+    child(lambda: name(b"0digit"))
+    child(lambda: name(b"exactly15chars!"))
+    child(lambda: user(1000, 1000, (4, 24, 1000)), sleep("vite", "dev"), "/tmp/zoo-wait")
+    child(lambda: user(33, 33), sleep("web server", "--quiet"), "/tmp/zoo-wait")
+    child(lambda: user(1001, 1001), sleep("long-user", "1"), "/tmp/zoo-wait")
+    child(lambda: user(54321, 54321), sleep("nobody-knows", "1"), "/tmp/zoo-wait")
+    child(lambda: (os.setresgid(33, 1000, 4), os.setresuid(33, 1000, 0)))
+    child(lambda: os.nice(7), sleep("sleep", "1000001"))
+    child(lambda: os.nice(-5), sleep("sleep", "1000002"))
+    child(os.setsid, sleep("sleep", "1000003"))
+    for p, prio in ((1, 10), (2, 20), (3, 0), (5, 0)):
+        child(lambda: os.sched_setscheduler(0, p, os.sched_param(prio)), sleep("sleep", "100001%d" % p))
+    child(threads); child(locked); child(zombie); child(sockets); child(files)
+    child(on_tty(True), sleep("front", "99999")); child(on_tty(False), sleep("front2", "99999"))
+    p = child(stopped); os.kill(p, signal.SIGSTOP)
+    # Processes whose parent is gone: one leads a session, two don't.
+    def orphan(lead):
+        def run():
+            name(b"go-between")
+            os.closerange(3, 1024)
+            if os.fork() == 0:
+                if lead: os.setsid()
+                name(b"orphan-lead" if lead else b"orphan")
+                if os.fork() == 0: name(b"its child")
+                signal.pause()
+            os._exit(0)
+        return run
+    for lead in (True, False, True): os.waitpid(child(orphan(lead)), 0)
+    # A few levels of children.
+    def tree(depth):
+        def run():
+            name(b"level%d" % depth)
+            if depth < 4:
+                for _ in range(2): child(tree(depth + 1) if _ == 0 else (lambda: name(b"leaf")))
+        return run
+    child(tree(1))
+    for k in range(extra):
+        if os.fork() == 0:
+            os.execv("/tmp/zoo-wait", ["worker", "--id", str(k), "--config", "/etc/app/worker.toml", "--queue", "q%d" % (k % 7)])
+    time.sleep(0.3)
+    print("ready", flush=True)
+    while True:
+        signal.pause()
+
+main()

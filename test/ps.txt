@@ -1,0 +1,691 @@
+# Calls of ps. The last part takes every format word as a column and as a sort key.
+ps
+ps aux
+ps -ef
+ps -eF
+ps -el
+ps -ely
+ps -ej
+ps -efj
+ps -elf
+ps -elF
+ps -elj
+ps -ec
+ps -efc
+ps -elc
+ps -ejc
+ps -eP
+ps -efP
+ps -elP
+ps -eFj
+ps -elyf
+ps -elyF
+ps ax
+ps axu
+ps axj
+ps axl
+ps axv
+ps axs
+ps a
+ps x
+ps u
+ps ux
+ps au
+ps auxw
+ps auxww
+ps -aux
+ps -auxww
+ps -ax
+ps -axo pid,command
+ps -axo pid=,ppid=,comm=,args=
+ps -a
+ps -d
+ps -A
+ps -Ao pid,ppid,etime,command
+ps -eo pid,args
+ps -eo pid,comm
+ps -eo pid,etime,comm
+ps -eo pid,etimes,args
+ps -eo pid,comm,pcpu,etime,state,wchan:22
+ps -eo pid,pcpu,args --sort=-pcpu
+ps -eo pid,ppid,user,ruser,comm,args
+ps aux --sort=-%mem
+ps aux --sort=-rss
+ps aux --sort -vsz
+ps aux --sort=pid
+ps aux --sort=user,-pid
+ps aux k -pid
+ps -C sleep
+ps -C sleep -o pid,etime,args
+ps -C sleep,zoo-wait -o pid=
+ps -C nosuch -o pid,etime,args
+ps -C nosuch
+ps -p 101 -o pid,etime,comm
+ps -p 101
+ps -p 101,102,103 -o pid=
+ps -p 103,101,101
+ps -p "101 103" -o pid,args
+ps -p 999999
+ps -p 999999 -o pid=
+ps -p 101 102
+ps -fp 101
+ps -p 101 -o lstart=
+ps -o pid= -p 101
+ps -o ppid= -p 101
+ps -o pgid= -p 101
+ps -o args= -p 104
+ps -o pid,ppid,lstart,command -p 101
+ps -q 101 -o pid,comm
+ps -q 103,101 -o pid,comm
+ps --ppid 100 -o pid=
+ps --ppid 100 -o pid,ppid,etime,comm
+ps -u dev -o pid,comm
+ps -u 1000
+ps -u root,dev -o pid,user
+ps -U dev -o pid,ruser,euser
+ps -o pid,ppid,command -U 1000
+ps -G dev -o pid,rgroup,group
+ps --group dev -o pid
+ps -g 100 -o pid
+ps -s 100 -o pid
+ps -t pts/0
+ps -t pts/0,pts/1 -o pid,tty
+ps -t - -o pid
+ps --tty pts/1
+ps -100
+ps +100
+ps 101
+ps 101 102
+ps p 101
+ps -N -p 1 -o pid
+ps -e --deselect
+ps --deselect -C sleep -o pid,comm
+ps aux --no-headers
+ps ax h -o pid,args
+ps axh
+ps -eo pid= -o comm=NAME
+ps -eo pid=A,comm=B
+ps -eo pid=LONGPIDHEADER,comm
+ps -eo pid:12,comm:3,args
+ps -eo comm:3,args:20,pid
+ps -eo args:6,pid
+ps -eo user=LONGHEADERNAME,pid
+ps -eo user:5,pid
+ps -eo user:16,pid
+ps -eo user:20,pid,args
+ps -eo pid,vsz:2,user:6,stat
+ps -eo vsz:2,rss:9,pid
+ps -eo vsz:2,rss:5,pid
+ps -eo vsz:2,rss:2,rss:12,pid
+ps -eo vsz:2,tty,stat,pid
+ps -eo pid,etime:3,pid
+ps -eo lstart:5,pid
+ps -eo stat:1,pid
+ps -eo tty:3,pid
+ps -eo wchan:22,wchan,pid
+ps -ef --cols 60
+ps aux --cols 100
+ps aux --cols 40
+ps aux --cols 5
+ps -eo pid,args --cols 20
+ps -eo pid,comm,args --width 103
+ps -eo pid,user --cols 10
+ps -eo pid,pid,pid,user --cols 20
+COLUMNS=50 ps aux
+COLUMNS=50 ps auxw
+COLUMNS=50 ps auxww
+COLUMNS=140 ps auxw
+COLUMNS=abc ps aux
+COLUMNS=0 ps aux
+ps aux --cols 50 w
+ps axf
+ps auxf
+ps -ef --forest
+ps -eH
+ps -ejH
+ps axjf
+ps -eo pid,ppid,args --forest
+ps -eo pid,comm,ppid --forest
+ps -eo pid,ppid,comm --forest --sort -pid
+ps -eo pid,args --forest --sort=-rss
+ps -efH
+ps f
+ps af
+ps axf --cols 60
+ps axf -p 100
+ps --forest -C sleep
+ps axc
+ps auxc
+ps -ec -o pid,args
+ps axe
+ps auxe
+ps axeww
+ps -eo pid,args e
+ps axr
+ps r
+ps aux r
+ps axS
+ps auxS
+ps aux n
+ps -ef n
+ps -ef ww
+ps -ef w
+ps -el ww
+ps -ej ww
+ps -ely ww
+ps -e ww
+ps w -ef
+ps wwaux
+ps -efww
+ps -eo pid,args ww
+ps -eo pid,args k -pid
+ps -ec w
+ps aux --cols 66
+ps -eo pid,user --cols 14
+ps -eo pid,user --cols 20
+ps -eo pid,user --cols 11
+ps -eo pid,user --cols 12
+ps -eo pid,wchan --cols 12
+ps -eo pid,wchan --cols 14
+ps -eo pid,comm --cols 11
+ps -eo pid,args --cols 11
+ps -eo pid,stat --cols 9
+ps -eo pid,exe --cols 14
+ps -eo pid,group --cols 12
+ps -eo pid,tty --cols 10
+ps ax -u x
+ps -C zoo-wait -f
+ps -ef k -pid
+ps aux --cols 67
+ps aux --cols 68
+ps aux --cols 134
+ps aux --cols 33
+ps n -eo pid,user,group
+LC_ALL=C.UTF-8 ps aux
+LC_ALL=C.UTF-8 ps -ef
+LC_ALL=C.UTF-8 ps -eo pid,comm:4,args:20,ppid
+LC_ALL=C.UTF-8 ps -eo pid,args --cols 24
+LC_ALL=C.UTF-8 ps axf --cols 50
+LANG=en_US.UTF-8 ps aux
+LC_ALL=POSIX ps aux
+TZ=Asia/Tokyo ps -eo pid,lstart,start,stime
+TZ=America/New_York ps aux
+ps --version
+ps -V
+ps V
+ps -p
+ps -p abc
+ps -p 0
+ps -o nosuch
+ps -Q
+ps --nosuch
+ps -u nosuchuser
+ps -u x
+ps aux --sort=nosuch
+ps -C ""
+ps -t nosuch
+ps -p 1,
+ps --width 0 aux
+ps u -f
+ps -o pid u
+ps -q 101 -p 1
+ps L
+ps --help
+ps -eLf
+ps -T -p 122
+ps -L -p 122
+ps axm
+ps axH
+ps -eo pid,lwp,nlwp,args -L
+ps -O nice
+ps -eo "pid comm"
+ps -eo "pid,user args"
+ps -eo pid,%cpu,%mem
+ps -eo "%p %y %x %c"
+ps -eo pid,%cpu,%cpu:30,pid,%cpu
+ps -eo pid,%mem,%mem:30,pid,%mem
+ps -eo pid,args,args:30,pid,args
+ps -eo pid,atime,atime:30,pid,atime
+ps -eo pid,blocked,blocked:30,pid,blocked
+ps -eo pid,bsdstart,bsdstart:30,pid,bsdstart
+ps -eo pid,bsdtime,bsdtime:30,pid,bsdtime
+ps -eo pid,c,c:30,pid,c
+ps -eo pid,caught,caught:30,pid,caught
+ps -eo pid,cgroupns,cgroupns:30,pid,cgroupns
+ps -eo pid,class,class:30,pid,class
+ps -eo pid,cls,cls:30,pid,cls
+ps -eo pid,cmd,cmd:30,pid,cmd
+ps -eo pid,comm,comm:30,pid,comm
+ps -eo pid,command,command:30,pid,command
+ps -eo pid,cp,cp:30,pid,cp
+ps -eo pid,cpuid,cpuid:30,pid,cpuid
+ps -eo pid,cputime,cputime:30,pid,cputime
+ps -eo pid,cputimes,cputimes:30,pid,cputimes
+ps -eo pid,cuc,cuc:30,pid,cuc
+ps -eo pid,cuu,cuu:30,pid,cuu
+ps -eo pid,drs,drs:30,pid,drs
+ps -eo pid,dsiz,dsiz:30,pid,dsiz
+ps -eo pid,egid,egid:30,pid,egid
+ps -eo pid,egroup,egroup:30,pid,egroup
+ps -eo pid,eip,eip:30,pid,eip
+ps -eo pid,esp,esp:30,pid,esp
+ps -eo pid,etime,etime:30,pid,etime
+ps -eo pid,etimes,etimes:30,pid,etimes
+ps -eo pid,euid,euid:30,pid,euid
+ps -eo pid,euser,euser:30,pid,euser
+ps -eo pid,exe,exe:30,pid,exe
+ps -eo pid,f,f:30,pid,f
+ps -eo pid,fgid,fgid:30,pid,fgid
+ps -eo pid,fgroup,fgroup:30,pid,fgroup
+ps -eo pid,flag,flag:30,pid,flag
+ps -eo pid,flags,flags:30,pid,flags
+ps -eo pid,fname,fname:30,pid,fname
+ps -eo pid,fsgid,fsgid:30,pid,fsgid
+ps -eo pid,fsgroup,fsgroup:30,pid,fsgroup
+ps -eo pid,fsuid,fsuid:30,pid,fsuid
+ps -eo pid,fsuser,fsuser:30,pid,fsuser
+ps -eo pid,fuid,fuid:30,pid,fuid
+ps -eo pid,fuser,fuser:30,pid,fuser
+ps -eo pid,gid,gid:30,pid,gid
+ps -eo pid,group,group:30,pid,group
+ps -eo pid,ignored,ignored:30,pid,ignored
+ps -eo pid,intpri,intpri:30,pid,intpri
+ps -eo pid,ipcns,ipcns:30,pid,ipcns
+ps -eo pid,lastcpu,lastcpu:30,pid,lastcpu
+ps -eo pid,longtname,longtname:30,pid,longtname
+ps -eo pid,lstart,lstart:30,pid,lstart
+ps -eo pid,luid,luid:30,pid,luid
+ps -eo pid,lwp,lwp:30,pid,lwp
+ps -eo pid,maj_flt,maj_flt:30,pid,maj_flt
+ps -eo pid,majflt,majflt:30,pid,majflt
+ps -eo pid,min_flt,min_flt:30,pid,min_flt
+ps -eo pid,minflt,minflt:30,pid,minflt
+ps -eo pid,mntns,mntns:30,pid,mntns
+ps -eo pid,netns,netns:30,pid,netns
+ps -eo pid,ni,ni:30,pid,ni
+ps -eo pid,nice,nice:30,pid,nice
+ps -eo pid,nlwp,nlwp:30,pid,nlwp
+ps -eo pid,oom,oom:30,pid,oom
+ps -eo pid,oomadj,oomadj:30,pid,oomadj
+ps -eo pid,opri,opri:30,pid,opri
+ps -eo pid,pagein,pagein:30,pid,pagein
+ps -eo pid,pcpu,pcpu:30,pid,pcpu
+ps -eo pid,pending,pending:30,pid,pending
+ps -eo pid,pgid,pgid:30,pid,pgid
+ps -eo pid,pgrp,pgrp:30,pid,pgrp
+ps -eo pid,pid,pid:30,pid,pid
+ps -eo pid,pidns,pidns:30,pid,pidns
+ps -eo pid,pmem,pmem:30,pid,pmem
+ps -eo pid,policy,policy:30,pid,policy
+ps -eo pid,ppid,ppid:30,pid,ppid
+ps -eo pid,pri,pri:30,pid,pri
+ps -eo pid,pri_api,pri_api:30,pid,pri_api
+ps -eo pid,pri_bar,pri_bar:30,pid,pri_bar
+ps -eo pid,pri_baz,pri_baz:30,pid,pri_baz
+ps -eo pid,pri_foo,pri_foo:30,pid,pri_foo
+ps -eo pid,priority,priority:30,pid,priority
+ps -eo pid,psr,psr:30,pid,psr
+ps -eo pid,rgid,rgid:30,pid,rgid
+ps -eo pid,rgroup,rgroup:30,pid,rgroup
+ps -eo pid,rss,rss:30,pid,rss
+ps -eo pid,rssize,rssize:30,pid,rssize
+ps -eo pid,rsz,rsz:30,pid,rsz
+ps -eo pid,rtprio,rtprio:30,pid,rtprio
+ps -eo pid,ruid,ruid:30,pid,ruid
+ps -eo pid,ruser,ruser:30,pid,ruser
+ps -eo pid,s,s:30,pid,s
+ps -eo pid,sched,sched:30,pid,sched
+ps -eo pid,sess,sess:30,pid,sess
+ps -eo pid,session,session:30,pid,session
+ps -eo pid,sgid,sgid:30,pid,sgid
+ps -eo pid,sgroup,sgroup:30,pid,sgroup
+ps -eo pid,sid,sid:30,pid,sid
+ps -eo pid,sig,sig:30,pid,sig
+ps -eo pid,sig_block,sig_block:30,pid,sig_block
+ps -eo pid,sig_catch,sig_catch:30,pid,sig_catch
+ps -eo pid,sig_ignore,sig_ignore:30,pid,sig_ignore
+ps -eo pid,sig_pend,sig_pend:30,pid,sig_pend
+ps -eo pid,sigcatch,sigcatch:30,pid,sigcatch
+ps -eo pid,sigignore,sigignore:30,pid,sigignore
+ps -eo pid,sigmask,sigmask:30,pid,sigmask
+ps -eo pid,size,size:30,pid,size
+ps -eo pid,spid,spid:30,pid,spid
+ps -eo pid,stackp,stackp:30,pid,stackp
+ps -eo pid,start,start:30,pid,start
+ps -eo pid,start_stack,start_stack:30,pid,start_stack
+ps -eo pid,start_time,start_time:30,pid,start_time
+ps -eo pid,stat,stat:30,pid,stat
+ps -eo pid,state,state:30,pid,state
+ps -eo pid,stime,stime:30,pid,stime
+ps -eo pid,suid,suid:30,pid,suid
+ps -eo pid,suser,suser:30,pid,suser
+ps -eo pid,svgid,svgid:30,pid,svgid
+ps -eo pid,svgroup,svgroup:30,pid,svgroup
+ps -eo pid,svuid,svuid:30,pid,svuid
+ps -eo pid,svuser,svuser:30,pid,svuser
+ps -eo pid,sz,sz:30,pid,sz
+ps -eo pid,tgid,tgid:30,pid,tgid
+ps -eo pid,thcount,thcount:30,pid,thcount
+ps -eo pid,tid,tid:30,pid,tid
+ps -eo pid,time,time:30,pid,time
+ps -eo pid,timens,timens:30,pid,timens
+ps -eo pid,times,times:30,pid,times
+ps -eo pid,tname,tname:30,pid,tname
+ps -eo pid,tpgid,tpgid:30,pid,tpgid
+ps -eo pid,trs,trs:30,pid,trs
+ps -eo pid,trss,trss:30,pid,trss
+ps -eo pid,tsiz,tsiz:30,pid,tsiz
+ps -eo pid,tt,tt:30,pid,tt
+ps -eo pid,tty,tty:30,pid,tty
+ps -eo pid,tty8,tty8:30,pid,tty8
+ps -eo pid,ucmd,ucmd:30,pid,ucmd
+ps -eo pid,ucomm,ucomm:30,pid,ucomm
+ps -eo pid,uid,uid:30,pid,uid
+ps -eo pid,uid_hack,uid_hack:30,pid,uid_hack
+ps -eo pid,uname,uname:30,pid,uname
+ps -eo pid,user,user:30,pid,user
+ps -eo pid,userns,userns:30,pid,userns
+ps -eo pid,util,util:30,pid,util
+ps -eo pid,utsns,utsns:30,pid,utsns
+ps -eo pid,vsize,vsize:30,pid,vsize
+ps -eo pid,vsz,vsz:30,pid,vsz
+ps -eo pid,wchan,wchan:30,pid,wchan
+ps -eo pid,wname,wname:30,pid,wname
+ps -eo pid,comm --sort %cpu,pid
+ps -eo pid,comm --sort %mem,pid
+ps -eo pid,comm --sort args,pid
+ps -eo pid,comm --sort atime,pid
+ps -eo pid,comm --sort blocked,pid
+ps -eo pid,comm --sort bsdstart,pid
+ps -eo pid,comm --sort bsdtime,pid
+ps -eo pid,comm --sort c,pid
+ps -eo pid,comm --sort caught,pid
+ps -eo pid,comm --sort cgroupns,pid
+ps -eo pid,comm --sort class,pid
+ps -eo pid,comm --sort cls,pid
+ps -eo pid,comm --sort cmd,pid
+ps -eo pid,comm --sort comm,pid
+ps -eo pid,comm --sort command,pid
+ps -eo pid,comm --sort cp,pid
+ps -eo pid,comm --sort cpuid,pid
+ps -eo pid,comm --sort cputime,pid
+ps -eo pid,comm --sort cputimes,pid
+ps -eo pid,comm --sort cuc,pid
+ps -eo pid,comm --sort cuu,pid
+ps -eo pid,comm --sort drs,pid
+ps -eo pid,comm --sort dsiz,pid
+ps -eo pid,comm --sort egid,pid
+ps -eo pid,comm --sort egroup,pid
+ps -eo pid,comm --sort eip,pid
+ps -eo pid,comm --sort esp,pid
+ps -eo pid,comm --sort etime,pid
+ps -eo pid,comm --sort etimes,pid
+ps -eo pid,comm --sort euid,pid
+ps -eo pid,comm --sort euser,pid
+ps -eo pid,comm --sort exe,pid
+ps -eo pid,comm --sort f,pid
+ps -eo pid,comm --sort fgid,pid
+ps -eo pid,comm --sort fgroup,pid
+ps -eo pid,comm --sort flag,pid
+ps -eo pid,comm --sort flags,pid
+ps -eo pid,comm --sort fname,pid
+ps -eo pid,comm --sort fsgid,pid
+ps -eo pid,comm --sort fsgroup,pid
+ps -eo pid,comm --sort fsuid,pid
+ps -eo pid,comm --sort fsuser,pid
+ps -eo pid,comm --sort fuid,pid
+ps -eo pid,comm --sort fuser,pid
+ps -eo pid,comm --sort gid,pid
+ps -eo pid,comm --sort group,pid
+ps -eo pid,comm --sort ignored,pid
+ps -eo pid,comm --sort intpri,pid
+ps -eo pid,comm --sort ipcns,pid
+ps -eo pid,comm --sort lastcpu,pid
+ps -eo pid,comm --sort longtname,pid
+ps -eo pid,comm --sort lstart,pid
+ps -eo pid,comm --sort luid,pid
+ps -eo pid,comm --sort lwp,pid
+ps -eo pid,comm --sort maj_flt,pid
+ps -eo pid,comm --sort majflt,pid
+ps -eo pid,comm --sort min_flt,pid
+ps -eo pid,comm --sort minflt,pid
+ps -eo pid,comm --sort mntns,pid
+ps -eo pid,comm --sort netns,pid
+ps -eo pid,comm --sort ni,pid
+ps -eo pid,comm --sort nice,pid
+ps -eo pid,comm --sort nlwp,pid
+ps -eo pid,comm --sort oom,pid
+ps -eo pid,comm --sort oomadj,pid
+ps -eo pid,comm --sort opri,pid
+ps -eo pid,comm --sort pagein,pid
+ps -eo pid,comm --sort pcpu,pid
+ps -eo pid,comm --sort pending,pid
+ps -eo pid,comm --sort pgid,pid
+ps -eo pid,comm --sort pgrp,pid
+ps -eo pid,comm --sort pid,pid
+ps -eo pid,comm --sort pidns,pid
+ps -eo pid,comm --sort pmem,pid
+ps -eo pid,comm --sort policy,pid
+ps -eo pid,comm --sort ppid,pid
+ps -eo pid,comm --sort pri,pid
+ps -eo pid,comm --sort pri_api,pid
+ps -eo pid,comm --sort pri_bar,pid
+ps -eo pid,comm --sort pri_baz,pid
+ps -eo pid,comm --sort pri_foo,pid
+ps -eo pid,comm --sort priority,pid
+ps -eo pid,comm --sort psr,pid
+ps -eo pid,comm --sort rgid,pid
+ps -eo pid,comm --sort rgroup,pid
+ps -eo pid,comm --sort rss,pid
+ps -eo pid,comm --sort rssize,pid
+ps -eo pid,comm --sort rsz,pid
+ps -eo pid,comm --sort rtprio,pid
+ps -eo pid,comm --sort ruid,pid
+ps -eo pid,comm --sort ruser,pid
+ps -eo pid,comm --sort s,pid
+ps -eo pid,comm --sort sched,pid
+ps -eo pid,comm --sort sess,pid
+ps -eo pid,comm --sort session,pid
+ps -eo pid,comm --sort sgid,pid
+ps -eo pid,comm --sort sgroup,pid
+ps -eo pid,comm --sort sid,pid
+ps -eo pid,comm --sort sig,pid
+ps -eo pid,comm --sort sig_block,pid
+ps -eo pid,comm --sort sig_catch,pid
+ps -eo pid,comm --sort sig_ignore,pid
+ps -eo pid,comm --sort sig_pend,pid
+ps -eo pid,comm --sort sigcatch,pid
+ps -eo pid,comm --sort sigignore,pid
+ps -eo pid,comm --sort sigmask,pid
+ps -eo pid,comm --sort size,pid
+ps -eo pid,comm --sort spid,pid
+ps -eo pid,comm --sort stackp,pid
+ps -eo pid,comm --sort start,pid
+ps -eo pid,comm --sort start_stack,pid
+ps -eo pid,comm --sort start_time,pid
+ps -eo pid,comm --sort stat,pid
+ps -eo pid,comm --sort state,pid
+ps -eo pid,comm --sort stime,pid
+ps -eo pid,comm --sort suid,pid
+ps -eo pid,comm --sort suser,pid
+ps -eo pid,comm --sort svgid,pid
+ps -eo pid,comm --sort svgroup,pid
+ps -eo pid,comm --sort svuid,pid
+ps -eo pid,comm --sort svuser,pid
+ps -eo pid,comm --sort sz,pid
+ps -eo pid,comm --sort tgid,pid
+ps -eo pid,comm --sort thcount,pid
+ps -eo pid,comm --sort tid,pid
+ps -eo pid,comm --sort time,pid
+ps -eo pid,comm --sort timens,pid
+ps -eo pid,comm --sort times,pid
+ps -eo pid,comm --sort tname,pid
+ps -eo pid,comm --sort tpgid,pid
+ps -eo pid,comm --sort trs,pid
+ps -eo pid,comm --sort trss,pid
+ps -eo pid,comm --sort tsiz,pid
+ps -eo pid,comm --sort tt,pid
+ps -eo pid,comm --sort tty,pid
+ps -eo pid,comm --sort tty8,pid
+ps -eo pid,comm --sort ucmd,pid
+ps -eo pid,comm --sort ucomm,pid
+ps -eo pid,comm --sort uid,pid
+ps -eo pid,comm --sort uid_hack,pid
+ps -eo pid,comm --sort uname,pid
+ps -eo pid,comm --sort user,pid
+ps -eo pid,comm --sort userns,pid
+ps -eo pid,comm --sort util,pid
+ps -eo pid,comm --sort utsns,pid
+ps -eo pid,comm --sort vsize,pid
+ps -eo pid,comm --sort vsz,pid
+ps -eo pid,comm --sort wchan,pid
+ps -eo pid,comm --sort wname,pid
+ps -eo pid --sort=-%cpu
+ps -eo pid --sort=-%mem
+ps -eo pid --sort=-args
+ps -eo pid --sort=-atime
+ps -eo pid --sort=-blocked
+ps -eo pid --sort=-bsdstart
+ps -eo pid --sort=-bsdtime
+ps -eo pid --sort=-c
+ps -eo pid --sort=-caught
+ps -eo pid --sort=-cgroupns
+ps -eo pid --sort=-class
+ps -eo pid --sort=-cls
+ps -eo pid --sort=-cmd
+ps -eo pid --sort=-comm
+ps -eo pid --sort=-command
+ps -eo pid --sort=-cp
+ps -eo pid --sort=-cpuid
+ps -eo pid --sort=-cputime
+ps -eo pid --sort=-cputimes
+ps -eo pid --sort=-cuc
+ps -eo pid --sort=-cuu
+ps -eo pid --sort=-drs
+ps -eo pid --sort=-dsiz
+ps -eo pid --sort=-egid
+ps -eo pid --sort=-egroup
+ps -eo pid --sort=-eip
+ps -eo pid --sort=-esp
+ps -eo pid --sort=-etime
+ps -eo pid --sort=-etimes
+ps -eo pid --sort=-euid
+ps -eo pid --sort=-euser
+ps -eo pid --sort=-exe
+ps -eo pid --sort=-f
+ps -eo pid --sort=-fgid
+ps -eo pid --sort=-fgroup
+ps -eo pid --sort=-flag
+ps -eo pid --sort=-flags
+ps -eo pid --sort=-fname
+ps -eo pid --sort=-fsgid
+ps -eo pid --sort=-fsgroup
+ps -eo pid --sort=-fsuid
+ps -eo pid --sort=-fsuser
+ps -eo pid --sort=-fuid
+ps -eo pid --sort=-fuser
+ps -eo pid --sort=-gid
+ps -eo pid --sort=-group
+ps -eo pid --sort=-ignored
+ps -eo pid --sort=-intpri
+ps -eo pid --sort=-ipcns
+ps -eo pid --sort=-lastcpu
+ps -eo pid --sort=-longtname
+ps -eo pid --sort=-lstart
+ps -eo pid --sort=-luid
+ps -eo pid --sort=-lwp
+ps -eo pid --sort=-maj_flt
+ps -eo pid --sort=-majflt
+ps -eo pid --sort=-min_flt
+ps -eo pid --sort=-minflt
+ps -eo pid --sort=-mntns
+ps -eo pid --sort=-netns
+ps -eo pid --sort=-ni
+ps -eo pid --sort=-nice
+ps -eo pid --sort=-nlwp
+ps -eo pid --sort=-oom
+ps -eo pid --sort=-oomadj
+ps -eo pid --sort=-opri
+ps -eo pid --sort=-pagein
+ps -eo pid --sort=-pcpu
+ps -eo pid --sort=-pending
+ps -eo pid --sort=-pgid
+ps -eo pid --sort=-pgrp
+ps -eo pid --sort=-pid
+ps -eo pid --sort=-pidns
+ps -eo pid --sort=-pmem
+ps -eo pid --sort=-policy
+ps -eo pid --sort=-ppid
+ps -eo pid --sort=-pri
+ps -eo pid --sort=-pri_api
+ps -eo pid --sort=-pri_bar
+ps -eo pid --sort=-pri_baz
+ps -eo pid --sort=-pri_foo
+ps -eo pid --sort=-priority
+ps -eo pid --sort=-psr
+ps -eo pid --sort=-rgid
+ps -eo pid --sort=-rgroup
+ps -eo pid --sort=-rss
+ps -eo pid --sort=-rssize
+ps -eo pid --sort=-rsz
+ps -eo pid --sort=-rtprio
+ps -eo pid --sort=-ruid
+ps -eo pid --sort=-ruser
+ps -eo pid --sort=-s
+ps -eo pid --sort=-sched
+ps -eo pid --sort=-sess
+ps -eo pid --sort=-session
+ps -eo pid --sort=-sgid
+ps -eo pid --sort=-sgroup
+ps -eo pid --sort=-sid
+ps -eo pid --sort=-sig
+ps -eo pid --sort=-sig_block
+ps -eo pid --sort=-sig_catch
+ps -eo pid --sort=-sig_ignore
+ps -eo pid --sort=-sig_pend
+ps -eo pid --sort=-sigcatch
+ps -eo pid --sort=-sigignore
+ps -eo pid --sort=-sigmask
+ps -eo pid --sort=-size
+ps -eo pid --sort=-spid
+ps -eo pid --sort=-stackp
+ps -eo pid --sort=-start
+ps -eo pid --sort=-start_stack
+ps -eo pid --sort=-start_time
+ps -eo pid --sort=-stat
+ps -eo pid --sort=-state
+ps -eo pid --sort=-stime
+ps -eo pid --sort=-suid
+ps -eo pid --sort=-suser
+ps -eo pid --sort=-svgid
+ps -eo pid --sort=-svgroup
+ps -eo pid --sort=-svuid
+ps -eo pid --sort=-svuser
+ps -eo pid --sort=-sz
+ps -eo pid --sort=-tgid
+ps -eo pid --sort=-thcount
+ps -eo pid --sort=-tid
+ps -eo pid --sort=-time
+ps -eo pid --sort=-timens
+ps -eo pid --sort=-times
+ps -eo pid --sort=-tname
+ps -eo pid --sort=-tpgid
+ps -eo pid --sort=-trs
+ps -eo pid --sort=-trss
+ps -eo pid --sort=-tsiz
+ps -eo pid --sort=-tt
+ps -eo pid --sort=-tty
+ps -eo pid --sort=-tty8
+ps -eo pid --sort=-ucmd
+ps -eo pid --sort=-ucomm
+ps -eo pid --sort=-uid
+ps -eo pid --sort=-uid_hack
+ps -eo pid --sort=-uname
+ps -eo pid --sort=-user
+ps -eo pid --sort=-userns
+ps -eo pid --sort=-util
+ps -eo pid --sort=-utsns
+ps -eo pid --sort=-vsize
+ps -eo pid --sort=-vsz
+ps -eo pid --sort=-wchan
+ps -eo pid --sort=-wname
