@@ -73,6 +73,8 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     // the order in which the original looks at them.
     let many = a.pids.len() > 1 || a.users.len() > 1 || a.commands.len() > 1
     if (many && a.mixed()) || a.overlaps() { return c.pass(b"lists of processes that are mixed or overlap") }
+    if !net && a.states != 0 { return c.pass(b"states without -i") }
+    if a.crossed() { return c.pass(b"several kinds of addresses") }
     if !net { return a.general(mut c, some_fd, mut logins) }
     if some_fd || a.named.len() > 0 { return c.pass(b"sockets by descriptor or file") }
 
@@ -139,7 +141,12 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     // Whatever was asked for and not found makes the call a failure, even with other lines printed. For a
     // process it's enough to be there, with or without a socket.
     for x in a.addresses { if !x.found { c.status = 1 } }
-    if a.states & ~a.states_found != 0 { c.status = 1 }
+    if a.states & ~a.states_found != 0 {
+        // With several states, one counts as found when any socket of the system has it, also one that `-i` leaves
+        // out.
+        if a.states.popcount() > 1 { return c.pass(b"several states, and not all of them found") }
+        c.status = 1
+    }
     if c.status == 0 && !a.all_found() {
         let dir = ProcDir.open()
         let q = no_proc()
@@ -172,6 +179,23 @@ pub fn Lsof.fits(mut a: Lsof, dir: ProcDir, q: Proc, text: std.bytes.Bytes) -> b
 }
 
 pub fn Lsof.mixed(a: Lsof) -> bool { (if a.pids.len() > 0 { 1u64 } else { 0 }) + (if a.users.len() > 0 { 1 } else { 0 }) + (if a.commands.len() > 0 { 1 } else { 0 }) > 1 }
+
+/// Whether a socket could belong to more than one `-i`, or their kinds are mixed. The answer then depends on
+/// their order.
+priv fn Lsof.crossed(a: Lsof) -> bool {
+    if a.addresses.len() < 2 { return false }
+    for i in 0..a.addresses.len() {
+        let x = a.addresses[i]
+        if !x.v4 || !x.v6 || x.ip is .Some(_) { return true }
+        for k in 0..i {
+            let y = a.addresses[k]
+            if !(x.tcp && y.tcp) && !(x.udp && y.udp) { continue }
+            if x.ports.len() == 0 || y.ports.len() == 0 { return true }
+            for p in x.ports { for q in y.ports { if p.0 <= q.1 && q.0 <= p.1 { return true } } }
+        }
+    }
+    false
+}
 
 /// Whether something is asked for twice, or one name is the start of another.
 priv fn Lsof.overlaps(a: Lsof) -> bool {
@@ -451,7 +475,10 @@ pub fn Lsof.sockets(mut a: Lsof, mut socks: Vec<Sock>) -> str needs { Sys } {
         if x.v6 || x.special() { v6 = true }
     }
     let buf = std.bytes.Bytes.new()
-    if udp && a.states == 0 {
+    // A UDP socket is ESTABLISHED when it is connected, else CLOSE, and lists of TCP states count for it too.
+    let udp_states: u32 = if a.states == 0 { 0xffe } else { a.states & 0x82 }
+    if udp_states == 0 { udp = false }
+    if udp {
         // UDP's small sister has files of its own, which are nearly always empty.
         for path in ["/proc/net/udplite\0", "/proc/net/udplite6\0"] {
             if slurp(AT_CWD, path, mut buf) == 0 && std.bytes.find_byte(buf, 0, buf.len(), '\n') + 1 < buf.len() { return "UDPLITE" }
@@ -461,15 +488,15 @@ pub fn Lsof.sockets(mut a: Lsof, mut socks: Vec<Sock>) -> str needs { Sys } {
     if fd < 0 { return "the kernel has no socket list" }
     buf.clear()
     let some: Vec<Sock> = []
-    // TCP, then UDP. A list of TCP states leaves no UDP socket.
+    // TCP, then UDP.
     if tcp {
         let states: u32 = if a.states != 0 { a.states } else { 0xffe }
         let ok = if v4 && v6 { ask_tcp(fd, states, mut buf, mut some) } else { ask_sockets(fd, v6, true, states, mut buf, mut some) }
         if !ok { return "the kernel has no socket list" }
     }
-    if udp && a.states == 0 {
-        if v4 && !ask_sockets(fd, false, false, 0xffe, mut buf, mut some) { return "the kernel has no socket list" }
-        if v6 && !ask_sockets(fd, true, false, 0xffe, mut buf, mut some) { return "the kernel has no socket list" }
+    if udp {
+        if v4 && !ask_sockets(fd, false, false, udp_states, mut buf, mut some) { return "the kernel has no socket list" }
+        if v6 && !ask_sockets(fd, true, false, udp_states, mut buf, mut some) { return "the kernel has no socket list" }
     }
     let _ = Sys.sys_close(fd)
     for s in some { if s.inode != 0 && a.wants(s, false) { socks.push(s) } }
@@ -514,7 +541,7 @@ priv fn Address.end_fits(x: Address, s: Sock, a: [u8; 16], port: u32) -> bool {
 /// Writes down one open socket. `false` when a host has a name that only a resolver knows.
 pub fn Lsof.note(mut a: Lsof, s: Sock, owner: u64, fd: u64, hosts: std.bytes.Bytes, services: std.bytes.Bytes, mut text: std.bytes.Bytes, mut files: Vec<Open>) -> bool {
     let _ = a.wants(s, true)
-    if s.tcp { a.states_found = a.states_found | 1u32 << s.state.to_u32() }
+    if s.state < 32 { a.states_found = a.states_found | 1u32 << s.state.to_u32() }
     let o = no_file(owner)
     if !a.terse {
         o.mode = 'u'

@@ -13,7 +13,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 
 | | |
 |---|---|
-| `test/same.py`: 4,343 calls in several languages and widths, output, errors and status | no difference in the 3,106 answered here, except that a share of the processor may move between two calls |
+| `test/same.py`: 4,437 calls in several languages and widths, output, errors and status | no difference in the 3,166 answered here, except that a share of the processor may move between two calls |
 | `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in the last 1,962 steps: output, status and mount table |
 | `test/fuzz.py pgrep`, random patterns | no difference in 11,061 |
 | `test/fuzz.py ps`, random options | 4 kinds of difference in more than 240,000 calls, all fixed or handed over; none in the 15,275 since the last fix |
@@ -24,7 +24,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 105 of 105, in three crowds |
 | `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 63 of 63, with musl and with blibc |
 | `test/edges.py`: pipes nobody reads, a full disk, few open files, threads instead of processes | no difference in 279 calls, 154 of them answered here |
-| `test/handover.py`: the original as a program, a wrapper or unreadable; copies, links and scripts of bproc in its place; calls inside each other up to 20 deep, and scripts that start themselves 60 times | 240 of 240, with musl and with blibc |
+| `test/handover.py`: the original as a program, a wrapper, packed or unreadable; copies, links and scripts of bproc in its place; wrappers that call themselves, compared with a system without bproc; calls inside each other up to 260 deep | 265 of 265, with musl and with blibc |
 | `test/old-cpu.sh`: a processor without AVX2, where the originals run | 10 of 10 |
 
 Whenever a call differs, the tests keep it with both outputs and what `/proc` said. With an ordinary user `lsof` hands over most lists.

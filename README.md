@@ -39,7 +39,7 @@ Everything else becomes the original before anything is printed or changed. `pki
 
 ## Tests
 
-`test/` compares bproc with the originals on made-up processes, users, sockets and mounts: output, errors and exit codes of 4,343 fixed calls and many random ones, and which process dies of which signal. It needs root in a throwaway container. [docs/tests.md](docs/tests.md) says how to run it, what came out and what isn't tested.
+`test/` compares bproc with the originals on made-up processes, users, sockets and mounts: output, errors and exit codes of 4,437 fixed calls and many random ones, and which process dies of which signal. It needs root in a throwaway container. [docs/tests.md](docs/tests.md) says how to run it, what came out and what isn't tested.
 
 ## License
 

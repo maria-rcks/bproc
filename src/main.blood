@@ -127,7 +127,7 @@ priv fn original(c: Ctx) -> u8 needs { Sys } {
     // It passes over bproc itself, as a link or a copy, and over other tools of ours that would hand back.
     let name = own(c.tool)
     name.push_byte(0)
-    Sys.sys_hand_over(name, args.at, 0)
+    Sys.sys_hand_over(name, args.at, started_by())
     let _ = args.alive()
     let m = own(c.tool)
     m.push_str(": bproc can't do this yet, and there is no other ")
@@ -139,13 +139,17 @@ priv fn original(c: Ctx) -> u8 needs { Sys } {
     127
 }
 
+/// The path this program was started by, with a NUL.
+priv fn started_by() -> std.bytes.Bytes needs { Sys } {
+    let p = std.bytes.Bytes.new()
+    if Sys.sys_auxval(31) is .Some(at) { p = c_text(at) }
+    p.push_byte(0)
+    p
+}
+
 /// Whether the system has a program of its own under this name.
 pub fn has_original(tool: [u8]) -> bool needs { Sys } {
-    for dir in ["/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"] {
-        let p = own(dir)
-        p.push_bytes(tool)
-        p.push_byte(0)
-        if Sys.sys_candidate(p) is 0 | 2 { return true }
-    }
-    false
+    let name = own(tool)
+    name.push_byte(0)
+    Sys.sys_has_original(name, started_by()) != 0
 }

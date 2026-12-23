@@ -225,7 +225,7 @@ priv fn Ask.read(mut a: Ask, words: Vec<std.bytes.Bytes>) -> bool {
                 't' | 'o' => {
                     let v = if value is .Some(x) { x.clone() } else if k < letters.len() && d[1] != '-' { own(letters.view_of()[k..]) } else { if i >= words.len() { return false }; i += 1; words[i - 1].clone() }
                     k = letters.len()
-                    if b == 't' { if a.kinds.len() > 0 { return false }; a.kinds = move v } else { a.options = true; if !a.wish.add(v) { return false } }
+                    if b == 't' { if a.kinds.len() > 0 || v.len() == 0 { return false }; a.kinds = move v } else { a.options = true; if !a.wish.add(v) { return false } }
                 }
                 _ => return false
             }
@@ -334,6 +334,8 @@ pub fn umount(mut c: Ctx) -> bool needs { Sys, Mounts } {
     if !root && has_original(c.tool) { return c.pass(b"an ordinary user") }
     // Before anything is done: is there a device, or a file system with a helper program?
     let table = mounted()
+    // Without the table the original doesn't find a place that isn't written out.
+    if table is .None && has_original(c.tool) { for p in places { if !starts(p, b"/") { return c.pass(b"a relative path, and no mount table") } } }
     for p in places {
         let r = real_path(p)
         if starts(r, b"/dev/") {

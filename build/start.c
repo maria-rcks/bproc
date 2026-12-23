@@ -74,69 +74,95 @@ static long head_of(const char *path, char *h, long size) {
   return n;
 }
 
-/* What the program at `path` is to us. OURS: bproc, another Blood tool, or a script for one of them; it
-   could hand the call back for ever. MAYBE: a script or a file that can't be read, which could lead back to
-   us in ways that can't be seen from here. */
-enum { FINE, OURS, MAYBE, ABSENT };
-int bproc_candidate(const char *path) {
-  static char h[1024];
-  long n = head_of(path, h, sizeof h);
-  if (n < 0) return call3(21, path, (void *)1, 0) == 0 ? MAYBE : ABSENT;
-  if (holds(h, n, "blood-tool", sizeof "blood-tool")) return OURS;
-  /* A copy of this very build that lost its notes still starts at the same address. */
-  if (n >= 64 && h[0] == 127 && h[1] == 'E' && *(ul *)(h + 24) == (ul)kit_start) return OURS;
-  if (n < 3 || h[0] != '#' || h[1] != '!') return FINE;
-  long line = 2, from = 2;
-  while (line < n && h[line] != '\n') line++;
-  for (long i = 2; i + 5 <= line; i++)
-    if (holds(h + i, 5, "bproc", 5) && !letter(h[i - 1]) && (i + 5 == line || !letter(h[i + 5]))) return OURS;
-  while (from < line && (h[from] == ' ' || h[from] == '\t')) from++;
-  char runs[256];
-  long k = 0;
-  while (from + k < line && k < 255 && h[from + k] != ' ' && h[from + k] != '\t') { runs[k] = h[from + k]; k++; }
-  runs[k] = 0;
-  n = head_of(runs, h, sizeof h);
-  return n > 0 && holds(h, n, "blood-tool", sizeof "blood-tool") ? OURS : MAYBE;
+static int ours(const char *h, long n) { return n > 0 && holds(h, n, "blood-tool", sizeof "blood-tool"); }
+
+/* Whether a script leads to a Blood tool: by the program in its first line, by a path to one, or by the word
+   `bproc`, all outside of comments. */
+static int script_for_us(const char *h, long n) {
+  static char other[1024];
+  long at = 2;
+  while (at < n) {
+    if (h[at] == '\n') {
+      at++;
+      while (at < n && (h[at] == ' ' || h[at] == '\t')) at++;
+      if (at < n && h[at] == '#') while (at < n && h[at] != '\n') at++;
+      continue;
+    }
+    char word[256];
+    long k = 0;
+    while (at + k < n && k < 255 && (letter(h[at + k]) || holds("/.-+@%:,", 8, h + at + k, 1))) { word[k] = h[at + k]; k++; }
+    word[k] = 0;
+    if (k == 5 && holds(word, 5, "bproc", 5)) return 1;
+    if (word[0] == '/' && ours(other, head_of(word, other, sizeof other))) return 1;
+    at += k ? k : 1;
+  }
+  return 0;
 }
 
-static long put(char *to, long at, const char *s) { while (*s) to[at++] = *s++; return at; }
+struct file { ul device, number; };
+static int look(const char *path, struct file *f) {
+  ul st[18];
+  if (call3(4, path, st, 0) != 0) return 0;
+  f->device = st[0];
+  f->number = st[1];
+  return 1;
+}
 
-/* How many hand-overs led here without a pause, or -1 when there were too many.
+static int same(const struct file *a, const struct file *b) { return a->device == b->device && a->number == b->number; }
 
-   A wrapper, a packed copy of ourselves or a file that can't be read may lead back here, in ways that can't be
-   seen from outside, and then for ever. What `exec`, `fork`, `env -i` and `sudo` all keep is the timer slack, by
-   which the kernel may be late with a timer: usually 50,000 ns. We add at most 4 us to it. That is too little
-   for anybody to notice, and holds the count of hand-overs and the second of the last one. Calls inside each
-   other don't come close to the limit, a circle reaches it in about a second. */
-enum { TOO_MANY = 200 };
-static long count_round(void) {
-  long now[2] = {0, 0}, slack = call3(157, (void *)30, 0, 0), mark, times = 0;
-  if (slack <= 0) return 0;
-  call3(228, (void *)1, now, 0);
-  mark = slack % 10000;
-  if (mark >= 16 && mark < 4096) {
-    slack -= mark;
-    /* A second later is still without a pause. */
-    if (((now[0] - mark) & 15) <= 1) times = mark >> 4;
-  } else if (mark) return 0;
-  if (times >= TOO_MANY) return -1;
-  call3(157, (void *)29, (void *)(slack + (times + 1) * 16 + (now[0] & 15)), 0);
-  return times;
+static void place(char *path, const char *dir, const char *tool) {
+  while (*dir) *path++ = *dir++;
+  while ((*path++ = *tool++)) {}
+}
+
+/* Finds the original called `tool` after the first `from` places, and writes its path. Returns the number of
+   its place, or -1.
+
+   It must not be one of us, or the call would go round for ever. Our tools carry a mark. A copy that lost it,
+   is packed or can't be read doesn't show what it is, so one like that is started. If it was bproc, then that
+   bproc runs from the very file it would start next, and knows it. `self` is the path it was started by.
+
+   A script that calls the tool by its name calls itself, with or without us. That is its own affair. */
+static int find(const char *tool, const char *self, int from, char *path) {
+  static const char *const dirs[] = {"/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"};
+  static char h[1024];
+  struct file me = {0, 0}, at[4];
+  long size = 0;
+  int mine = 4;
+  while (tool[size]) size++;
+  if (size == 0 || size > 100) return -1;
+  int known = self && *self && look(self, &me);
+  for (int i = 0; i < 4; i++) {
+    place(path, dirs[i], tool);
+    if (!look(path, &at[i])) at[i].device = at[i].number = 0;
+    if (known && same(&at[i], &me) && i < mine) mine = i;
+  }
+  for (int i = from; i < 4; i++) {
+    /* Nothing there, this very file, or one that had its turn under another path. */
+    int skip = !at[i].number || (known && same(&at[i], &me));
+    for (int j = 0; j < i; j++) skip |= same(&at[i], &at[j]);
+    if (skip) continue;
+    place(path, dirs[i], tool);
+    long n = head_of(path, h, sizeof h);
+    if (ours(h, n)) continue;
+    if (n >= 64 && h[0] == 127 && h[1] == 'E' && *(ul *)(h + 24) == (ul)kit_start) continue;
+    if (n > 2 && h[0] == '#' && h[1] == '!' && script_for_us(h, n)) continue;
+    /* Two hidden copies could start each other: from the second there is no way back to the first. */
+    if (mine < 4 && i < mine && (n < 0 || holds(h, n, "UPX!", 4))) continue;
+    if (call3(21, path, (void *)1, 0) == 0) return i;
+  }
+  return -1;
+}
+
+int bproc_has_original(const char *tool, const char *self) {
+  char path[128];
+  return find(tool, self, 0, path) >= 0;
 }
 
 /* Becomes the original called `tool`, always by its full path, or returns when there is none. */
-void bproc_hand_over(const char *tool, char **argv, char **envp) {
-  static const char *const dirs[] = {"/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"};
-  long size = 0;
-  while (tool[size]) size++;
-  if (size == 0 || size > 100 || count_round() < 0) return;
-  for (int i = 0; i < 4; i++) {
-    char path[128];
-    long k = put(path, 0, dirs[i]);
-    path[put(path, k, tool)] = 0;
-    int kind = bproc_candidate(path);
-    if (kind == FINE || kind == MAYBE) call3(59, path, argv, envp ? envp : environ);
-  }
+void bproc_hand_over(const char *tool, char **argv, const char *self) {
+  char path[128];
+  for (int i = find(tool, self, 0, path); i >= 0; i = find(tool, self, i + 1, path)) call3(59, path, argv, environ);
 }
 
 /* sp: argc, argv..., 0, envp..., 0, auxv... */
@@ -150,7 +176,8 @@ __attribute__((used)) void kit_gate(ul *sp) {
   for (aux++; aux[0]; aux += 2) if (aux[0] == 31) names[0] = (const char *)aux[1];
   /* `bproc NAME ...` is a call of NAME with the words from there on. */
   if (sp[0] > 1 && !is_tool(base(names[0])) && !is_tool(base(names[1]))) { argv++; names[1] = argv[0]; }
-  for (int i = 0; i < 2; i++) if (is_tool(base(names[i]))) bproc_hand_over(base(names[i]), argv, envp);
+  environ = envp;
+  for (int i = 0; i < 2; i++) if (is_tool(base(names[i]))) bproc_hand_over(base(names[i]), argv, names[0]);
   static const char no[] = "this processor lacks AVX2, and the original is missing\n";
   call3(1, (void *)2, no, (void *)(sizeof no - 1));
   call3(231, (void *)127, 0, 0);

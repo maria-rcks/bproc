@@ -659,3 +659,97 @@ lsof -nP -a -c covered -d mem
 lsof -nP -a -c covered -d txt
 lsof -nP -a -c covered /tmp/zoo-cover/lib
 lsof -nP -t /tmp/zoo-cover
+lsof -nP -i -sTCP:ESTABLISHED
+lsof -nP -iUDP -sTCP:ESTABLISHED
+lsof -nP -iTCP -sTCP:ESTABLISHED
+lsof -nP -i4 -sTCP:ESTABLISHED
+lsof -nP -i6 -sTCP:ESTABLISHED
+lsof -nP -t -i -sTCP:ESTABLISHED
+lsof -nP -a -c sockets -i -sTCP:ESTABLISHED
+lsof -nP -i:4001 -sTCP:ESTABLISHED
+lsof -nP -i:5353 -sTCP:ESTABLISHED
+lsof -nP -i -sTCP:CLOSE
+lsof -nP -iUDP -sTCP:CLOSE
+lsof -nP -iTCP -sTCP:CLOSE
+lsof -nP -i4 -sTCP:CLOSE
+lsof -nP -i6 -sTCP:CLOSE
+lsof -nP -t -i -sTCP:CLOSE
+lsof -nP -a -c sockets -i -sTCP:CLOSE
+lsof -nP -i:4001 -sTCP:CLOSE
+lsof -nP -i:5353 -sTCP:CLOSE
+lsof -nP -i -sTCP:LISTEN
+lsof -nP -iUDP -sTCP:LISTEN
+lsof -nP -iTCP -sTCP:LISTEN
+lsof -nP -i4 -sTCP:LISTEN
+lsof -nP -i6 -sTCP:LISTEN
+lsof -nP -t -i -sTCP:LISTEN
+lsof -nP -a -c sockets -i -sTCP:LISTEN
+lsof -nP -i:4001 -sTCP:LISTEN
+lsof -nP -i:5353 -sTCP:LISTEN
+lsof -nP -i -sTCP:LISTEN,ESTABLISHED
+lsof -nP -iUDP -sTCP:LISTEN,ESTABLISHED
+lsof -nP -iTCP -sTCP:LISTEN,ESTABLISHED
+lsof -nP -i4 -sTCP:LISTEN,ESTABLISHED
+lsof -nP -i6 -sTCP:LISTEN,ESTABLISHED
+lsof -nP -t -i -sTCP:LISTEN,ESTABLISHED
+lsof -nP -a -c sockets -i -sTCP:LISTEN,ESTABLISHED
+lsof -nP -i:4001 -sTCP:LISTEN,ESTABLISHED
+lsof -nP -i:5353 -sTCP:LISTEN,ESTABLISHED
+lsof -nP -i -sTCP:LISTEN,CLOSE
+lsof -nP -iUDP -sTCP:LISTEN,CLOSE
+lsof -nP -iTCP -sTCP:LISTEN,CLOSE
+lsof -nP -i4 -sTCP:LISTEN,CLOSE
+lsof -nP -i6 -sTCP:LISTEN,CLOSE
+lsof -nP -t -i -sTCP:LISTEN,CLOSE
+lsof -nP -a -c sockets -i -sTCP:LISTEN,CLOSE
+lsof -nP -i:4001 -sTCP:LISTEN,CLOSE
+lsof -nP -i:5353 -sTCP:LISTEN,CLOSE
+lsof -nP -i -sTCP:SYN_SENT
+lsof -nP -iUDP -sTCP:SYN_SENT
+lsof -nP -iTCP -sTCP:SYN_SENT
+lsof -nP -i4 -sTCP:SYN_SENT
+lsof -nP -i6 -sTCP:SYN_SENT
+lsof -nP -t -i -sTCP:SYN_SENT
+lsof -nP -a -c sockets -i -sTCP:SYN_SENT
+lsof -nP -i:4001 -sTCP:SYN_SENT
+lsof -nP -i:5353 -sTCP:SYN_SENT
+lsof -nP -i -sTCP:CLOSE_WAIT
+lsof -nP -iUDP -sTCP:CLOSE_WAIT
+lsof -nP -iTCP -sTCP:CLOSE_WAIT
+lsof -nP -i4 -sTCP:CLOSE_WAIT
+lsof -nP -i6 -sTCP:CLOSE_WAIT
+lsof -nP -t -i -sTCP:CLOSE_WAIT
+lsof -nP -a -c sockets -i -sTCP:CLOSE_WAIT
+lsof -nP -i:4001 -sTCP:CLOSE_WAIT
+lsof -nP -i:5353 -sTCP:CLOSE_WAIT
+lsof -nP -i -sTCP:ESTABLISHED,CLOSE
+lsof -nP -iUDP -sTCP:ESTABLISHED,CLOSE
+lsof -nP -iTCP -sTCP:ESTABLISHED,CLOSE
+lsof -nP -i4 -sTCP:ESTABLISHED,CLOSE
+lsof -nP -i6 -sTCP:ESTABLISHED,CLOSE
+lsof -nP -t -i -sTCP:ESTABLISHED,CLOSE
+lsof -nP -a -c sockets -i -sTCP:ESTABLISHED,CLOSE
+lsof -nP -i:4001 -sTCP:ESTABLISHED,CLOSE
+lsof -nP -i:5353 -sTCP:ESTABLISHED,CLOSE
+lsof -nP -i6 -iUDP
+lsof -nP -iUDP -i6
+lsof -nP -a -i:3000 -i6
+lsof -nP -t -a -i:3000 -i6
+lsof -nP -i:3000 -i6
+lsof -nP -iTCP -iUDP
+lsof -nP -iTCP:3000 -iUDP:4001
+lsof -nP -i4 -i6
+lsof -nP -i4TCP -i6UDP
+lsof -nP -i4:3000 -i:4001
+lsof -nP -iTCP -iTCP:3000
+lsof -nP -i -iTCP:3000
+lsof -nP -i:3000 -iTCP:3000
+lsof -nP -iTCP:3000,22 -iTCP:22
+lsof -nP -iTCP:20-30 -iTCP:3000
+lsof -nP -iTCP:20-30 -iTCP:22
+lsof -nP -iTCP@127.0.0.1:3000 -iTCP:22
+lsof -nP -a -p 130 -sTCP:LISTEN
+lsof -nP -t -a -p 130 -sTCP:SYN_SENT
+lsof -nP -a -p 130 -sTCP:LISTEN -Fn
+lsof -nP -sTCP:LISTEN
+lsof -nP -c sockets -sTCP:LISTEN

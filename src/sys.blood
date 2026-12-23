@@ -11,8 +11,8 @@ pub shareable extern service Sys {
     fn sys_ioctl(fd: i32, op: u64, ...@ptr mut arg: [u8]) -> i32 = "ioctl";
     fn sys_fd_flags(fd: i32, op: i32) -> i32 = "fcntl";
     /// Both in build/start.c. The second returns only when there is no original.
-    fn sys_candidate(@ptr path: [u8]) -> i32 = "bproc_candidate";
-    fn sys_hand_over(@ptr tool: [u8], @ptr argv: [u64], vars: u64) = "bproc_hand_over";
+    fn sys_has_original(@ptr tool: [u8], @ptr own: [u8]) -> i32 = "bproc_has_original";
+    fn sys_hand_over(@ptr tool: [u8], @ptr argv: [u64], @ptr own: [u8]) = "bproc_hand_over";
     fn sys_limit(what: i32, @ptr mut pair: [u64]) -> i32 = "getrlimit";
     fn sys_signal(number: i32, handler: u64) -> u64 = "signal";
     fn sys_execv(@ptr path: [u8], @ptr argv: [u64]) -> i32 = "execv";
