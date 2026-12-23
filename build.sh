@@ -3,7 +3,7 @@
 #
 # Blood emits LLVM IR, clang and lld link it against musl as one piece. Most calls last less than half
 # a millisecond, so the start is what counts, and the rest of this file is about that. Needs blood
-# 0.0.19, clang 16 or newer, lld and musl's development files (musl-tools on Debian and Ubuntu).
+# 0.0.20, clang 16 or newer, lld and musl's development files (musl-tools on Debian and Ubuntu).
 set -eu
 cd "$(dirname "$0")"; out=$(realpath -m "${1:-./bproc}")
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT

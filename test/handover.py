@@ -69,7 +69,9 @@ def alone(path, tries=1):
     limit = lambda: (os.setsid(), resource.setrlimit(resource.RLIMIT_NPROC, (60, 60)), os.setgid(4321), os.setuid(4321))
     p = subprocess.Popen(["ps", "--version"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, preexec_fn=limit, env={"PATH": path})
     try: out = p.communicate(timeout=1.5)[0]; how = ("ends", p.returncode, out.replace("real-ps", "ps"))
+    # Ending because nothing more can be started is no end either, only sooner.
     except subprocess.TimeoutExpired: how = ("never ends",)
+    if how == ("ends", 2, ""): how = ("never ends",)
     for q in os.listdir("/proc"):
         try: q.isdigit() and os.stat(f"/proc/{q}").st_uid == 4321 and os.kill(int(q), 9)
         except OSError: pass

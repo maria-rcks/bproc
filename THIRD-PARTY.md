@@ -2,7 +2,7 @@
 
 | | License | Text |
 |---|---|---|
-| Blood's runtime and standard library 0.0.19, by Anomaly | MIT, with parts of others | [licenses/blood.txt](licenses/blood.txt), [licenses/blood-third-party.md](licenses/blood-third-party.md) |
+| Blood's runtime and standard library 0.0.20, by Anomaly | MIT, with parts of others | [licenses/blood.txt](licenses/blood.txt), [licenses/blood-third-party.md](licenses/blood-third-party.md) |
 | musl | MIT | [licenses/musl.txt](licenses/musl.txt) |
 | `build.sh` and `build/start.c`, from [bkit](https://github.com/maria-rcks/bkit) | MIT | [licenses/bkit.txt](licenses/bkit.txt) |
 

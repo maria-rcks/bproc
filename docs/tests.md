@@ -13,7 +13,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 
 | | |
 |---|---|
-| `test/same.py`: 4,437 calls in several languages and widths, output, errors and status | no difference in the 3,166 answered here, except that a share of the processor may move between two calls |
+| `test/same.py`: 4,470 calls in several languages and widths, output, errors and status | no difference in the 3,170 answered here, except that a share of the processor may move between two calls |
 | `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in the last 1,962 steps: output, status and mount table |
 | `test/fuzz.py pgrep`, random patterns | no difference in 11,061 |
 | `test/fuzz.py ps`, random options | 4 kinds of difference in more than 240,000 calls, all fixed or handed over; none in the 15,275 since the last fix |

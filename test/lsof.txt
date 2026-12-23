@@ -753,3 +753,36 @@ lsof -nP -t -a -p 130 -sTCP:SYN_SENT
 lsof -nP -a -p 130 -sTCP:LISTEN -Fn
 lsof -nP -sTCP:LISTEN
 lsof -nP -c sockets -sTCP:LISTEN
+lsof -nP -i@0.0.0.0
+lsof -nP -t -i@0.0.0.0
+lsof -nP -t -iTCP@0.0.0.0:3000
+lsof -nP -iUDP@0.0.0.0:4001
+lsof -nP -i4@0.0.0.0
+lsof -nP -iTCP@0.0.0.0:8080 -sTCP:LISTEN
+lsof -nP -iTCP@0.0.0.0:8080
+lsof -nP -a -d cwd /tmp/zoo/read
+lsof -nP -a -d 5 /tmp/zoo/read
+lsof -nP -a -d 6 /tmp/zoo/read
+lsof -nP -t -a -d cwd /tmp/zoo/read
+lsof -nP -a -d cwd /tmp/zoo
+lsof -nP -a -d txt /tmp/zoo-wait
+lsof -nP -a -d mem /tmp/zoo-wait
+lsof -nP -a -d cwd /etc/passwd
+lsof -nP -a -d 5 /tmp/zoo/read /tmp/zoo/append
+lsof -nP -i@::
+lsof -nP -t -i@::
+lsof -nP -i@[::]
+lsof -nP -t -i6@[::]:3000
+lsof -nP -i@0
+lsof -nP -t -i@0
+lsof -nP -i@
+lsof -nP -t -i@
+lsof -nP -iTCP@
+lsof -nP -iTCP@:3000
+lsof -nP -t -iTCP@:3000
+lsof -nP -i:
+lsof -nP -i@0.0.0.0:0
+lsof -nP -i@00.0.0.0
+lsof -nP -i@127.0.0.1
+lsof -nP -t -i@127.0.0.1:3000
+lsof -nP -i6@[::1]

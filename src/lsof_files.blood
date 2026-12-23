@@ -66,6 +66,8 @@ pub fn Lsof.general(mut a: Lsof, mut c: Ctx, some_fd: bool, mut logins: Names) -
             owners.push(Owner { pid, uid: q.euid, name: (name.0, end) })
         }
     }
+    // Beside `-d`, a file counts as found when anybody has it open in any way.
+    if some_fd { for x in w.sought { if !x.found { return c.pass(b"a file that isn't open as `-d` asks") } } }
     if a.mixed() && !a.all_found() { return c.pass(b"conditions on processes that nobody meets together") }
     if !a.show(mut c, mut files, mut owners, mut text, mut logins) { return false }
     if complaints.len() > 0 {

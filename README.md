@@ -19,12 +19,12 @@ Fastest in 28 of 34 tests, tied in 3, behind in 3. Two of those are BusyBox's `p
 ## Build
 
 ```sh
-./build.sh                        # needs Blood 0.0.19, clang 16 or newer, lld and musl-tools
+./build.sh                        # needs Blood 0.0.20, clang 16 or newer, lld and musl-tools
 ./bproc ps aux
 ln -s "$PWD/bproc" ~/bin/ps       # or start it through a link with the tool's name
 ```
 
-It runs on Linux x86-64. The originals stay installed: bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`. Where there is none, an unknown form ends with a message and status 127. `BPROC_WHY=1` says why a call was handed over, and `BLOOD_TOOLS_OFF=1` hands over everything.
+It runs on Linux x86-64. The originals stay installed: bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`. Where there is none, an unknown form ends with a message and status 127. Keep them in place, too: a script put there that starts bproc by a path in a variable would go round for ever on a form that bproc hands over. `BPROC_WHY=1` says why a call was handed over, and `BLOOD_TOOLS_OFF=1` hands over everything.
 
 ## What it answers
 
@@ -39,7 +39,7 @@ Everything else becomes the original before anything is printed or changed. `pki
 
 ## Tests
 
-`test/` compares bproc with the originals on made-up processes, users, sockets and mounts: output, errors and exit codes of 4,437 fixed calls and many random ones, and which process dies of which signal. It needs root in a throwaway container. [docs/tests.md](docs/tests.md) says how to run it, what came out and what isn't tested.
+`test/` compares bproc with the originals on made-up processes, users, sockets and mounts: output, errors and exit codes of 4,470 fixed calls and many random ones, and which process dies of which signal. It needs root in a throwaway container. [docs/tests.md](docs/tests.md) says how to run it, what came out and what isn't tested.
 
 ## License
 

@@ -352,6 +352,8 @@ priv fn Lsof.address(mut a: Lsof, v: [u8]) -> bool {
             ip[n] = y.to_u8()
         }
         if !x.v4 { return false }
+        // This one stands for no address, and matches in ways of its own.
+        if ip[0] | ip[1] | ip[2] | ip[3] == 0 { return false }
         x.ip = .Some(ip)
     }
     if k < v.len() {
