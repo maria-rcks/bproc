@@ -1,0 +1,310 @@
+/// Reading `/proc`: the list of processes, and what the kernel tells about each.
+namespace bproc
+
+/// What to read about a process. Each costs a file, so a tool asks only for what it shows.
+pub const NEED_STAT: u32 = 1
+pub const NEED_STATUS: u32 = 2
+pub const NEED_ARGS: u32 = 4
+/// Owner and group only, which the folder itself carries.
+pub const NEED_OWNER: u32 = 8
+pub const NEED_COMM: u32 = 16
+pub const NEED_ENV: u32 = 32
+
+/// One process or thread. Text lies in a buffer beside it, as ranges.
+@derive(Copy)
+pub struct Proc {
+    pid: u64
+    tgid: u64
+    state: u8
+    ppid: u64
+    pgrp: u64
+    sid: u64
+    tty: u32
+    tpgid: i64
+    flags: u64
+    minflt: u64
+    majflt: u64
+    utime: u64
+    stime: u64
+    cutime: u64
+    cstime: u64
+    prio: i64
+    nice: i64
+    threads: u64
+    start: u64
+    vsize: u64
+    rss: u64
+    startcode: u64
+    endcode: u64
+    stack: u64
+    esp: u64
+    eip: u64
+    wchan: u64
+    cpu: u64
+    rtprio: u64
+    policy: u64
+    euid: u32
+    ruid: u32
+    suid: u32
+    fuid: u32
+    egid: u32
+    rgid: u32
+    sgid: u32
+    fgid: u32
+    locked: u64
+    data: u64
+    resident: u64
+    stk: u64
+    sigpnd: u64
+    shdpnd: u64
+    sigblk: u64
+    sigign: u64
+    sigcgt: u64
+    comm: (u64, u64)
+    args: (u64, u64)
+    env: (u64, u64)
+}
+
+pub fn no_proc() -> Proc {
+    Proc { pid: 0, tgid: 0, state: '?', ppid: 0, pgrp: 0, sid: 0, tty: 0, tpgid: 0, flags: 0, minflt: 0, majflt: 0, utime: 0, stime: 0, cutime: 0, cstime: 0, prio: 0, nice: 0, threads: 0, start: 0, vsize: 0, rss: 0, startcode: 0, endcode: 0, stack: 0, esp: 0, eip: 0, wchan: 0, cpu: 0, rtprio: 0, policy: 0, euid: 0, ruid: 0, suid: 0, fuid: 0, egid: 0, rgid: 0, sgid: 0, fgid: 0, locked: 0, data: 0, resident: 0, stk: 0, sigpnd: 0, shdpnd: 0, sigblk: 0, sigign: 0, sigcgt: 0, comm: (0, 0), args: (0, 0), env: (0, 0) }
+}
+
+/// `/proc`, opened once, and the buffers that every process reuses.
+pub struct ProcDir { fd: i32, path: std.bytes.Bytes, buf: std.bytes.Bytes }
+
+pub fn ProcDir.open() -> ProcDir needs { Sys } {
+    ProcDir { fd: Sys.sys_openat(AT_CWD, b"/proc\0", O_DIR, 0), path: std.bytes.Bytes.with_capacity(64), buf: std.bytes.Bytes.with_capacity(8192) }
+}
+
+/// The numbered entries of the folder `fd`, as the kernel lists them.
+pub fn numbers_in(fd: i32, mut buf: std.bytes.Bytes, mut pids: Vec<u64>) needs { Sys } {
+    buf.resize(65536, 0)
+    loop {
+        let n = Sys.sys_getdents(fd, mut buf.slice_mut(0, 65536))
+        if n <= 0 { break }
+        let d = buf.view_range(0, n.to_u64())
+        let at: u64 = 0
+        while at + 19 < d.len() {
+            let len = std.bytes.load_u16_le(d, at + 16).to_u64()
+            if is_digit(d[at + 19]) {
+                let k = at + 19
+                let v = take_u64(d, mut k)
+                if d[k] == 0 { pids.push(v) }
+            }
+            at += len
+        }
+        continue()
+    }
+    buf.clear()
+}
+
+pub fn ProcDir.pids(mut p: ProcDir) -> Vec<u64> needs { Sys } {
+    let v: Vec<u64> = Vec.with_capacity<u64>(1024)
+    if p.fd >= 0 { numbers_in(p.fd, mut p.buf, mut v) }
+    v
+}
+
+/// Points `path` at `NAME` of process `pid`. `name` ends in a NUL.
+pub fn ProcDir.at(mut p: ProcDir, pid: u64, name: [u8]) {
+    p.path.clear()
+    p.path.push_u64(pid)
+    p.path.push_bytes(name)
+}
+
+/// The same for the thread `tid` of `pid`.
+pub fn ProcDir.at_task(mut p: ProcDir, pid: u64, tid: u64, name: [u8]) {
+    p.path.clear()
+    p.path.push_u64(pid)
+    p.path.push_str("/task/")
+    p.path.push_u64(tid)
+    p.path.push_bytes(name)
+}
+
+/// Reads file `name` of the process into `p.buf`, or of the thread `tid` when that isn't 0.
+pub fn ProcDir.read(mut p: ProcDir, pid: u64, tid: u64, name: [u8]) -> i32 needs { Sys } {
+    if tid == 0 { p.at(pid, name) } else { p.at_task(pid, tid, name) }
+    slurp_short(p.fd, p.path, mut p.buf)
+}
+
+/// Reads what `need` asks for. `text` receives the strings. `false` when the process is gone.
+pub fn ProcDir.load(mut p: ProcDir, pid: u64, tid: u64, need: u32, mut text: std.bytes.Bytes, mut q: Proc) -> bool needs { Sys } {
+    q = no_proc()
+    q.pid = if tid == 0 { pid } else { tid }
+    q.tgid = pid
+    if need & NEED_OWNER != 0 {
+        if tid == 0 { p.at(pid, b"\0") } else { p.at_task(pid, tid, b"\0") }
+        let st = std.sys.zero_stat()
+        if Sys.sys_statat(p.fd, p.path, mut st, 0) != 0 { return false }
+        q.euid = std.sys.stat_uid(st)
+        q.egid = std.sys.stat_gid(st)
+    }
+    if need & NEED_STAT != 0 {
+        if p.read(pid, tid, b"/stat\0") != 0 { return false }
+        if !parse_stat(p.buf, mut text, mut q) { return false }
+    }
+    if need & NEED_COMM != 0 {
+        if p.read(pid, tid, b"/comm\0") != 0 { return false }
+        let n = p.buf.len()
+        if n == 0 { return false }
+        let from = text.len()
+        text.push_bytes(p.buf.view_range(0, n - 1))
+        q.comm = (from, text.len())
+    }
+    if need & NEED_STATUS != 0 {
+        if p.read(pid, tid, b"/status\0") != 0 { return false }
+        parse_status(p.buf, mut q)
+    }
+    if need & NEED_ARGS != 0 {
+        // A process that ended meanwhile has none, like one of the kernel's own.
+        let _ = p.read(pid, tid, b"/cmdline\0")
+        let from = text.len()
+        text.push_bytes(p.buf)
+        q.args = (from, text.len())
+    }
+    if need & NEED_ENV != 0 {
+        let _ = p.read(pid, tid, b"/environ\0")
+        let from = text.len()
+        text.push_bytes(p.buf)
+        q.env = (from, text.len())
+    }
+    true
+}
+
+@inline
+priv fn next_u64(d: [u8], mut at: u64) -> u64 {
+    if at < d.len() && d[at] == ' ' { at += 1 }
+    take_u64(d, mut at)
+}
+
+@inline
+priv fn next_i64(d: [u8], mut at: u64) -> i64 {
+    if at < d.len() && d[at] == ' ' { at += 1 }
+    if at < d.len() && d[at] == '-' { at += 1; return -(take_u64(d, mut at).to_i64()) }
+    take_u64(d, mut at).to_i64()
+}
+
+/// `PID (NAME) STATE PPID ...`, see proc_pid_stat(5). The name may hold anything, also `) `.
+pub fn parse_stat(d: [u8], mut text: std.bytes.Bytes, mut q: Proc) -> bool {
+    let open = std.bytes.find_byte(d, 0, d.len(), '(')
+    let .Some(close) = std.bytes.rfind_byte(d, ')') else { return false }
+    if open >= close || close + 3 >= d.len() { return false }
+    let from = text.len()
+    text.push_bytes(d[open + 1..close])
+    q.comm = (from, text.len())
+    q.state = d[close + 2]
+    let at = close + 3
+    q.ppid = next_u64(d, mut at)
+    q.pgrp = next_i64(d, mut at).to_u64()
+    q.sid = next_i64(d, mut at).to_u64()
+    q.tty = next_i64(d, mut at).to_u32()
+    q.tpgid = next_i64(d, mut at)
+    q.flags = next_u64(d, mut at)
+    q.minflt = next_u64(d, mut at)
+    let _ = next_u64(d, mut at)
+    q.majflt = next_u64(d, mut at)
+    let _ = next_u64(d, mut at)
+    q.utime = next_u64(d, mut at)
+    q.stime = next_u64(d, mut at)
+    q.cutime = next_i64(d, mut at).to_u64()
+    q.cstime = next_i64(d, mut at).to_u64()
+    q.prio = next_i64(d, mut at)
+    q.nice = next_i64(d, mut at)
+    q.threads = next_u64(d, mut at)
+    let _ = next_u64(d, mut at)
+    q.start = next_u64(d, mut at)
+    q.vsize = next_u64(d, mut at)
+    q.rss = next_u64(d, mut at)
+    let _ = next_u64(d, mut at)
+    q.startcode = next_u64(d, mut at)
+    q.endcode = next_u64(d, mut at)
+    q.stack = next_u64(d, mut at)
+    q.esp = next_u64(d, mut at)
+    q.eip = next_u64(d, mut at)
+    // signal, blocked, sigignore, sigcatch: only 31 of them, `status` has all.
+    for _k in 0..4 { let _ = next_u64(d, mut at) }
+    q.wchan = next_u64(d, mut at)
+    for _k in 0..3 { let _ = next_u64(d, mut at) }
+    q.cpu = next_u64(d, mut at)
+    q.rtprio = next_u64(d, mut at)
+    q.policy = next_u64(d, mut at)
+    true
+}
+
+/// The lines of `status` that no other file has.
+pub fn parse_status(d: [u8], mut q: Proc) {
+    let at: u64 = 0
+    while at < d.len() {
+        let end = std.bytes.find_byte(d, at, d.len(), '\n')
+        let line = d[at..end]
+        at = end + 1
+        if line.len() < 6 { continue }
+        match line[0] {
+            'U' => if starts(line, b"Uid:\t") { let v = four(line); q.ruid = v[0]; q.euid = v[1]; q.suid = v[2]; q.fuid = v[3] }
+            'G' => if starts(line, b"Gid:\t") { let v = four(line); q.rgid = v[0]; q.egid = v[1]; q.sgid = v[2]; q.fgid = v[3] }
+            'T' => if starts(line, b"Tgid:\t") { let k: u64 = 6; q.tgid = take_u64(line, mut k) }
+            'V' => {
+                if starts(line, b"VmLck:\t") { q.locked = after_blanks(line, 7) } else if starts(line, b"VmRSS:\t") { q.resident = after_blanks(line, 7) } else if starts(line, b"VmData:\t") { q.data = after_blanks(line, 8) } else if starts(line, b"VmStk:\t") { q.stk = after_blanks(line, 7) }
+            }
+            'S' => {
+                if starts(line, b"SigPnd:\t") { q.sigpnd = hex_of(line[8..]) } else if starts(line, b"ShdPnd:\t") { q.shdpnd = hex_of(line[8..]) } else if starts(line, b"SigBlk:\t") { q.sigblk = hex_of(line[8..]) } else if starts(line, b"SigIgn:\t") { q.sigign = hex_of(line[8..]) } else if starts(line, b"SigCgt:\t") { q.sigcgt = hex_of(line[8..]); break }
+            }
+            _ => {}
+        }
+    }
+}
+
+priv fn after_blanks(d: [u8], from: u64) -> u64 {
+    let k = from
+    while k < d.len() && (d[k] == ' ' || d[k] == '\t') { k += 1 }
+    take_u64(d, mut k)
+}
+
+priv fn four(d: [u8]) -> [u32; 4] {
+    let v: [u32; 4] = [0, 0, 0, 0]
+    let k: u64 = 4
+    for i in 0..4 {
+        k += 1
+        v[i] = take_u64(d, mut k).to_u32()
+    }
+    v
+}
+
+pub fn hex_of(d: [u8]) -> u64 {
+    let v: u64 = 0
+    for b in d {
+        let x: u8 = if b >= '0' && b <= '9' { b - '0' } else if b >= 'a' && b <= 'f' { b - 'a' + 10 } else if b >= 'A' && b <= 'F' { b - 'A' + 10 } else { break }
+        v = v << 4 | x.to_u64()
+    }
+    v
+}
+
+/// The number after `key` in a file of `KEY: NUMBER` or `KEY NUMBER` lines.
+pub fn value_of(d: [u8], key: [u8]) -> Option<u64> {
+    let at: u64 = 0
+    while at < d.len() {
+        let end = std.bytes.find_byte(d, at, d.len(), '\n')
+        if starts(d[at..end], key) { return .Some(after_blanks(d[at..end], key.len())) }
+        at = end + 1
+    }
+    .None
+}
+
+/// Seconds since the system started, with their fraction.
+pub fn uptime_now() -> f64 needs { Sys } {
+    let t = std.os.Timespec { sec: 0, nsec: 0 }
+    let _ = Sys.sys_clock(7, mut t)
+    t.sec.to_f64() + t.nsec.to_f64() / 1000000000.0
+}
+
+pub fn time_now() -> i64 needs { Sys } {
+    let t = std.os.Timespec { sec: 0, nsec: 0 }
+    let _ = Sys.sys_clock(0, mut t)
+    t.sec
+}
+
+pub fn local_time(at: i64) -> Tm needs { Sys } {
+    let tm = Tm { f: [0, 0, 0, 0, 0, 0, 0, 0, 0], pad: 0, offset: 0, zone: 0 }
+    let t: [i64; 1] = [at]
+    let _ = Sys.sys_localtime(t, mut tm)
+    tm
+}

@@ -1,0 +1,84 @@
+/// Names of users and groups, from `/etc/passwd` and `/etc/group`.
+namespace bproc
+
+/// One of the two files, and the answers given so far.
+pub struct Names { file: std.bytes.Bytes, loaded: bool, group: bool, ids: Vec<u32>, from: Vec<u64>, to: Vec<u64>, missed: bool }
+
+pub fn Names.new(group: bool) -> Names { Names { file: std.bytes.Bytes.new(), loaded: false, group, ids: [], from: [], to: [], missed: false } }
+
+priv fn Names.load(mut n: Names) needs { Sys } {
+    if n.loaded { return }
+    n.loaded = true
+    let _ = slurp_short(AT_CWD, if n.group { "/etc/group\0" } else { "/etc/passwd\0" }, mut n.file)
+}
+
+/// The name of `id` as a range of `n.file`, or an empty range when nobody has it.
+pub fn Names.find(mut n: Names, id: u32) -> (u64, u64) needs { Sys } {
+    for k in 0..n.ids.len() { if n.ids[k] == id { return (n.from[k], n.to[k]) } }
+    n.load()
+    let hit: (u64, u64) = (0, 0)
+    let at: u64 = 0
+    let d: [u8] = n.file.view_of()
+    while at < d.len() {
+        let end = std.bytes.find_byte(d, at, d.len(), '\n')
+        let colon = std.bytes.find_byte(d, at, end, ':')
+        if colon < end && colon > at && id_of(d[colon..end]) is .Some(v) && v == id && d[at] != '+' && d[at] != '-' && d[at] != '#' {
+            hit = (at, colon)
+            break
+        }
+        at = end + 1
+    }
+    if hit.0 == hit.1 { n.missed = true }
+    n.ids.push(id)
+    n.from.push(hit.0)
+    n.to.push(hit.1)
+    hit
+}
+
+/// The number in `:x:1000:...`.
+priv fn id_of(d: [u8]) -> Option<u32> {
+    if d.len() < 2 { return .None }
+    let second = std.bytes.find_byte(d, 1, d.len(), ':')
+    if second >= d.len() { return .None }
+    let e = std.bytes.find_byte(d, second + 1, d.len(), ':')
+    if all_u64(d[second + 1..e]) is .Some(v) && v < 0xffff_ffff { .Some(v.to_u32()) } else { .None }
+}
+
+/// The number of the user or group called `name`.
+pub fn Names.number(mut n: Names, name: [u8]) -> Option<u32> needs { Sys } {
+    n.load()
+    let at: u64 = 0
+    let d: [u8] = n.file.view_of()
+    while at < d.len() {
+        let end = std.bytes.find_byte(d, at, d.len(), '\n')
+        let colon = std.bytes.find_byte(d, at, end, ':')
+        if colon < end && same(d[at..colon], name) { return id_of(d[colon..end]) }
+        at = end + 1
+    }
+    n.missed = true
+    .None
+}
+
+/// Whether the system also knows users from elsewhere, such as a directory server. Then a number
+/// without a name here may have one, and only the original can find it.
+pub fn foreign_names() -> bool needs { Sys } {
+    let b = std.bytes.Bytes.new()
+    if slurp_short(AT_CWD, b"/etc/nsswitch.conf\0", mut b) != 0 { return false }
+    let at: u64 = 0
+    let d: [u8] = b.view_of()
+    while at < d.len() {
+        let end = std.bytes.find_byte(d, at, d.len(), '\n')
+        let line = d[at..std.bytes.find_byte(d, at, end, '#')]
+        at = end + 1
+        if !starts(line, b"passwd:") && !starts(line, b"group:") { continue }
+        let i = std.bytes.find_byte(line, 0, line.len(), ':') + 1
+        while i < line.len() {
+            while i < line.len() && (line[i] == ' ' || line[i] == '\t') { i += 1 }
+            let from = i
+            while i < line.len() && line[i] != ' ' && line[i] != '\t' { i += 1 }
+            let word = line[from..i]
+            if word.len() > 0 && !same(word, b"files") && !starts(word, b"[") { return true }
+        }
+    }
+    false
+}
