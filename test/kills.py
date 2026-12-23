@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Whom do `pkill` and `kill` really hit?   usage: kills.py BPROC SEED SECONDS, as root in a container
+"""Whom do `pkill` and `kill` really hit?   usage: kills.py BPROC SEED SECONDS [FORMS], as root in a container
 
 Each round makes the same dozen processes twice, each time in a process space of their own, lets the
-original loose on the first dozen and bproc on the second, and compares who died of what.
+original loose on the first dozen and bproc on the second, and compares who died of what. The calls come from
+FORMS first (`%N` is the number of the Nth process), then from chance.
 """
-import json, os, random, shutil, signal, subprocess, sys, time
+import json, os, random, re, shlex, shutil, signal, subprocess, sys, time
 
 CROWD = [("node", ["node", "/srv/app/server.js"], 0), ("vite", ["node", "vite", "dev"], 1000), ("server", ["server", "--port", "3000"], 0), ("server2", ["server", "--port", "3001"], 1000),
          ("python3", ["python3", "-m", "http.server"], 0), ("next-server (v1", ["next-server (v15)"], 1000), ("sleep", ["sleep", "100"], 0), ("sleep", ["sleep", "1000"], 1000),
-         ("my.app", ["my.app"], 0), ("myxapp", ["myxapp"], 0), ("stubborn", ["stubborn"], 0), ("worker", ["worker", "--node"], 33)]
+         ("my.app", ["my.app"], 0), ("myxapp", ["myxapp"], 0), ("stubborn", ["stubborn"], 0), ("worker", ["worker", "--node", "-TERM", "-9", "-15", "-HUP", "-io", "-term", "-x"], 33)]
 
 SAVE = os.environ.get("SAVE", "/tmp/bproc-differences")
 
@@ -30,7 +31,8 @@ def inner(words):
             if open(f"/proc/{p}/cmdline").read().startswith(argv[0]) and "python3 /" not in open(f"/proc/{p}/cmdline").read().replace("\0", " "): break
             time.sleep(.001)
     words = [w if not w.startswith("%") else str(pids[int(w[1:])]) for w in words]
-    r = subprocess.run(words[1:], executable=words[0], capture_output=True, stdin=subprocess.DEVNULL)
+    r = subprocess.run(words[1:], executable=words[0], capture_output=True, stdin=subprocess.DEVNULL, env={**os.environ, "BPROC_WHY": "1"})
+    err = re.sub(rb"(?m)^\w+: to the original: .*\n", b"", r.stderr)
     # Whoever was hit needs a moment to die.
     time.sleep(.03)
     fate = []
@@ -39,7 +41,7 @@ def inner(words):
         fate.append("alive" if got == 0 else os.WTERMSIG(status) if os.WIFSIGNALED(status) else "ended")
     num = {str(p): f"#{i}" for i, p in enumerate(pids)}
     say = lambda b: " ".join(num.get(w.strip("():,)"), w) for w in b.decode(errors="replace").split())
-    print(json.dumps([fate, r.returncode, say(r.stdout), say(r.stderr)]))
+    print(json.dumps([fate, r.returncode, say(r.stdout), say(err)] + (["handed"] if err != r.stderr else [])))
 
 def names():
     """The waiting program once for each name."""
@@ -57,9 +59,21 @@ def main():
     for t in ("pkill", "kill"):
         if not os.path.lexists(f"{folder}/{t}"): os.symlink(os.path.abspath(ours), f"{folder}/{t}")
     pieces = ["node", "vite", "server", "server.js", "--port 300[01]", "3000", "^node", "dev$", "http.server", "python3 -m", "sleep", "sleep 100$", "sleep 10+", "my.app", r"my\.app", "zoo", "zoo-wait", "wait|x", "stub", "worker|vite", "a|b|c", "nosuch", "[n]ode", "^server --port 3000$", "app", "next", "v15", "(v15)", "-m", "n.*e", "", "1000", "^.$"]
-    count = same = 0; end = time.time() + seconds
-    while time.time() < end:
-        if r.random() < .75:
+    signals = ["-9", "-KILL", "-TERM", "-15", "-SIGINT", "-HUP", "-USR1", "-0", "-STOP", "--signal=9", "--signal=HUP", "-term", "-kill", "-sigint", "-io", "-SIGIO", "-RTMIN", "-RTMIN+2", "-64", "-009", "-+9", "- 9", "-urg", "-usr1", "-CLD", "-99"]
+    count = same = handed = 0; end = time.time() + seconds
+    # Every pair and triple of the letters that are options of their own: is one of them a signal?
+    letters = [f"-{a}{b}{c}" for a in "fxinoce" for b in "fxinoce" for c in ["", *"fxinoce"]]
+    forms = [shlex.split(l) for l in open(sys.argv[4]) if l.strip()] if len(sys.argv) > 4 else []
+    if forms: forms = [f for i, f in enumerate(forms + [["pkill", l, "worker"] for l in letters]) if i % 6 == seed % 6]
+    while forms or time.time() < end:
+        if forms: w = forms.pop()
+        elif r.random() < .5:
+            # Signals anywhere, several of them, in every spelling.
+            w = r.choice([["-f"], ["-x"], [], ["-u", "33"], ["-P", "1", "-f"], ["-e"], ["-fi"], ["-c", "-f"], ["-r", "S"]]) + r.choice([["--"], []]) + r.choice([[r.choice(pieces + ["-x", "-m http", "-TERM", "-node", "--node"])], []])
+            for _ in range(r.choice([1, 1, 1, 2, 2, 3])): w.insert(r.randint(0, len(w)), r.choice(signals))
+            if r.random() < .15: w[r.randint(0, len(w)):0] = ["--signal", r.choice(["KILL", "9", "HUP", "-9", "term", "bogus"])]
+            w = ["pkill"] + w
+        elif r.random() < .75:
             w = ["pkill"]
             if r.random() < .6: w.append(r.choice(["-9", "-KILL", "-TERM", "-15", "-SIGINT", "-HUP", "-USR1", "-0", "-STOP", "--signal=9"]))
             w += r.choice([["-f"], ["-f"], ["-x"], [], ["-xf"], ["-if"], ["-n"], ["-o", "-f"], ["-u", "1000"], ["-U", "0", "-f"], ["-e", "-f"], ["-c", "-f"], ["-P", "1"]])
@@ -67,11 +81,12 @@ def main():
         else:
             w = ["kill"] + r.choice([[], ["-9"], ["-KILL"], ["-TERM"], ["-s", "INT"], ["-0"], ["-HUP"]]) + r.sample(["%0", "%1", "%3", "%5", "%10", "999999", "%7", "--"], r.randint(1, 4))
         a = outer(f"/usr/bin/{w[0]}", w); b = outer(f"{folder}/{w[0]}", w); count += 1
+        if not b.startswith("nothing") and len(json.loads(b)) > 4: handed += 1; b = json.dumps(json.loads(b)[:4]) + "\n"
         if a == b and not a.startswith("nothing"): same += 1
         else:
             print("DIFFERENT:", w, "\n  original", a.strip(), "\n  bproc   ", b.strip())
             os.makedirs(SAVE, exist_ok=True)
             json.dump({"words": w, "original": a, "bproc": b, "seed": seed, "round": count}, open(f"{SAVE}/kills-{seed}-{count}.json", "w"))
-    print(f"{same} of {count} hit the same processes")
+    print(f"{same} of {count} hit the same processes, {handed} of them by the original")
 
 inner(sys.argv[2:]) if sys.argv[1:2] == ["--inner"] else main()

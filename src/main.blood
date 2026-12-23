@@ -62,6 +62,8 @@ priv fn is_tool(name: [u8]) -> bool {
 
 /// Runs the tool, or answers `false` for the original.
 priv fn run(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
+    // With this, options end at the first word that is none, so `pkill NAME -f` is an error and no call.
+    if env_get("POSIXLY_CORRECT\0") is .Some(_) { return c.pass(b"POSIXLY_CORRECT is set") }
     let t = c.tool.clone()
     let n: [u8] = t.view_of()
     if std.bytes.eq(n, b"ps") { return ps(mut c) }

@@ -1,0 +1,217 @@
+pkill -f -- -TERM
+pkill -f -- -9
+pkill -f -- -HUP
+pkill -9 -f -- -TERM
+pkill -9 -15 worker
+pkill -TERM -9 worker
+pkill -9 -9 worker
+pkill --signal KILL -HUP worker
+pkill -HUP --signal KILL worker
+pkill --signal KILL --signal HUP worker
+pkill --signal -9 worker
+pkill --signal=-9 worker
+pkill --signal -9 -15 worker
+pkill worker -9
+pkill -f worker -HUP
+pkill -f node -- -9
+pkill -- worker -9
+pkill -- -9 worker
+pkill -- -KILL worker
+pkill -u -9 1000 -f node
+pkill -P -9 1 -f worker
+pkill -P 1 -9 worker
+pkill -g -9 worker
+pkill -9f worker
+pkill -f9 worker
+pkill -term worker
+pkill -Kill worker
+pkill -sigkill worker
+pkill -SIGKILL worker
+pkill -SigKill worker
+pkill -SIG9 worker
+pkill -09 worker
+pkill -009 worker
+pkill -64 worker
+pkill -65 worker
+pkill -128 worker
+pkill -999 worker
+pkill -RTMIN worker
+pkill -RTMIN+1 worker
+pkill -RTMAX worker
+pkill -RTMAX-1 worker
+pkill -SIGRTMIN+3 worker
+pkill -CLD worker
+pkill -IOT worker
+pkill -IO worker
+pkill -POLL worker
+pkill -PWR worker
+pkill -STKFLT worker
+pkill -UNUSED worker
+pkill -SYS worker
+pkill -EXIT worker
+pkill -NULL worker
+pkill -0 worker
+pkill -00 worker
+pkill -1 worker
+pkill -9x worker
+pkill -x9 worker
+pkill -KILLx worker
+pkill -+9 worker
+pkill -\ 9 worker
+pkill "-9 " worker
+pkill --9 worker
+pkill --KILL worker
+pkill ---9 worker
+pkill -f -- --9
+pkill -f -- --KILL
+pkill -f -- --node
+pkill -f -- -node
+pkill -f -- -m
+pkill -f -- "-m http"
+pkill -f -- -x
+pkill -f -- -
+pkill -9 -f -- -m
+pkill -f -- --
+pkill -f -- -- -9
+pkill - -9
+pkill -9 -- worker
+pkill -9
+pkill -9 -9
+pkill -HUP --
+pkill -f "" -9
+pkill -9 ""
+pkill -f -9 "-9"
+pkill --signal 9 worker
+pkill --signal=KILL worker
+pkill --signal=kill worker
+pkill --signal=sigkill worker
+pkill --signal 99 worker
+pkill --signal bogus worker
+pkill --signal "" worker
+pkill --signal= worker
+pkill --signal
+pkill --sig KILL worker
+pkill --signal 9x worker
+pkill --signal +9 worker
+pkill --signal " 9" worker
+pkill --signal 09 worker
+pkill --signal 0x9 worker
+pkill -e -KILL -x worker
+pkill -INT -u 33
+pkill -u 33 -INT
+pkill -u 33 -x worker -INT
+pkill -INT -INT -u 33
+pkill -d -9 worker
+pkill -G -9 -f worker
+pkill -s -9 worker
+pkill -r -9 worker
+pkill -r S -9 worker
+pkill -r S worker
+pkill -t -9 worker
+pkill -A -9 worker
+pkill -O -9 worker
+pkill -O 0 worker
+pkill -q -9 worker
+pkill -q 5 worker
+pkill -H worker
+pkill -F /nosuch worker
+pkill -c -9 worker
+pkill -n -o worker
+pkill -v worker
+pkill -vf worker
+pkill -l worker
+pkill -a worker
+pkill -w worker
+pkill -9 worker sleep
+pkill worker sleep
+pkill -u 33,-9
+pkill -u 0 -u 33 -x worker
+pkill -u nosuch worker
+pkill -u "" worker
+pkill -P "" worker
+pkill -g 0 worker
+pkill -s 0 worker
+pkill -G 0 worker
+pkill -G 33
+pkill -U 33
+pkill -u +33
+pkill -u 33x
+pkill -P 1x worker
+pkill -P 01 worker
+kill -9 -15 %11
+kill -TERM -9 %11
+kill -s KILL -HUP %11
+kill -HUP -s KILL %11
+kill -s KILL -s HUP %11
+kill --signal KILL -HUP %11
+kill -s -9 %11
+kill -- -9 %11
+kill -- -TERM %11
+kill -9 -- %11
+kill -9 %11 -15
+kill %11 -9
+kill %11 -HUP
+kill -- %11 -9
+kill -9 -- -999999
+kill -9 -999999
+kill -- -999999
+kill -999999
+kill -n 9 %11
+kill -n HUP %11
+kill -s 9 %11
+kill -s sigkill %11
+kill -SIGKILL %11
+kill -kill %11
+kill -09 %11
+kill -9x %11
+kill -64 %11
+kill -65 %11
+kill -128 %11
+kill -99 %11
+kill -0 %11
+kill -00 %11
+kill -s "" %11
+kill -s 99 %11
+kill -s bogus %11
+kill -RTMIN+1 %11
+kill -SIG9 %11
+kill "" %11
+kill %11 ""
+kill abc %11
+kill %11 abc
+kill -9 abc %11
+kill 1x
+kill -9 " %11"
+kill -9 +999999
+kill -q 5 %11
+kill -s KILL -q 5 %11
+kill -9
+kill
+kill -s KILL
+kill --
+kill -9 --
+kill -l %11
+kill -L %11
+kill -9 -l %11
+kill -l 9
+kill -s 0 %11
+kill -e %11
+kill -9 -s 0 %11
+kill --signal=9 %11
+kill --signal %11
+kill --sig 9 %11
+kill --timeout 5 KILL %11
+kill -9 999999999999
+kill 4294967297
+kill -9 0x1
+pkill -n -n worker
+pkill -oo worker
+pkill -i --ignore-case worker
+pkill --newest -n worker
+pkill -x --exact worker
+pkill -u 33 -u 0 -x worker
+pkill -P 1 --parent 1 worker
+pkill -io worker
+pkill -f -- -io
+pkill -f -- -term
+pkill -f -- "-TERM -9"

@@ -904,3 +904,18 @@ pgrep -r Z -a
 pgrep -f 'a?b*c'
 pgrep 'z?s*leep'
 pgrep '(a|b|c|d|e)(x|y|l)'
+pgrep -n -n node
+pgrep -oo node
+pgrep -iix node
+pgrep -f --full node
+pgrep -u 0 -u 1000
+pgrep -l -l node
+pgrep -c -c node
+pgrep -vv node
+pgrep -9 node
+pgrep -io node
+pgrep -f -- -9
+pgrep -d, -d: node
+POSIXLY_CORRECT=1 pgrep node -f
+POSIXLY_CORRECT= pgrep node -l
+POSIXLY_CORRECT=1 pkill -0 node -e

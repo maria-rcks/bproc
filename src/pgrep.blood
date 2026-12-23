@@ -204,7 +204,25 @@ priv fn Grep.fits(g: Grep, q: Proc) -> bool {
     true
 }
 
-priv fn Grep.read(mut g: Grep, words: Vec<std.bytes.Bytes>, sends: bool, mut users: Names, mut groups: Names) -> bool needs { Sys } {
+priv fn Grep.read(mut g: Grep, given: Vec<std.bytes.Bytes>, sends: bool, mut users: Names, mut groups: Names) -> bool needs { Sys } {
+    let taken: u64 = 0
+    if sends {
+        // The first word that is a signal is taken out before any option is read, wherever it stands:
+        // also after `--` and in the place of an option's value. A second one is an option like others,
+        // and `--signal` counts for more.
+        for k in 1..given.len() {
+            let w: [u8] = given[k].view_of()
+            if w.len() < 2 || w[0] != '-' || !maybe_signal(w[1..]) { continue }
+            let .Some(n) = signal_of(w[1..]) else { return false }
+            g.signal = n
+            taken = k
+            break
+        }
+    }
+    let words: Vec<std.bytes.Bytes> = []
+    for k in 0..given.len() { if k == 0 || k != taken { words.push(given[k].clone()) } }
+    // An option given twice is an error for some and the last one or both for others: the original knows.
+    let seen: Vec<u8> = []
     let i: u64 = 1
     let ended = false
     while i < words.len() {
@@ -216,12 +234,12 @@ priv fn Grep.read(mut g: Grep, words: Vec<std.bytes.Bytes>, sends: bool, mut use
             continue
         }
         if same(w, b"--") { ended = true; continue }
-        if sends && signal_of(w[1..]) is .Some(n) { g.signal = n; continue }
         if w[1] == '-' {
             let eq = std.bytes.find_byte(w, 2, w.len(), '=')
             let id: u8 = 0
             for k in 0..PGREP_LONG.len() { if same(w[2..eq], PGREP_LONG[k]) { id = PGREP_SHORT[k] } }
-            if id == 0 { return false }
+            if id == 0 || seen.contains(id) { return false }
+            seen.push(id)
             let takes = id is 'd' | 'P' | 'u' | 'U' | 'G' | 'g' | 's' | 1
             if !takes {
                 if eq < w.len() || !g.flag(id, sends) { return false }
@@ -236,6 +254,8 @@ priv fn Grep.read(mut g: Grep, words: Vec<std.bytes.Bytes>, sends: bool, mut use
         while k < w.len() {
             let b = w[k]
             k += 1
+            if seen.contains(b) { return false }
+            seen.push(b)
             if b is 'd' | 'P' | 'u' | 'U' | 'G' | 'g' | 's' | 'r' {
                 if k == w.len() && i >= words.len() { return false }
                 let v = if k < w.len() { own(w[k..]) } else { i += 1; own(words[i - 1]) }

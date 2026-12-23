@@ -38,6 +38,7 @@ mount -t ext4 LOOP0 /m/a; mount -t ext4 -o noload,ro,errors=continue LOOP0 /m/b;
 mount -t ext4 -o ro LOOP0 /m/a; mount -o remount,rw /m/a; umount /m/a; mount LOOP0 /m/a; umount LOOP0
 mount --bind /m/a /m/b; mount -o bind,remount,nosuid,nodev /m/b; mount -o remount,bind,suid /m/b; mount -o remount,bind,rw,noatime /m/b
 mount -t tmpfs --make-private t /m/a; mount -t tmpfs -o shared t /m/b; mount --make-private --bind /m/a /m/c; mount --help; mount -V; umount -V; mount -a; mount -l
+POSIXLY_CORRECT=1 mount -t tmpfs t /m/a -o ro; POSIXLY_CORRECT=1 umount /m/a -l; POSIXLY_CORRECT=1 mount --bind /m/a /m/b -r
 mount --make-rslave /; mount --make-private /m/a; mount --make-rprivate /; umount -R /m; umount -q /m/a; umount -v /m
 """
 
@@ -63,9 +64,10 @@ def inner(folder):
     for words in steps:
         if words[0] == "cd": os.chdir(words[1]); continue
         if words[0] == "mkdir": subprocess.run(words); continue
+        extra = dict([words[0].split("=")]) if "=" in words[0] else {}; words = words[len(extra):]
         quiet = "2>/dev/null" in words; words = [w for w in words if w != "2>/dev/null"]
         # The process number is part of nothing here, and the clock of nothing either.
-        r = subprocess.run(words, executable=f"{folder}/{words[0]}", capture_output=True, stdin=subprocess.DEVNULL, env={"PATH": "/usr/bin"} | ({"BPROC_WHY": "1"} if "bproc" in folder else {}))
+        r = subprocess.run(words, executable=f"{folder}/{words[0]}", capture_output=True, stdin=subprocess.DEVNULL, env={"PATH": "/usr/bin"} | extra | ({"BPROC_WHY": "1"} if "bproc" in folder else {}))
         err = r.stderr.decode(errors="replace"); why = re.findall(r"^\w+: to the original: (.*)\n", err, re.M); err = re.sub(r"^\w+: to the original: .*\n", "", err, flags=re.M)
         done.append({"call": shlex.join(words), "out": r.stdout.decode(errors="replace"), "err": "" if quiet else err, "status": r.returncode, "table": table(), "why": why[0] if why else ""})
     json.dump(done, sys.stdout)

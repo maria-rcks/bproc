@@ -11,6 +11,24 @@ pub fn signal_of(name: [u8]) -> Option<i32> {
     .None
 }
 
+priv const OTHER_SIGNALS: [str; 10] = ["EXIT", "NULL", "CLD", "IOT", "IO", "LOST", "UNUSED", "EMT", "INFO", "STKFLT"]
+
+/// Whether the original might take `name` for a signal. It reads more spellings than `signal_of`, so
+/// this says yes too often rather than too seldom: to any number, and to names in small letters, which
+/// may look like options (`-io`).
+pub fn maybe_signal(name: [u8]) -> bool {
+    if name.len() == 0 || name[0] == '-' { return false }
+    if name[0] <= ' ' || name[0] == '+' || (name[0] >= '0' && name[0] <= '9') { return true }
+    let w = std.bytes.Bytes.new()
+    for b in name { w.push_byte(if b >= 'a' && b <= 'z' { b - 32 } else { b }) }
+    let from: u64 = if starts(w, b"SIG") { 3 } else { 0 }
+    let bare = w.view_of()[from..]
+    if starts(bare, b"RT") || (from == 3 && bare.len() > 0) { return true }
+    for s in SIGNALS { if same(bare, s) { return true } }
+    for s in OTHER_SIGNALS { if same(bare, s) { return true } }
+    false
+}
+
 /// Sends a signal to processes named by plain numbers. Groups, lists of names and odd words go to the
 /// original, before anything was sent.
 pub fn kill(mut c: Ctx) -> bool needs { Sys } {
