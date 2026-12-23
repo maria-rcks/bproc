@@ -19,24 +19,49 @@ pub struct Sock {
     only6: bool
 }
 
+/// Appends the TCP sockets of both families in `states`, IPv4 first. Each question makes the kernel walk
+/// through its whole table of connections, and only the older form of it asks about both at once.
+pub fn ask_tcp(fd: i32, states: u32, mut buf: std.bytes.Bytes, mut out: Vec<Sock>) -> bool needs { Sys } {
+    let from = out.len()
+    let six: Vec<Sock> = []
+    if !ask(fd, 0, true, states, mut buf, mut out) { return false }
+    let kept = from
+    for k in from..out.len() { if out[k].v6 { six.push(out[k]) } else { out[kept] = out[k]; kept += 1 } }
+    out.truncate(kept)
+    for s in six { out.push(s) }
+    true
+}
+
 /// Appends the sockets of one family and protocol in `states`, a bit for each. `false` when the
 /// kernel doesn't answer such questions.
-pub fn ask_sockets(fd: i32, v6: bool, tcp: bool, states: u32, mut buf: std.bytes.Bytes, mut out: Vec<Sock>) -> bool needs { Sys } {
+pub fn ask_sockets(fd: i32, v6: bool, tcp: bool, states: u32, mut buf: std.bytes.Bytes, mut out: Vec<Sock>) -> bool needs { Sys } { ask(fd, if v6 { 10 } else { 2 }, tcp, states, mut buf, mut out) }
+
+/// `family` 0 is both, in the form that `struct inet_diag_req` had first.
+priv fn ask(fd: i32, family: u8, tcp: bool, states: u32, mut buf: std.bytes.Bytes, mut out: Vec<Sock>) -> bool needs { Sys } {
+    let old = family == 0
     let q = std.bytes.Bytes.with_capacity(72)
     q.push_u32_le(72)
-    // SOCK_DIAG_BY_FAMILY, as a request for a dump.
-    q.push_u16_le(20)
+    // TCPDIAG_GETSOCK or SOCK_DIAG_BY_FAMILY, as a request for a dump.
+    q.push_u16_le(if old { 18 } else { 20 })
     q.push_u16_le(0x301)
     q.push_u32_le(1)
     q.push_u32_le(0)
-    q.push_byte(if v6 { 10 } else { 2 })
-    q.push_byte(if tcp { 6 } else { 17 })
-    q.push_u16_le(0)
-    q.push_u32_le(states)
-    q.resize(72, 0)
+    if old {
+        // Family, lengths of addresses and what to add; the socket; the states.
+        q.resize(68, 0)
+        q.push_u32_le(states)
+        q.push_u32_le(0)
+        q.put_u32_le(0, 76)
+    } else {
+        q.push_byte(family)
+        q.push_byte(if tcp { 6 } else { 17 })
+        q.push_u16_le(0)
+        q.push_u32_le(states)
+        q.resize(72, 0)
+    }
     // To the kernel: an address of family 16 and nothing else.
     let to: [u8; 12] = [16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    if Sys.sys_sendto(fd, q, 0, to, 12) != 72 { return false }
+    if Sys.sys_sendto(fd, q, 0, to, 12) != q.len().to_i64() { return false }
     if buf.len() < 262144 { buf.resize(262144, 0) }
     loop {
         let n = Sys.sys_recv(fd, mut buf.slice_mut(0, 262144), 0)
@@ -54,7 +79,7 @@ pub fn ask_sockets(fd: i32, v6: bool, tcp: bool, states: u32, mut buf: std.bytes
             // The end of the dump, and an error.
             if kind == 3 { return true }
             if kind == 2 { return false }
-            if kind == 20 && len >= 88 { out.push(sock_of(d[at + 16..at + len], v6, tcp)) }
+            if (kind == 20 || kind == 18) && len >= 88 { out.push(sock_of(d[at + 16..at + len], d[at + 16] == 10, tcp)) }
             at += (len + 3) & ~3
         }
         continue()

@@ -1,0 +1,39 @@
+/* Runs commands in turn and times each from its start to its end.
+
+   usage: turns ROUNDS < COMMANDS      one command per line: NAME<tab>word<tab>word...
+   prints: NAME<tab>median us<tab>slowest us<tab>peak memory in KiB<tab>exit status
+
+   Output goes to /dev/null. The order moves on by one each round, so that no command always follows
+   the same one. */
+#define _GNU_SOURCE
+#include <fcntl.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+extern char **environ;
+static int up(const void *a, const void *b) { double x = *(double *)a, y = *(double *)b; return (x > y) - (x < y); }
+int main(int argc, char **argv) {
+  static char line[8192], *cmd[64][40]; static double *t[64]; long mem[64] = {0}; int code[64] = {0}, n = 0, rounds = atoi(argv[1]);
+  while (n < 64 && fgets(line, sizeof line, stdin)) {
+    line[strcspn(line, "\n")] = 0; char *s = strdup(line); int k = 0;
+    for (char *w; k < 39 && (w = strsep(&s, "\t"));) cmd[n][k++] = w;
+    t[n] = malloc(sizeof(double) * rounds); if (k > 1) n++;
+  }
+  posix_spawn_file_actions_t fa; posix_spawn_file_actions_init(&fa);
+  for (int fd = 0; fd < 3; fd++) posix_spawn_file_actions_addopen(&fa, fd, "/dev/null", O_RDWR, 0);
+  for (int r = 0; r < rounds; r++) for (int i = 0; i < n; i++) {
+    int c = (i + r) % n, st; pid_t p; struct timespec a, b; struct rusage u;
+    clock_gettime(CLOCK_MONOTONIC, &a);
+    if (posix_spawn(&p, cmd[c][1], &fa, 0, cmd[c] + 1, environ)) { code[c] = -1; t[c][r] = 0; continue; }
+    wait4(p, &st, 0, &u); clock_gettime(CLOCK_MONOTONIC, &b);
+    t[c][r] = (b.tv_sec - a.tv_sec) * 1e6 + (b.tv_nsec - a.tv_nsec) / 1e3;
+    if (u.ru_maxrss > mem[c]) mem[c] = u.ru_maxrss;
+    code[c] = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+  }
+  for (int c = 0; c < n; c++) { qsort(t[c], rounds, sizeof(double), up); printf("%s\t%.0f\t%.0f\t%ld\t%d\n", cmd[c][0], t[c][rounds / 2], t[c][rounds - 1], mem[c], code[c]); }
+}

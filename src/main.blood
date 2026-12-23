@@ -32,17 +32,19 @@ priv fn start() -> u8 needs { Sys, std.sys.Env } {
         let _ = write_all(2, b"usage: bproc NAME [ARGUMENT]...    or start it through a link called NAME, such as ps\n")
         return 2
     }
-    let c = Ctx { words: move words, tool: move tool, out: std.bytes.Bytes.with_capacity(16384), why: std.bytes.Bytes.new() }
+    let c = Ctx { words: move words, tool: move tool, out: std.bytes.Bytes.with_capacity(1000), why: std.bytes.Bytes.new() }
     if env_get("BLOOD_TOOLS_OFF\0") is .Some(v) && std.bytes.eq(v, b"1") { let _ = c.pass(b"BLOOD_TOOLS_OFF is set"); return original(c) }
     // With one of these closed, the next file takes its number and what was meant for it.
     for fd in 0..3 { if Sys.sys_fd_flags(fd.to_i32(), 1) < 0 { let _ = c.pass(b"a standard stream is closed"); return original(c) } }
     if !run(mut c) { return original(c) }
     c.flush()
     if c.lost != 0 && c.status == 0 { c.status = 1 }
-    // Everything is written. The kernel frees the rest faster than we could.
-    Sys.sys_exit(c.status.to_i32())
+    leave(c)
     0
 }
+
+/// Ends the program while `c` is still in use, so that nobody spends time on freeing it.
+priv fn leave(c: Ctx) needs { Sys } { Sys.sys_exit(c.status.to_i32()) }
 
 pub fn base_of(path: [u8]) -> std.bytes.Bytes {
     let at: u64 = if std.bytes.rfind_byte(path, '/') is .Some(k) { k + 1 } else { 0 }

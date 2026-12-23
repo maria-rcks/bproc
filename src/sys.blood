@@ -77,6 +77,19 @@ pub fn slurp(dir: i32, path: [u8], mut b: std.bytes.Bytes) -> i32 needs { Sys } 
     code
 }
 
+/// Like `slurp_short`, for a file of one short line. Longer ones are cut at 200 bytes.
+pub fn slurp_line(path: [u8], mut b: std.bytes.Bytes) -> i32 needs { Sys } {
+    b.clear()
+    let fd = Sys.sys_openat(AT_CWD, path, O_READ, 0)
+    if fd < 0 { return errno() }
+    let line: [u8; 200] = [0; 200]
+    let n = Sys.sys_read(fd, mut line)
+    let code: i32 = if n < 0 { errno() } else { 0 }
+    if n > 0 { b.push_bytes(line[0..n.to_u64()]) }
+    let _ = Sys.sys_close(fd)
+    code
+}
+
 /// Like `slurp`, for the files of `/proc` that the kernel hands out whole: a read that leaves room
 /// was the last one, so the read that would only say "the end" is saved.
 pub fn slurp_short(dir: i32, path: [u8], mut b: std.bytes.Bytes) -> i32 needs { Sys } {
@@ -86,7 +99,7 @@ pub fn slurp_short(dir: i32, path: [u8], mut b: std.bytes.Bytes) -> i32 needs { 
     let code: i32 = 0
     loop {
         let had = b.len()
-        let room = grow(mut b, 4096)
+        let room = grow(mut b, 4000)
         let n = Sys.sys_read(fd, mut b.slice_mut(had, had + room))
         if n < 0 {
             code = errno()

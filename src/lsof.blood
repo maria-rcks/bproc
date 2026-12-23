@@ -385,8 +385,8 @@ priv fn Lsof.sockets(mut a: Lsof, mut socks: Vec<Sock>) -> str needs { Sys } {
     // TCP, then UDP. A list of TCP states leaves no UDP socket.
     if tcp {
         let states: u32 = if a.states != 0 { a.states } else { 0xffe }
-        if v4 && !ask_sockets(fd, false, true, states, mut buf, mut some) { return "the kernel has no socket list" }
-        if v6 && !ask_sockets(fd, true, true, states, mut buf, mut some) { return "the kernel has no socket list" }
+        let ok = if v4 && v6 { ask_tcp(fd, states, mut buf, mut some) } else { ask_sockets(fd, v6, true, states, mut buf, mut some) }
+        if !ok { return "the kernel has no socket list" }
     }
     if udp && a.states == 0 {
         if v4 && !ask_sockets(fd, false, false, 0xffe, mut buf, mut some) { return "the kernel has no socket list" }

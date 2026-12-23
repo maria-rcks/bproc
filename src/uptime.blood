@@ -9,7 +9,7 @@ pub fn uptime(mut c: Ctx) -> bool needs { Sys } {
         mode = if same(w, b"-p") || same(w, b"--pretty") { 'p' } else if same(w, b"-s") || same(w, b"--since") { 's' } else { return c.pass(b"options") }
     }
     let b = std.bytes.Bytes.new()
-    if slurp_short(AT_CWD, b"/proc/uptime\0", mut b) != 0 { return c.pass(b"/proc/uptime can't be read") }
+    if slurp_line(b"/proc/uptime\0", mut b) != 0 { return c.pass(b"/proc/uptime can't be read") }
     let k: u64 = 0
     let up = take_u64(b, mut k)
     let hundredths: u64 = 0
@@ -32,7 +32,7 @@ pub fn uptime(mut c: Ctx) -> bool needs { Sys } {
         return true
     }
     let users = count_users(mut b)
-    if slurp_short(AT_CWD, b"/proc/loadavg\0", mut b) != 0 { return c.pass(b"/proc/loadavg can't be read") }
+    if slurp_line(b"/proc/loadavg\0", mut b) != 0 { return c.pass(b"/proc/loadavg can't be read") }
     c.out.push_byte(' ')
     put_clock(mut c.out, local_time(now), true)
     c.out.push_str(" up ")

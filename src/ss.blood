@@ -84,12 +84,16 @@ pub fn ss(mut c: Ctx) -> bool needs { Sys } {
     if fd < 0 { return c.pass(b"the kernel has no socket list") }
     let buf = std.bytes.Bytes.new()
     let all: Vec<Sock> = []
-    for kind in 0..4 {
-        let is_tcp = kind >= 2
-        let six = kind % 2 == 1
-        if (is_tcp && !tcp) || (!is_tcp && !udp) || (six && v4) || (!six && v6) { continue }
-        if !ask_sockets(fd, six, is_tcp, states, mut buf, mut all) { return c.pass(b"the kernel has no socket list") }
+    let ok = true
+    if udp && !v6 { ok = ask_sockets(fd, false, false, states, mut buf, mut all) }
+    if ok && udp && !v4 { ok = ask_sockets(fd, true, false, states, mut buf, mut all) }
+    if ok && tcp {
+        // A closed TCP socket is in none of the kernel's tables, but asking for them costs a walk
+        // through the connections.
+        let wanted = if states & ~0x480 == 0 { states & 0x400 } else { states }
+        if wanted != 0 { ok = if v4 || v6 { ask_sockets(fd, v6, true, wanted, mut buf, mut all) } else { ask_tcp(fd, wanted, mut buf, mut all) } }
     }
+    if !ok { return c.pass(b"the kernel has no socket list") }
     let _ = Sys.sys_close(fd)
     if root is .Some(r) {
         let kept: Vec<Sock> = []
