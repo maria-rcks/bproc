@@ -127,7 +127,7 @@ priv fn original(c: Ctx) -> u8 needs { Sys } {
     // It passes over bproc itself, as a link or a copy, and over other tools of ours that would hand back.
     let name = own(c.tool)
     name.push_byte(0)
-    Sys.sys_hand_over(name, args.at, started_by())
+    if !stands_alone() { Sys.sys_hand_over(name, args.at, started_by()) }
     let _ = args.alive()
     let m = own(c.tool)
     m.push_str(": bproc can't do this yet, and there is no other ")
@@ -147,8 +147,12 @@ priv fn started_by() -> std.bytes.Bytes needs { Sys } {
     p
 }
 
+/// `BPROC_ALONE=1` is for tests: bproc acts as on a system without originals.
+priv fn stands_alone() -> bool needs { Sys } { if env_get("BPROC_ALONE\0") is .Some(v) { std.bytes.eq(v, b"1") } else { false } }
+
 /// Whether the system has a program of its own under this name.
 pub fn has_original(tool: [u8]) -> bool needs { Sys } {
+    if stands_alone() { return false }
     let name = own(tool)
     name.push_byte(0)
     Sys.sys_has_original(name, started_by()) != 0

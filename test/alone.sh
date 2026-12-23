@@ -1,6 +1,6 @@
 #!/bin/sh
 # bproc on a system without any original: it has to answer, or say that it can't, and never start itself
-# again.   usage: test/alone.sh BPROC      needs docker
+# again.   usage: test/alone.sh BPROC      needs docker, mke2fs and mkfs.vfat
 set -u
 w=$(mktemp -d); chmod 755 "$w"; trap 'rm -rf "$w"' EXIT; bad=0; n=0
 mkdir -p "$w/usr/bin" "$w/bin" "$w/sbin" "$w/usr/sbin" "$w/etc" "$w/proc" "$w/copies"
@@ -30,8 +30,9 @@ check 1 '' lsof -nP -iTCP:3000 -sTCP:LISTEN
 no="no other"
 check 127 "$no" ps axm
 check 127 "$no" top -bn1
-check 127 "$no" mount /x
-check 127 "$no" umount -a
+check 1 "can't find in /etc/fstab" mount /x
+check 32 'must be superuser to unmount' umount -a
+check 127 "$no" umount -t tmpfs -a
 check 127 "$no" /bin/ps axm
 check 127 "$no" /sbin/ps axm
 check 127 "$no" lsof -U
@@ -73,8 +74,19 @@ for kernel in new old; do
   in_there 32 'umount: /nodir: no mount point specified.' 'c umount /nodir'
   in_there 32 'umount: /mnt: target is busy.' 'c mount -t tmpfs t /mnt; cd /alone/mnt; c umount /mnt; r=$?; cd /; c umount /mnt; exit $r'
   in_there 32 'must be superuser to use mount' 'chroot --userspec=99:99 /alone /usr/bin/mount -t tmpfs t /mnt'
-  in_there 127 'name source, place and -t' 'c mount /mnt'
-  in_there 127 'name it with -t' 'c mount /dev/x /mnt'
+  # From fstab, by label, by the look of the disk, and back, still with nothing else there.
+  in_there 1 "mount: /mnt: can't find in /etc/fstab." 'c mount /mnt'
+  in_there 32 'mount: /mnt: special device /dev/x does not exist.' 'c mount /dev/x /mnt'
+  in_there 1 "mount: /mnt: can't find LABEL=no." 'c mount LABEL=no /mnt'
+  in_there 0 'tmpfs' 'echo "t /mnt tmpfs size=1m 0 0" > /alone/etc/fstab; c mount -a && grep " /alone/mnt " /proc/self/mountinfo; r=$?; c umount /mnt; exit $r'
+  in_there 0 '/mnt                     : successfully mounted' 'echo "t /mnt tmpfs nofail 0 0" > /alone/etc/fstab; c mount -av; r=$?; c umount /mnt; exit $r'
+  for disk in "ext4 mke2fs -q -t ext4 -L THUMB" "vfat mkfs.vfat -n THUMB"; do
+    kind=${disk%% *}; truncate -s 40M "$w/disk"; ${disk#* } "$w/disk" >/dev/null
+    in_there 0 " $kind /dev/usb" "l=\$(losetup -f --show /alone/disk); mkdir -p /alone/dev; rm -f /alone/dev/usb; mknod /alone/dev/usb b 7 \${l#/dev/loop}; c mount /dev/usb /mnt && grep ' /alone/mnt ' /proc/self/mountinfo; r=\$?; c umount /mnt; losetup -d \$l; exit \$r"
+    in_there 0 " $kind /dev/usb" "l=\$(losetup -f --show /alone/disk); mkdir -p /alone/dev; rm -f /alone/dev/usb; mknod /alone/dev/usb b 7 \${l#/dev/loop}; c mount LABEL=THUMB /mnt && grep ' /alone/mnt ' /proc/self/mountinfo; r=\$?; c umount /dev/usb || c umount /mnt; losetup -d \$l; exit \$r"
+  done
+  in_there 0 'left 0' 'c mount -t proc proc /proc; c mount -t tmpfs t /mnt; mkdir /alone/mnt/in; c mount -t tmpfs t /mnt/in; c umount -R /mnt; r=$?; echo left $(grep -c " /alone/mnt" /proc/self/mountinfo); c umount /proc; exit $r'
+  rm -f "$w/disk" "$w/etc/fstab"
 done
 # Once something is mounted nobody else may try again, not even where an original is installed: the kernel
 # refuses the last step here, after the mount itself.

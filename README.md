@@ -33,7 +33,7 @@ It runs on Linux x86-64. The originals stay installed: bproc looks for them in `
 - `lsof` by port, process, user, command, descriptor and file
 - `pgrep` and `pkill` with nearly all options, `kill` with a signal and process numbers
 - `free` and `uptime` with all options
-- `mount` and `umount` for file systems, bind mounts and remounts, also on a machine with nothing else on it
+- `mount` and `umount` for file systems, bind mounts and remounts. On a machine with nothing else on it also from fstab, by label, and for disks whose kind it finds out itself
 
 Everything else becomes the original before anything is printed or changed. `pkill`, `kill`, `mount` and `umount` can't be taken back, so whatever might do more here than the original would goes there too. [docs/coverage.md](docs/coverage.md) has the details.
 
