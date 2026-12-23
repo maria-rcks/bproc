@@ -34,7 +34,9 @@ check 127 "$no" mount /x
 check 127 "$no" umount -a
 check 127 "$no" /bin/ps axm
 check 127 "$no" /sbin/ps axm
-check 127 "$no" lsof /etc/passwd
+check 127 "$no" lsof -U
+check 1 '' lsof /etc/passwd
+check 0 '/usr/bin/lsof' lsof -a -c lsof -d txt
 check 127 "$no" kill -9 -1
 check 127 "$no" pkill -x 'a**'
 flags="-e BLOOD_TOOLS_OFF=1"
