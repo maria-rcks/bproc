@@ -72,13 +72,13 @@ python3 test/mounts.py ./bproc
 
 | | |
 |---|---|
-| `test/same.py`: 2,897 calls, output, errors and status | no difference in the 2,488 answered here |
+| `test/same.py`: 2,931 calls, output, errors and status | no difference in the 2,507 answered here, except that a share of the processor may move between two calls |
 | `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in 4,429 steps: output, status and mount table. Before the last fixes there were 6 kinds |
 | `test/fuzz.py pgrep`, random patterns | no difference in 11,061 |
 | `test/fuzz.py ps`, random options | 3 kinds of difference in 176,434 calls, fixed or handed over; none in the 57,474 after that |
 | `test/kills.py`: real signals to made-up processes, 217 fixed calls and random ones, with signals in every place and spelling | the same processes got the same signal in all 2,159 calls of the last run |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 70 of 70 |
-| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 58 of 58, with musl and with blibc |
+| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 60 of 60, with musl and with blibc |
 
 Whenever a call differs, the tests keep it with both outputs and what `/proc` said. With an ordinary user `lsof` hands over most lists.
 

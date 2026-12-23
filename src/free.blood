@@ -5,6 +5,8 @@ struct Scale { unit: u64, power: u64, human: bool, si: bool }
 
 priv const FREE_LONG: [str; 18] = ["bytes", "kibi", "mebi", "gibi", "tebi", "pebi", "kilo", "mega", "giga", "tera", "peta", "human", "si", "lohi", "line", "total", "committed", "wide"]
 
+priv const MEMINFO: [str; 11] = ["MemTotal:", "MemFree:", "MemAvailable:", "Buffers:", "Cached:", "SReclaimable:", "Shmem:", "SwapTotal:", "SwapFree:", "CommitLimit:", "Committed_AS:"]
+
 pub fn free(mut c: Ctx) -> bool needs { Sys } {
     // Which unit: 0 for none asked, else a power of 1024 or 1000.
     let s = Scale { unit: 1024, power: 1, human: false, si: false }
@@ -84,9 +86,14 @@ pub fn free(mut c: Ctx) -> bool needs { Sys } {
     let n: u64 = 0
     loop {
         if slurp_short(AT_CWD, b"/proc/meminfo\0", mut b) != 0 { return c.pass(b"/proc/meminfo can't be read") }
-        let v = [value_of(b, b"MemTotal:"), value_of(b, b"MemFree:"), value_of(b, b"MemAvailable:"), value_of(b, b"Buffers:"), value_of(b, b"Cached:"), value_of(b, b"SReclaimable:"), value_of(b, b"Shmem:"), value_of(b, b"SwapTotal:"), value_of(b, b"SwapFree:"), value_of(b, b"CommitLimit:"), value_of(b, b"Committed_AS:")]
+        // The last two are only for `-v`. A small kernel may not have them.
         let m: Vec<u64> = []
-        for x in v { if x is .Some(y) { m.push(y) } else { return c.pass(b"/proc/meminfo lacks something") } }
+        for k in 0..(if committed { MEMINFO.len() } else { MEMINFO.len() - 2 }) {
+            if value_of(b, MEMINFO[k]) is .Some(x) { m.push(x); continue }
+            let why = own(b"/proc/meminfo has no ")
+            why.push_bytes(MEMINFO[k][0..MEMINFO[k].len() - 1])
+            return c.pass(why)
+        }
         if value_of(b, b"LowTotal:") is .Some(_) || m[2] > m[0] || m[1] > m[0] { return c.pass(b"an unusual /proc/meminfo") }
         let used = m[0] - m[2]
         let cache = m[4] + m[5]

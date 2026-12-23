@@ -51,6 +51,11 @@ check 127 "$no" /usr/bin/pgrep x
 check 127 "$no" /bin/mount
 check 127 "$no" /bin/umount
 check 1 'No such process' /bin/kill 4194300
+# A small kernel, whose /proc/meminfo has less in it.
+printf 'MemTotal: 4000 kB\nMemFree: 1000 kB\nMemAvailable: 2000 kB\nBuffers: 10 kB\nCached: 900 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\nShmem: 5 kB\nSReclaimable: 40 kB\n' > "$w/meminfo"
+flags="--privileged -v $w:/alone debian:trixie"
+check 0 'Swap: ' sh -c 'mount --bind /alone/meminfo /proc/meminfo && /alone/usr/bin/free'
+check 127 '/proc/meminfo has no CommitLimit' sh -c 'mount --bind /alone/meminfo /proc/meminfo && mount --bind /alone /mnt && mount -t proc p /mnt/proc && mount --bind /alone/meminfo /mnt/proc/meminfo && chroot /mnt /usr/bin/free -v'
 # Mounting with nothing else there: no /proc, no table, no helper. With and without the newer calls.
 printf '%s' '{"defaultAction":"SCMP_ACT_ALLOW","syscalls":[{"names":["fsopen","fsconfig","fsmount","move_mount","open_tree","mount_setattr","fspick"],"action":"SCMP_ACT_ERRNO","errnoRet":38}]}' > "$w/old.json"
 mkdir -p "$w/mnt"
