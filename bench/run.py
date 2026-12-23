@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Every row, bproc and its rivals in turn.   usage: run.py PLACE ROUNDS [-k TEXT]
 
-PLACE is `small`, `crowd` or `net`, the container it runs in. Rivals that are missing are left out.
+PLACE is `small`, `crowd` or `net`, the container it runs in, or `one`, which is `crowd` on a single core. Rivals that are missing are left out.
 Prints one JSON object per line.
 """
 import json, os, subprocess, sys
-place, rounds = sys.argv[1], int(sys.argv[2]); pick = sys.argv[4] if "-k" in sys.argv else ""
+place, rounds = sys.argv[1], int(sys.argv[2])
+if place == "one": os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
+pick = sys.argv[4] if "-k" in sys.argv else ""
 B, O, R = "/t/", "/usr/bin/", "/r/"
 server = subprocess.run(["pgrep", "-x", "server"], capture_output=True, text=True).stdout.split()[0]
 bb, tb, uu = [R + "busybox"], [R + "toybox"], R + "uu-"
@@ -24,13 +26,14 @@ rows = [
     row("lsof -nP -i", "lsof -nP -i", lsfd=[O + "lsfd", "-i"]),
     row("free -m", "free -m", busybox=bb + W("free -m"), toybox=tb + W("free -m"), uutils=[uu + "free", "-m"]),
     row("uptime", "uptime", busybox=bb + W("uptime"), toybox=tb + W("uptime")),
+    row("mount", "mount", busybox=bb + W("mount"), toybox=tb + W("mount")),
     row("kill -0", f"kill -0 {server}", busybox=bb + W(f"kill -0 {server}"), toybox=tb + W(f"kill -0 {server}")),
 ]
 for title, runs in rows:
     if pick not in title: continue
-    if place != "small" and title in ("free -m", "uptime", "kill -0"): continue
+    if place != "small" and title in ("free -m", "uptime", "mount", "kill -0"): continue
     if place == "net" and title.startswith(("ps", "pgrep")): continue
-    if place == "crowd" and title in ("ss -tan", "lsof -nP -i"): continue
+    if place in ("crowd", "one") and title in ("ss -tan", "lsof -nP -i"): continue
     runs = {k: v for k, v in runs.items() if os.path.exists(v[0])}
     text = "".join(k + "\t" + "\t".join(v) + "\n" for k, v in runs.items())
     out = subprocess.run([R + "turns", str(rounds)], input=text, capture_output=True, text=True).stdout

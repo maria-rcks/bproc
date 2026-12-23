@@ -1,0 +1,31 @@
+# Tests
+
+They need root in a throwaway container of Debian 13 with the originals, because they make processes, users and sockets that hold still:
+
+```sh
+musl-gcc -O1 -static -s -o /tmp/zoo-wait test/wait.c      # outside, then copy it into the container
+useradd -u 1000 -m dev; useradd -u 1001 -m averylongusername
+python3 test/zoo.py & sleep 4
+for t in ps ss lsof pgrep kill free uptime; do python3 test/same.py ./bproc test/$t.txt; done
+python3 test/mounts.py ./bproc
+python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
+```
+
+| | |
+|---|---|
+| `test/same.py`: 4,295 calls in several languages and widths, output, errors and status | no difference in the 3,101 answered here, except that a share of the processor may move between two calls |
+| `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in the last 1,962 steps: output, status and mount table |
+| `test/fuzz.py pgrep`, random patterns | no difference in 11,061 |
+| `test/fuzz.py ps`, random options | 4 kinds of difference in more than 240,000 calls, all fixed or handed over; none in the 15,275 since the last fix |
+| `test/kills.py`: real signals to made-up processes, 230 fixed calls and random ones, with signals in every place and spelling, in five languages and with command lines past 128 KiB | the same processes got the same signal in all 1,338 calls of the last run |
+| `test/chars.py`: every character there is, in command lines, as `ps` and `pgrep` print it, in C and C.UTF-8 | no difference in 1,112,063 characters |
+| `test/logins.py`: which sessions of systemd `uptime` counts | 30 of 30 |
+| `test/crowd.sh`: 10,000 processes and 10,000 sockets | 105 of 105, in three crowds |
+| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 63 of 63, with musl and with blibc |
+| `test/edges.py`: pipes nobody reads, a full disk, few open files, threads instead of processes | no difference in 273 calls, 153 of them answered here |
+| `test/handover.py`: the original as a program, a wrapper or unreadable; copies, links and scripts of bproc in its place | 61 of 61, with musl and with blibc |
+| `test/old-cpu.sh`: a processor without AVX2, where the originals run | 10 of 10 |
+
+Whenever a call differs, the tests keep it with both outputs and what `/proc` said. With an ordinary user `lsof` hands over most lists.
+
+Not tested: other architectures, SELinux, real hardware, kernels other than Linux 7.0, and languages other than C, C.UTF-8, American English and German. When one that isn't English may be installed, every tool but `ss` and `lsof` hands over, because words, dates and decimal points change. If a setting names a language that isn't there, everything stays in C, as in the original.
