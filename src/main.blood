@@ -1,0 +1,101 @@
+/// The entry: the name the program is started under picks the tool, and `bproc NAME ...` works too.
+/// What a tool doesn't answer runs the original for the whole call.
+namespace bproc
+
+pub fn main() -> u8 {
+    provide { Sys, std.sys.SystemEnv } { start() }
+}
+
+priv const TOOLS: str = " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat "
+
+priv fn start() -> u8 needs { Sys, std.sys.Env } {
+    let words: Vec<std.bytes.Bytes> = []
+    if std.os.argv0_bytes() is .Some(w) { words.push(own(w)) } else { words.push(own(b"bproc")) }
+    let i: u64 = 0
+    while std.os.arg_bytes(i) is .Some(w) {
+        words.push(own(w))
+        i += 1
+    }
+    let tool = base_of(words[0])
+    // `exec -a` can start a tool under any name. Linux also passes the path it ran.
+    if !is_tool(tool) {
+        if Sys.sys_auxval(31) is .Some(p) {
+            let ran = base_of(c_text(p))
+            if is_tool(ran) { tool = move ran }
+        }
+    }
+    if std.bytes.eq(tool, b"bproc") && words.len() > 1 {
+        words = words.slice(1, words.len())
+        tool = base_of(words[0])
+    }
+    if !is_tool(tool) {
+        let _ = write_all(2, b"usage: bproc NAME [ARGUMENT]...    or start it through a link called NAME, such as ps\n")
+        return 2
+    }
+    let c = Ctx { words: move words, tool: move tool, out: std.bytes.Bytes.with_capacity(16384), why: std.bytes.Bytes.new() }
+    if env_get("BLOOD_TOOLS_OFF\0") is .Some(v) && std.bytes.eq(v, b"1") { let _ = c.pass(b"BLOOD_TOOLS_OFF is set"); return original(c) }
+    // With one of these closed, the next file takes its number and what was meant for it.
+    for fd in 0..3 { if Sys.sys_fd_flags(fd.to_i32(), 1) < 0 { let _ = c.pass(b"a standard stream is closed"); return original(c) } }
+    if !run(mut c) { return original(c) }
+    c.flush()
+    if c.lost != 0 && c.status == 0 { c.status = 1 }
+    // Everything is written. The kernel frees the rest faster than we could.
+    Sys.sys_exit(c.status.to_i32())
+    0
+}
+
+pub fn base_of(path: [u8]) -> std.bytes.Bytes {
+    let at: u64 = if std.bytes.rfind_byte(path, '/') is .Some(k) { k + 1 } else { 0 }
+    own(path[at..])
+}
+
+priv fn is_tool(name: [u8]) -> bool {
+    if name.len() == 0 { return false }
+    let key = own(b" ")
+    key.push_bytes(name)
+    key.push_byte(' ')
+    let all: [u8] = TOOLS
+    std.bytes.find(all, 0, all.len(), key) < all.len()
+}
+
+/// Runs the tool, or answers `false` for the original.
+priv fn run(mut c: Ctx) -> bool needs { Sys } {
+    let t = c.tool.clone()
+    let n: [u8] = t.view_of()
+    if std.bytes.eq(n, b"ps") { return ps(mut c) }
+    c.pass(b"this tool isn't written yet")
+}
+
+/// Becomes the system's own program, always by its full path.
+priv fn original(c: Ctx) -> u8 needs { Sys } {
+    if env_get("BPROC_WHY\0") is .Some(v) && v.len() > 0 {
+        let m = own(c.tool)
+        m.push_str(": to the original: ")
+        m.push_bytes(c.why)
+        m.push_byte('\n')
+        let _ = write_all(2, m)
+    }
+    let args = CWords.new(c.words)
+    for dir in ["/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"] {
+        let p = own(dir)
+        p.push_bytes(c.tool)
+        p.push_byte(0)
+        // A folder may hold this very program under the tool's name. Starting it again would never end.
+        if same_file(p, b"/proc/self/exe\0") { continue }
+        let _ = Sys.sys_execv(p, args.at)
+        if !args.alive() { break }
+    }
+    let m = own(c.tool)
+    m.push_str(": not supported here: ")
+    m.push_bytes(c.why)
+    m.push_byte('\n')
+    let _ = write_all(2, m)
+    127
+}
+
+priv fn same_file(a: [u8], b: [u8]) -> bool needs { Sys } {
+    let x = std.sys.zero_stat()
+    let y = std.sys.zero_stat()
+    if Sys.sys_statat(AT_CWD, a, mut x, 0) != 0 || Sys.sys_statat(AT_CWD, b, mut y, 0) != 0 { return false }
+    std.sys.stat_dev(x) == std.sys.stat_dev(y) && std.sys.stat_ino(x) == std.sys.stat_ino(y)
+}

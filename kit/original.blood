@@ -1,0 +1,88 @@
+/// Handing a call to the program a tool replaces.
+///
+/// A tool decides whether it covers a call before it reads any input or writes any output. If it
+/// doesn't, this process becomes the original, with the same words, folder, environment and open files.
+namespace bkit
+
+pub extern service KitSys {
+    fn execv(path: std.ffi.CStr, @ptr argv: [u64]) -> i32 fails { std.os.Errno } = "execv";
+    /// Only for `F_GETFD`, which takes no third argument.
+    fn fcntl(fd: i32, op: i32) -> i32 = "fcntl";
+}
+
+/// The program to become. `variable` names an environment variable that may hold its absolute path.
+/// Otherwise the first of `folders` that has it wins.
+pub struct Original { name: str, variable: str, folders: Vec<str> }
+
+/// Where the system and the package managers put programs. The system's own come first.
+pub fn Original.new(name: str, variable: str) -> Original {
+    Original { name: name.clone(), variable: variable.clone(), folders: ["/usr/bin", "/bin", "/run/current-system/sw/bin", "/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"] }
+}
+
+/// Whether the caller wants the originals: `BLOOD_TOOLS_OFF=1`.
+pub fn switched_off() -> bool needs { std.sys.Env } {
+    if std.sys.Env.var("BLOOD_TOOLS_OFF") is .Some(v) { v == "1" } else { false }
+}
+
+/// Whether standard input, output and error are all open. With one closed, the next file or socket
+/// takes its number and receives what was meant for it, so such calls belong to the original.
+pub fn streams_open() -> bool needs { KitSys } {
+    KitSys.fcntl(0, 1) >= 0 && KitSys.fcntl(1, 1) >= 0 && KitSys.fcntl(2, 1) >= 0
+}
+
+/// The name this process was started under, which many programs put before their messages.
+pub fn called_as(fallback: str) -> std.bytes.Bytes needs { std.sys.Env } {
+    if std.os.argv0_bytes() is .Some(w) && w.len() > 0 { return w.clone() }
+    let b = std.bytes.Bytes.new()
+    b.push_str(fallback)
+    b
+}
+
+priv fn file_id(path: str) -> Option<std.sys.FileId> needs { std.sys.Fs } {
+    try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?.file_id() } catch { std.sys.IoError { .. } => .None }
+}
+
+/// The original's absolute path. A candidate that is this very program is passed over, so a tool
+/// installed under its original's name never starts itself.
+pub fn Original.path(o: Original) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if std.sys.Env.var(o.variable) is .Some(p) && p.starts_with("/") { return .Some(p.clone()) }
+    let own: Option<std.sys.FileId> = try { file_id(std.sys.Process.self_path()?) } catch { std.sys.IoError { .. } => .None }
+    for dir in o.folders {
+        let path: str = "$dir/${o.name}"
+        let id = file_id(path)
+        if id is .None || id == own { continue }
+        return .Some(path)
+    }
+    .None
+}
+
+/// Becomes the original with `args`, byte for byte, under the name this process has. Returns only when
+/// that failed, with the exit status for it.
+pub fn Original.run(o: Original, args: Vec<std.bytes.Bytes>) -> u8 needs { KitSys, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let .Some(path) = o.path() else {
+        std.sys.Stdio.eprintln("${o.name}: the original ${o.name} was not found; set ${o.variable} to its absolute path")
+        return 127
+    }
+    let shown = called_as(o.name)
+    provide { std.mem.Arena } {
+        try {
+            let program = std.ffi.CStr.from_str(path)?
+            let argv: Vec<u64> = [std.ffi.CStr.from_bytes(shown)?.as_ptr()]
+            for a in args { argv.push(std.ffi.CStr.from_bytes(a)?.as_ptr()) }
+            argv.push(0)
+            let _ = KitSys.execv(program, argv)?
+        } catch {
+            std.os.Errno { code } => std.sys.Stdio.eprintln("${o.name}: cannot run $path: ${std.sys.io_of(code, "")}")
+            std.Malformed { .. } => ()
+        }
+    }
+    126
+}
+
+/// The words after the program's name, as they came.
+pub fn words() -> Vec<std.bytes.Bytes> needs { std.sys.Env } {
+    let all: Vec<std.bytes.Bytes> = []
+    let i: u64 = 0
+    while std.sys.Env.arg_bytes(i) is .Some(w) { all.push(w.clone()); i += 1 }
+    all
+}

@@ -1,0 +1,7 @@
+/// What every tool of this family shares: becoming the original program, and the switch that turns
+/// the replacements off.
+Package {
+    name: "bkit"
+    src: "."
+    ffi: Ffi { symbols: ["execv", "fcntl"] }
+}
