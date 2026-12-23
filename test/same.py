@@ -3,12 +3,13 @@
 
 usage: same.py BPROC FORMS [-v] [-k TEXT] [-s N/M]     as root in the throwaway container that runs zoo.py
 
-FORMS has one call per line, as in a shell. `VAR=value` in front sets the environment. Both programs
+FORMS has one call per line, as in a shell. `VAR=value` in front sets the environment, `@FILE=TEXT`
+puts a made-up file over /proc/FILE, and `@meminfo=#7` makes one up from the number 7. Both programs
 get the same process number, so they look the same in the lists. Their own line is left out, because
 its memory and state are really different. When the two disagree the pair runs again, because time
 passes between two calls. A call that goes to the original counts as handed over, not as the same.
 """
-import os, shlex, sys, tempfile
+import ctypes, os, random, shlex, sys, tempfile
 
 def main():
     args = [a for a in sys.argv[1:] if a not in ("-v",)]
@@ -29,12 +30,15 @@ def main():
         if not line.strip() or line.startswith("#") or pick not in line: continue
         words = shlex.split(line)
         env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME")}
+        made = {}
+        while words[0].startswith("@"):
+            k, v = words.pop(0)[1:].split("=", 1); made["/proc/" + k] = memory(int(v[1:])) if v[0] == "#" else v.replace("|", "\n") + "\n"
         while "=" in words[0] and words[0].split("=")[0].isidentifier():
             k, v = words.pop(0).split("=", 1); env[k] = v
         link = os.path.join(folder, words[0])
         if not os.path.lexists(link): os.symlink(os.path.abspath(ours), link)
         real = next(d + words[0] for d in ("/usr/bin/", "/usr/sbin/", "/bin/", "/sbin/") if os.path.exists(d + words[0]))
-        verdict, detail = compare(real, link, words, env)
+        verdict, detail = compare(real, link, words, env, made)
         counts[verdict] += 1
         if verdict == "different" or (verbose and verdict == "handed"):
             print(f"{verdict}: {line}{detail}")
@@ -43,7 +47,28 @@ def main():
 
 PID = 30000
 
-def run(path, words, env):
+def memory(seed):
+    """A made-up /proc/meminfo of any size, from a phone to a large server."""
+    r = random.Random(seed)
+    total = int(2 ** r.uniform(10, 32)); part = lambda of, top=1.0: int(of * r.random() * top)
+    free = part(total); avail = min(total, free + part(total - free)); rest = total - free
+    swap = r.choice([0, 0, part(total), int(2 ** r.uniform(3, 30))]); limit = swap + total // 2
+    lines = [("MemTotal", total), ("MemFree", free), ("MemAvailable", avail), ("Buffers", part(rest, .1)), ("Cached", part(rest, .7)),
+             ("SwapCached", 0), ("SwapTotal", swap), ("SwapFree", part(swap)), ("Shmem", part(rest, .1)), ("SReclaimable", part(rest, .1)),
+             ("CommitLimit", limit), ("Committed_AS", part(limit))]
+    return "".join("%-16s%8d kB\n" % (k + ":", v) for k, v in lines)
+
+libc = ctypes.CDLL(None, use_errno=True)
+
+def cover(made):
+    """Puts the made-up files over the real ones, for this process alone."""
+    if libc.unshare(0x20000) or libc.mount(b"none", b"/", None, 0x44000, None): os._exit(97)
+    for path, text in made.items():
+        name = tempfile.mktemp(); open(name, "w").write(text)
+        if libc.mount(name.encode(), path.encode(), None, 0x1000, None): os._exit(97)
+        os.unlink(name)
+
+def run(path, words, env, made={}):
     """Returns output, errors and status of `path`, running as process PID."""
     out, err = tempfile.TemporaryFile(), tempfile.TemporaryFile()
     for _ in range(20):
@@ -52,6 +77,7 @@ def run(path, words, env):
         if pid == 0:
             try:
                 if os.getpid() != PID: os._exit(99)
+                if made: cover(made)
                 null = os.open("/dev/null", os.O_RDONLY)
                 os.dup2(null, 0); os.dup2(out.fileno(), 1); os.dup2(err.fileno(), 2)
                 os.execve(path, words, env)
@@ -67,12 +93,12 @@ def still(text):
     mine = [str(p).encode() for p in (PID, os.getpid())]
     return [l for l in text.split(b"\n") if not any(m in l.split()[:8] for m in mine)]
 
-def compare(real, link, words, env):
+def compare(real, link, words, env, made):
     for _ in range(4):
-        a = run(real, words, env)
-        b = run(link, words, {**env, "BPROC_WHY": "1"})
+        a = run(real, words, env, made)
+        b = run(link, words, {**env, "BPROC_WHY": "1"}, made)
         if b": to the original: " in b[1]: return "handed", "   (" + b[1].split(b"original: ")[1].split(b"\n")[0].decode() + ")"
-        c = run(real, words, env)
+        c = run(real, words, env, made)
         for x in (a, c):
             if (still(x[0]), x[1], x[2]) == (still(b[0]), b[1], b[2]): return "same", ""
     x, y = still(c[0]), still(b[0])
@@ -86,4 +112,4 @@ def compare(real, link, words, env):
             if n == 3: break
     return "different", text
 
-sys.exit(main())
+if __name__ == "__main__": sys.exit(main())

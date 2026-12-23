@@ -116,6 +116,31 @@ pub fn put_clean(mut out: std.bytes.Bytes, text: [u8], utf8: bool, max: u64, mut
     cells
 }
 
+/// Appends all of `text`, made harmless.
+pub fn clean_all(mut out: std.bytes.Bytes, text: [u8], utf8: bool) {
+    let reached: u64 = 0
+    let _ = put_clean(mut out, text, utf8, std.u64.MAX, mut reached)
+}
+
+/// Appends words that end in a NUL each, with blanks between them, in at most `room` cells.
+pub fn put_words(mut out: std.bytes.Bytes, d: [u8], utf8: bool, room: u64) -> u64 {
+    let used: u64 = 0
+    let at: u64 = 0
+    while at < d.len() && used < room {
+        let e = std.bytes.find_byte(d, at, d.len(), 0)
+        let n = std.bytes.find_byte(d, at, e, '\n')
+        let reached: u64 = 0
+        used += put_clean(mut out, d[at..n], utf8, room - used, mut reached)
+        if reached < n - at { break }
+        if n < d.len() && used < room {
+            out.push_byte(' ')
+            used += 1
+        }
+        at = n + 1
+    }
+    used
+}
+
 /// Where the first byte from `at` on lies that isn't printable ASCII.
 @overflow(wrap)
 pub fn plain_end(d: [u8], at: u64, stop: u64) -> u64 {

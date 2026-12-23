@@ -24,8 +24,6 @@ struct Ps {
     cell: std.bytes.Bytes
     lost_name: bool = false
     has_stat: bool = false
-    /// How much of the last text fitted.
-    reached: u64 = 0
     unsure: bool = false
 }
 
@@ -42,7 +40,11 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys } {
         now: uptime_now(), epoch: 0, boot: 0, today: Tm { f: [0, 0, 0, 0, 0, 0, 0, 0, 0], pad: 0, offset: 0, zone: 0 }, memory: 0, euid: Sys.sys_geteuid(), my_tty: 0, ttys: [], tty_names: [], cell: std.bytes.Bytes.new(),
     }
     if p.dir.fd < 0 { return c.pass(b"/proc can't be read") }
-    p.limit = ps_width(p.ask)
+    let .Some(limit) = ps_width(p.ask) else { return c.pass(b"a very small or large screen") }
+    p.limit = limit
+    if limit > 0 {
+        for col in p.ask.cols { if col.kind is .SigBlk | .SigCgt | .SigIgn | .SigPnd { return c.pass(b"signals on a narrow screen") } }
+    }
     let need = p.needs()
     p.has_stat = need & NEED_STAT != 0
     if !p.facts() { return c.pass(b"/proc lacks something") }
@@ -97,18 +99,22 @@ priv fn ps_give_up(mut c: Ctx, p: Ps) -> bool {
 }
 
 /// The width of a line, or 0 for no limit.
-priv fn ps_width(a: PsAsk) -> u64 needs { Sys } {
-    if a.wide > 1 { return 0 }
+priv fn ps_width(a: PsAsk) -> Option<u64> needs { Sys } {
     let w: u64 = 0
     let size: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
     if Sys.sys_ioctl(1, 0x5413, mut size) == 0 {
         w = std.bytes.load_u16_le(size, 2).to_u64()
-        if w == 0 { w = 80 }
+        if w == 0 { w = 80 } else if w < 10 { return .None }
     }
-    if env_get("COLUMNS\0") is .Some(v) && all_u64(v) is .Some(n) && n > 0 && n < 100000 { w = n }
+    if env_get("COLUMNS\0") is .Some(v) && all_u64(v) is .Some(n) && n > 0 {
+        // The original warns about a screen like that.
+        if n < 10 || n > 9999 { return .None }
+        w = n
+    }
+    if a.wide > 1 { return .Some(0) }
     if a.cols_given > 0 { w = a.cols_given }
     if a.wide == 1 && w > 0 && w < 132 { w = 132 }
-    w
+    .Some(w)
 }
 
 priv fn kind_needs(k: Kind) -> u32 {
@@ -266,18 +272,20 @@ priv fn Ps.header(p: Ps, mut out: std.bytes.Bytes) {
     for k in 0..p.ask.cols.len() {
         let col = p.ask.cols[k]
         let n = col.head.len()
-        if col.left { if k > 0 { advance(mut out, mut cur, col.start) } } else { right_gap(mut out, mut cur, k, col.start + col.width, n) }
+        if col.left { if k > 0 { advance(mut out, mut cur, col.start) } } else { right_gap(mut out, mut cur, k, col.start, col.width, n) }
         out.push_bytes(col.head)
         cur += n
     }
     out.push_byte('\n')
 }
 
-/// Blanks so that `n` cells end at `end`, or after one blank when that is too late.
+/// Blanks so that `n` cells end where the column does. A longer text begins where the column begins,
+/// or one blank after the last one when even that is taken.
 @inline
-priv fn right_gap(mut out: std.bytes.Bytes, mut cur: u64, k: u64, end: u64, n: u64) {
+priv fn right_gap(mut out: std.bytes.Bytes, mut cur: u64, k: u64, start: u64, width: u64, n: u64) {
     let gap: u64 = if k > 0 { 1 } else { 0 }
-    if cur + gap + n < end { gap = end - n - cur }
+    let at = if n < width { start + width - n } else { start }
+    if cur + gap < at { gap = at - cur }
     put_blanks(mut out, gap)
     cur += gap
 }
@@ -293,13 +301,23 @@ priv fn Ps.row(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.bytes.Byt
             if k > 0 { advance(mut out, mut cur, start) }
             // The last column may be as long as it likes, up to the edge of the screen.
             let room: u64 = if k + 1 < count { width } else if p.limit == 0 { std.u64.MAX } else if p.limit > cur { p.limit - cur } else { 1 }
-            cur += p.left_cell(mut out, kind, q, text, branch, room)
+            // The lines of the tree lose whole levels where they don't fit.
+            let step: u64 = if p.ask.forest == 'H' { 2 } else { 4 }
+            let lines = branch[0..(if branch.len() <= room { branch.len() } else { room / step * step })]
+            cur += p.left_cell(mut out, kind, q, text, lines, room)
             continue
         }
         p.cell.clear()
         p.right_cell(kind, q)
+        // These fill their column themselves, so they make up for nothing.
+        if kind is .Pmem | .C | .Cp && p.cell.len() < width {
+            let t = p.cell.clone()
+            p.cell.clear()
+            put_blanks(mut p.cell, width - t.len())
+            p.cell.push_bytes(t)
+        }
         let n = p.cell.len()
-        right_gap(mut out, mut cur, k, start + width, n)
+        right_gap(mut out, mut cur, k, start, width, n)
         out.push_bytes(p.cell)
         cur += n
     }
@@ -312,30 +330,27 @@ priv fn put_part(mut out: std.bytes.Bytes, d: [u8], room: u64) -> u64 {
     n
 }
 
-/// The lines of the tree, cut so that three characters of the name still fit.
-priv fn put_branch(mut out: std.bytes.Bytes, branch: [u8], room: u64) -> u64 {
-    if branch.len() == 0 { return 0 }
-    put_part(mut out, branch, if room > 3 { room - 3 } else { 0 })
-}
-
 /// Text of a stranger, in the characters of the locale.
 priv fn Ps.clean(mut p: Ps, mut out: std.bytes.Bytes, d: [u8], room: u64) -> u64 {
     let utf8 = p.utf8 ?? false
     if p.utf8 is .None {
         for b in d { if b < 32 || b > 126 { p.unsure = true; p.odd = true } }
     }
-    p.reached = 0
-    put_clean(mut out, d, utf8, room, mut p.reached)
+    let reached: u64 = 0
+    put_clean(mut out, d, utf8, room, mut reached)
 }
 
 priv fn Ps.left_cell(mut p: Ps, mut out: std.bytes.Bytes, kind: Kind, q: Proc, text: std.bytes.Bytes, branch: [u8], room: u64) -> u64 needs { Sys } {
     match kind {
         .Args => p.args_cell(mut out, q, text, branch, room)
         .Comm => {
-            let n = put_branch(mut out, branch, room)
+            let n = put_part(mut out, branch, room)
             n + p.clean(mut out, text.view_range(q.comm.0, q.comm.1), room - n)
         }
-        .Fname => p.clean(mut out, text.view_range(q.comm.0, q.comm.1), if room < 8 { room } else { 8 })
+        .Fname => {
+            let n = put_part(mut out, branch, room)
+            n + p.clean(mut out, text.view_range(q.comm.0, q.comm.1), if room - n < 8 { room - n } else { 8 })
+        }
         .Euser => p.name_cell(mut out, q.euid, false, room)
         .Ruser => p.name_cell(mut out, q.ruid, false, room)
         .Suser => p.name_cell(mut out, q.suid, false, room)
@@ -360,7 +375,7 @@ priv fn Ps.left_cell(mut p: Ps, mut out: std.bytes.Bytes, kind: Kind, q: Proc, t
             if q.tpgid > 0 && q.tpgid.to_u64() == q.pgrp { out.push_byte('+') }
             out.len() - had
         }
-        .Class => put_part(mut out, class_name(q.policy), room)
+        .Class => put_part(mut out, class_name(q.policy), 64)
         .Wchan => {
             let code = p.dir.read(q.tgid, if q.pid == q.tgid { 0 } else { q.pid }, b"/wchan\0")
             let d: [u8] = p.dir.buf.view_of()
@@ -398,7 +413,7 @@ pub fn class_name(policy: u64) -> str {
 
 /// The command line as one line, or the name in brackets for whoever has none.
 priv fn Ps.args_cell(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.bytes.Bytes, branch: [u8], room: u64) -> u64 needs { Sys } {
-    let used = put_branch(mut out, branch, room)
+    let used = put_part(mut out, branch, room)
     let comm: (u64, u64) = q.comm
     let dead = q.state == 'Z'
     let from = q.args.0
@@ -425,7 +440,7 @@ priv fn Ps.args_cell(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.byt
         if dead { name.push_str(" <defunct>") }
         used += p.clean(mut out, name, room - used)
     }
-    if p.ask.environ && q.env.1 > q.env.0 && used < room {
+    if p.ask.environ && q.env.1 > q.env.0 && room - used > 1 {
         let end = q.env.1
         while end > q.env.0 && text.view_of()[end - 1] == 0 { end -= 1 }
         if end > q.env.0 {
@@ -439,20 +454,10 @@ priv fn Ps.args_cell(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.byt
 
 /// Words that end in a NUL each, with blanks between them.
 priv fn Ps.words_cell(mut p: Ps, mut out: std.bytes.Bytes, d: [u8], room: u64) -> u64 {
-    let used: u64 = 0
-    let at: u64 = 0
-    while at < d.len() && used < room {
-        let e = std.bytes.find_byte(d, at, d.len(), 0)
-        let n = std.bytes.find_byte(d, at, e, '\n')
-        used += p.clean(mut out, d[at..n], room - used)
-        if p.reached < n - at { break }
-        if n < d.len() && used < room {
-            out.push_byte(' ')
-            used += 1
-        }
-        at = n + 1
+    if p.utf8 is .None {
+        for b in d { if (b < 32 && b != 0 && b != '\n') || b > 126 { p.unsure = true; p.odd = true } }
     }
-    used
+    put_words(mut out, d, p.utf8 ?? false, room)
 }
 
 /// A name, its number when nobody has it, and a `+` where it was cut.
@@ -506,7 +511,7 @@ priv fn Ps.share(p: Ps, ticks: u64, q: Proc) -> f64 {
 
 priv fn push_dots(mut out: std.bytes.Bytes, thousandths: u64, max: u64) {
     if thousandths > max { out.push_u64(thousandths / 10); return }
-    put_right(mut out, thousandths / 10, 2)
+    out.push_u64(thousandths / 10)
     out.push_byte('.')
     out.push_u64(thousandths % 10)
 }
@@ -602,7 +607,7 @@ priv fn Ps.right_cell(mut p: Ps, kind: Kind, q: Proc) needs { Sys } {
         .Etimes => p.cell.push_u64(p.age(q).to_u64())
         .Pcpu => push_dots(mut p.cell, p.share(p.ticks(q), q).to_u64(), 999)
         .Cp => { let v = p.share(p.ticks(q), q).to_u64(); p.cell.push_u64(if v > 999 { 999 } else { v }) }
-        .C => { let v = (p.share(p.ticks(q), q) / 10.0).to_u64(); put_right(mut p.cell, if v > 99 { 99 } else { v }, 2) }
+        .C => { let v = (p.share(p.ticks(q), q) / 10.0).to_u64(); p.cell.push_u64(if v > 99 { 99 } else { v }) }
         .Cuu => push_thousandths(mut p.cell, p.share(q.utime + q.stime, q))
         .Cuc => push_thousandths(mut p.cell, p.share(q.utime + q.stime + q.cutime + q.cstime, q))
         .Pmem => {
@@ -775,7 +780,8 @@ priv fn Ps.sorted(mut p: Ps, all: Vec<Proc>, text: std.bytes.Bytes) -> Vec<u64> 
     let order: Vec<u64> = [k for k in 0..all.len()]
     let keys: Vec<SortKey> = p.ask.sort.clone()
     if keys.len() == 0 {
-        order.sort_by { a, b => if all[a].start != all[b].start { all[a].start.cmp(all[b].start) } else { a.cmp(b) } }
+        // Only trees come here. Their trunks appear in the reverse of this order, their branches in it.
+        order.sort_by { a, b => if all[a].ppid != all[b].ppid { all[a].ppid.cmp(all[b].ppid) } else if all[a].start != all[b].start { all[a].start.cmp(all[b].start) } else { a.cmp(b) } }
         return order
     }
     let at = keys.len()

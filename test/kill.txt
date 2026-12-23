@@ -1,0 +1,43 @@
+kill
+kill -l
+kill -L
+kill -l 9
+kill -l KILL
+kill 999999
+kill abc
+kill 999999 abc 999998
+kill 999999 999998
+kill -9 999999
+kill -KILL 999999
+kill -SIGTERM 999999
+kill -s TERM 999999
+kill -s 9 999999
+kill --signal KILL 999999
+kill -foo 999999
+kill -9
+kill -0 1
+kill -0 100
+kill -0 100 101 102
+kill -0 100 999999 101
+kill 1x
+kill ""
+kill -s foo 999999
+kill -TERM -- -999999
+kill -- 999999
+kill -0 -- 100
+kill -V
+kill -term 999999
+kill 99999999999
+kill -s 0 101
+kill -SIGfoo 1
+kill -n 0 1
+kill -0 0100
+kill 0x1
+kill +999999
+kill -s 0
+kill -s
+kill -15 999999
+kill -TERM 999999 999999
+kill --
+kill -INT 4194305
+kill -HUP 999999

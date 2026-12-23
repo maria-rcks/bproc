@@ -136,7 +136,7 @@ priv fn PsAsk.berkeley(mut a: PsAsk, words: Vec<std.bytes.Bytes>, w: [u8], mut i
             'f' => a.forest = 'f'
             'e' => a.environ = true
             'c' => a.true_name = true
-            'h' => a.header = false
+            'h' => { if !a.header { return false }; a.header = false }
             'r' => a.running = true
             'w' => a.wide += 1
             'S' => a.cumulative = true
@@ -162,7 +162,7 @@ priv fn PsAsk.gnu(mut a: PsAsk, words: Vec<std.bytes.Bytes>, w: [u8], mut i: u64
     let name = w[2..eq]
     if eq == w.len() {
         if same(name, b"forest") { a.forest = 'f'; return true }
-        if same(name, b"no-headers") || same(name, b"no-heading") || same(name, b"no-headings") { a.header = false; return true }
+        if same(name, b"no-headers") || same(name, b"no-heading") || same(name, b"no-headings") { if !a.header { return false }; a.header = false; return true }
         if same(name, b"deselect") { a.negate = true; return true }
         if same(name, b"cumulative") { a.cumulative = true; return true }
     }
@@ -273,7 +273,7 @@ priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
         let given: u64 = 0
         if colon < word.len() {
             let .Some(n) = all_u64(word[colon + 1..]) else { return false }
-            if n == 0 || n > 10000 || word_kind(k) is .SigBlk | .SigCgt | .SigIgn | .SigPnd | .Fname { return false }
+            if n == 0 || n > 10000 || word_kind(k) is .SigBlk | .SigCgt | .SigIgn | .SigPnd | .Fname | .Pcpu | .Pmem | .C | .Cp { return false }
             given = n
         }
         let head = word_head(k)
@@ -298,6 +298,7 @@ priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
 
 /// `-pcpu,+pid`
 priv fn PsAsk.order(mut a: PsAsk, v: [u8]) -> bool {
+    if a.sort.len() > 0 { return false }
     let .Some(items) = items_of(v) else { return false }
     for item in items {
         let w: [u8] = item.view_of()
@@ -330,6 +331,7 @@ priv fn PsAsk.has(a: PsAsk, letter: u8) -> bool { std.bytes.find_byte(a.unix, 0,
 pub fn PsAsk.settle(mut a: PsAsk) -> bool {
     if !a.choose() { return false }
     if a.numeric {
+        for k in 0..a.cols.len() { if a.cols[k].kind == .Wchan { return false } }
         for k in 0..a.cols.len() { if a.cols[k].kind is .Euser | .Ruser | .Suser | .Fuser | .Egroup | .Rgroup | .Sgroup | .Fgroup { a.cols[k].left = false } }
     }
     true
@@ -338,6 +340,8 @@ pub fn PsAsk.settle(mut a: PsAsk) -> bool {
 priv fn PsAsk.choose(mut a: PsAsk) -> bool {
     let formats: u64 = (if a.cols.len() > 0 { 1 } else { 0 }) + (if a.berk != 0 { 1 } else { 0 }) + (if a.unix.len() > 0 { 1 } else { 0 })
     if formats > 1 || (a.forest != 0 && a.sort.len() > 0) { return false }
+    if a.any_sysv && (a.bsd_a || a.bsd_x) { return false }
+    if a.has('y') && !a.has('l') { return false }
     if a.quick && (a.lists.len() != 1 || a.sort.len() > 0 || a.forest != 0 || a.all || a.any_sysv || a.bsd_a || a.bsd_x || a.negate || a.running) { return false }
     if a.cols.len() > 0 { return true }
     match a.berk {

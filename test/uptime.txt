@@ -1,0 +1,116 @@
+@uptime="0.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="0.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="0.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="0.50 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="0.50 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="0.50 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="30.10 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="30.10 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="30.10 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="59.99 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="59.99 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="59.99 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="60.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="60.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="60.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="61.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="61.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="61.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="119.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="119.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="119.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="120.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="120.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="120.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="3599.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="3599.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="3599.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="3600.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="3600.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="3600.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="3601.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="3601.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="3601.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="3660.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="3660.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="3660.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="3661.50 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="3661.50 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="3661.50 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="7199.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="7199.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="7199.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="7200.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="7200.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="7200.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="7260.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="7260.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="7260.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="35999.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="35999.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="35999.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="36000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="36000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="36000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="86399.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="86399.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="86399.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="86400.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="86400.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="86400.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="86401.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="86401.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="86401.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="90000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="90000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="90000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="90060.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="90060.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="90060.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="172800.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="172800.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="172800.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="176461.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="176461.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="176461.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="604800.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="604800.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="604800.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="604801.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="604801.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="604801.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="694861.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="694861.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="694861.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="1209600.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="1209600.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="1209600.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="31536000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="31536000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="31536000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="31536001.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="31536001.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="31536001.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="40000000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="40000000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="40000000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="315360000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="315360000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="315360000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="315360061.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="315360061.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="315360061.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+@uptime="400000000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime
+@uptime="400000000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -p
+@uptime="400000000.00 5.00" @loadavg="0.10 12.34 100.05 1/2 3" uptime -s
+TZ=Asia/Tokyo uptime
+TZ=America/St_Johns uptime -s
+uptime -V
+uptime --help
+uptime x
+uptime -x
+uptime --pretty
+uptime --since
+uptime -p -s
+uptime
+uptime -s
