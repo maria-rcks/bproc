@@ -11,8 +11,11 @@
 | `umount` | folders, `-l`, `-f` | `-a`, `-R`, `-v`, `-q`, devices |
 | `free` | all options | wrong calls, `--help` |
 | `uptime` | alone, `-p`, `-s` | wrong calls, `--help` |
+| `top` | `-b` with `-n -d -p -o -c -w -e -E -i -S -1`, and `-u` and `-U` with `-n1` | the screen, threads (`-H`), fields to sort by that need more files, whoever saved settings for it, `COLUMNS` and `LINES` without a number behind `-w` |
 
-`top`, `watch`, `pstree`, `fuser`, `lsblk`, `findmnt`, `netstat`, `setsid`, `flock`, `renice`, `ionice`, `taskset` and `vmstat` are names it knows and hands over for now.
+`top` measures for a tenth of a second before the first frame, like the original, which waits as long once more before it starts. With characters past ASCII in a name and a UTF-8 language the original answers. Without one, bproc ends with an error.
+
+`watch`, `pstree`, `fuser`, `lsblk`, `findmnt`, `netstat`, `setsid`, `flock`, `renice`, `ionice`, `taskset` and `vmstat` are names it knows and hands over for now.
 
 `mount` and `umount` need nothing else on the machine: no `/proc`, no originals, and no newer mount calls in the kernel. There bproc also words the errors itself.
 

@@ -7,7 +7,7 @@ musl-gcc -O1 -static -s -o /tmp/zoo-wait test/wait.c      # outside, then copy i
 useradd -u 1000 -m dev; useradd -u 1001 -m averylongusername
 python3 test/zoo.py & sleep 4
 for t in ps ss lsof pgrep kill free uptime; do python3 test/same.py ./bproc test/$t.txt; done
-python3 test/mounts.py ./bproc; python3 test/disks.py ./bproc 1 60
+python3 test/mounts.py ./bproc; python3 test/disks.py ./bproc 1 60; python3 test/top.py ./bproc 1 60
 python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 ```
 
@@ -21,9 +21,10 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 | `test/kills.py`: real signals to made-up processes, 230 fixed calls and random ones, with signals in every place and spelling, in five languages and with command lines past 128 KiB | the same processes got the same signal in all 1,338 calls of the last run |
 | `test/chars.py`: every character there is, in command lines, as `ps` and `pgrep` print it, in C and C.UTF-8 | no difference in 1,112,063 characters |
 | `test/cut.py`: where a command line past 128 KiB is cut, in `pgrep` | 640 of 640 |
+| `test/top.py`: `top -b` on a made-up `/proc`, in which every number is chosen: fixed and random processes, one frame and two | no difference in 2,289 runs with three seeds, 2,094 of them answered here |
 | `test/logins.py`: which sessions of systemd `uptime` counts | 30 of 30 |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 105 of 105, in three crowds |
-| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there, also from fstab, by label and by the look of the disk | 80 of 80, with musl and with blibc |
+| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there, also from fstab, by label and by the look of the disk | 81 of 81, with musl and with blibc |
 | `test/edges.py`: pipes nobody reads, a full disk, few open files, threads instead of processes | no difference in 279 calls, 154 of them answered here |
 | `test/handover.py`: the original as a program, a wrapper, packed or unreadable; copies, links and scripts of bproc in its place; wrappers that call themselves, compared with a system without bproc; calls inside each other up to 260 deep | 298 of 298, with musl and with blibc |
 | `test/old-cpu.sh`: a processor without AVX2, where the originals run | 10 of 10 |

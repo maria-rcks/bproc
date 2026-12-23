@@ -29,7 +29,8 @@ check 0 'State' ss -ltn
 check 1 '' lsof -nP -iTCP:3000 -sTCP:LISTEN
 no="no other"
 check 127 "$no" ps axm
-check 127 "$no" top -bn1
+check 0 'Tasks:' top -bn1
+check 127 "$no" top
 check 1 "can't find in /etc/fstab" mount /x
 check 32 'must be superuser to unmount' umount -a
 check 127 "$no" umount -t tmpfs -a

@@ -3,7 +3,7 @@
   <img src="logo/wordmark-light.svg" alt="bproc" height="56">
 </picture>
 
-The Linux tools that look at processes, sockets, memory and mounts, written in [Blood](https://blood-lang.org) as one small static program. It answers to `ps`, `ss`, `lsof`, `free`, `kill`, `pgrep`, `pkill`, `uptime`, `mount` and `umount` with the same output, errors and exit codes as Debian 13's own, and hands every form it doesn't know to them.
+The Linux tools that look at processes, sockets, memory and mounts, written in [Blood](https://blood-lang.org) as one small static program. It answers to `ps`, `ss`, `lsof`, `free`, `kill`, `pgrep`, `pkill`, `uptime`, `top`, `mount` and `umount` with the same output, errors and exit codes as Debian 13's own, and hands every form it doesn't know to them.
 
 ## How much faster
 
@@ -33,6 +33,7 @@ It runs on Linux x86-64. The originals stay installed: bproc looks for them in `
 - `lsof` by port, process, user, command, descriptor and file
 - `pgrep` and `pkill` with nearly all options, `kill` with a signal and process numbers
 - `free` and `uptime` with all options
+- `top -b`, for scripts and logs; the screen with its keys belongs to the original
 - `mount` and `umount` for file systems, bind mounts and remounts. On a machine with nothing else on it also from fstab, by label, and for disks whose kind it finds out itself
 
 Everything else becomes the original before anything is printed or changed. `pkill`, `kill`, `mount` and `umount` can't be taken back, so whatever might do more here than the original would goes there too. [docs/coverage.md](docs/coverage.md) has the details.

@@ -15,7 +15,6 @@ pub fn uptime(mut c: Ctx) -> bool needs { Sys } {
     let hundredths: u64 = 0
     if k < b.len() && b.view_of()[k] == '.' { k += 1; hundredths = take_u64(b, mut k) }
     if mode == 'p' { pretty(mut c.out, up); return true }
-    let now = time_now()
     if mode == 's' {
         let t = std.os.Timespec { sec: 0, nsec: 0 }
         let _ = Sys.sys_clock(0, mut t)
@@ -31,28 +30,35 @@ pub fn uptime(mut c: Ctx) -> bool needs { Sys } {
         c.out.push_byte('\n')
         return true
     }
-    let users = count_users(mut b)
-    if slurp_line(b"/proc/loadavg\0", mut b) != 0 { return c.pass(b"/proc/loadavg can't be read") }
     c.out.push_byte(' ')
-    put_clock(mut c.out, local_time(now), true)
-    c.out.push_str(" up ")
+    if !put_status(mut c.out, up) { return c.pass(b"/proc/loadavg can't be read") }
+    c.out.push_byte('\n')
+    true
+}
+
+/// `12:00:00 up 3 days,  4:05,  1 user,  load average: 0.10, 0.20, 0.30`, for `uptime` and `top`.
+pub fn put_status(mut out: std.bytes.Bytes, up: u64) -> bool needs { Sys } {
+    let b = std.bytes.Bytes.new()
+    let users = count_users(mut b)
+    if slurp_line(b"/proc/loadavg\0", mut b) != 0 { return false }
+    put_clock(mut out, local_time(time_now()), true)
+    out.push_str(" up ")
     let days = up / 86400
-    if days > 0 { c.out.push_u64(days); c.out.push_str(if days == 1 { " day, " } else { " days, " }) }
+    if days > 0 { out.push_u64(days); out.push_str(if days == 1 { " day, " } else { " days, " }) }
     let hours = up / 3600 % 24
     let minutes = up / 60 % 60
-    if hours > 0 { put_right(mut c.out, hours, 2); c.out.push_byte(':'); put_zeros(mut c.out, minutes, 2) } else { c.out.push_u64(minutes); c.out.push_str(" min") }
-    c.out.push_str(", ")
-    put_right(mut c.out, users, 2)
-    c.out.push_str(if users == 1 { " user,  load average: " } else { " users,  load average: " })
+    if hours > 0 { put_right(mut out, hours, 2); out.push_byte(':'); put_zeros(mut out, minutes, 2) } else { out.push_u64(minutes); out.push_str(" min") }
+    out.push_str(", ")
+    put_right(mut out, users, 2)
+    out.push_str(if users == 1 { " user,  load average: " } else { " users,  load average: " })
     let d: [u8] = b.view_of()
     let at: u64 = 0
     for n in 0..3 {
         let e = std.bytes.find_byte(d, at, d.len(), ' ')
-        if n > 0 { c.out.push_str(", ") }
-        c.out.push_bytes(d[at..e])
+        if n > 0 { out.push_str(", ") }
+        out.push_bytes(d[at..e])
         at = if e < d.len() { e + 1 } else { e }
     }
-    c.out.push_byte('\n')
     true
 }
 

@@ -10,7 +10,7 @@ A language model may have met such source in its training, and nobody can list t
 
 ## Read
 
-- Manual pages of Debian 13: ps(1), pgrep(1), kill(1), free(1), uptime(1), ss(8) in full; lsof(8) up to its section on security, and the section on output in part; umount(8) in full; mount(8) up to the options of single file systems.
+- Manual pages of Debian 13: ps(1), pgrep(1), kill(1), free(1), uptime(1), ss(8) in full; top(1): the overview, options, summary, most of the fields, files and variables; watch(1); lsof(8) up to its section on security, and the section on output in part; umount(8) in full; mount(8) up to the options of single file systems.
 - How file systems mark their disks (`src/disks.blood`) is the writer's knowledge of their published layouts, checked against disks made by e2fsprogs, dosfstools, exfatprogs, xfsprogs, btrfs-progs, squashfs-tools and genisoimage, and against what the original recognises. fstab(5) wasn't opened either; the rules come from mount(8) and from running the original.
 - For the kernel's side no page was opened. The layout of `/proc/PID/stat` and `status`, of `struct inet_diag_msg`, both requests for it, `mountinfo` and `locks`, the calls of the newer mount interface, the flags in `linux/mount.h` and the numbers of system calls and `ioctl`s are the writer's knowledge of proc(5), sock_diag(7) and the headers `linux/inet_diag.h`, `linux/netlink.h` and `asm/ioctls.h`, checked by comparing every field with the originals.
 - Blood 0.0.20: its guide, `SKILL.md` and the references on the language and on traps.

@@ -81,7 +81,7 @@ priv fn run(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     if std.bytes.eq(n, b"ss") { return ss(mut c) }
     if std.bytes.eq(n, b"lsof") { return lsof(mut c) }
     if locale(false).foreign { return c.pass(b"another language than English") }
-    if (std.bytes.eq(n, b"ps") || std.bytes.eq(n, b"uptime")) && odd_zone() { return c.pass(b"a time zone by its rules") }
+    if (std.bytes.eq(n, b"ps") || std.bytes.eq(n, b"uptime") || std.bytes.eq(n, b"top")) && odd_zone() { return c.pass(b"a time zone by its rules") }
     if std.bytes.eq(n, b"ps") { return ps(mut c) }
     if std.bytes.eq(n, b"mount") { return mount(mut c) }
     if std.bytes.eq(n, b"umount") { return umount(mut c) }
@@ -90,6 +90,7 @@ priv fn run(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     if std.bytes.eq(n, b"kill") { return kill(mut c) }
     if std.bytes.eq(n, b"free") { return free(mut c) }
     if std.bytes.eq(n, b"uptime") { return uptime(mut c) }
+    if std.bytes.eq(n, b"top") { return top(mut c) }
     c.pass(b"this tool isn't written yet")
 }
 
