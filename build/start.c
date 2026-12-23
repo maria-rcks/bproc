@@ -32,14 +32,20 @@ static const char *base(const char *s) {
   return r;
 }
 
-/* Whether `path` is bproc itself, under this or another path. Its ELF header carries a mark. */
+/* The name by which bproc knows itself, in a note. The linker puts notes first in the file, and strip
+   keeps them because they are loaded with the program. */
+__attribute__((used, section(".note.bproc"), aligned(4))) static const struct { int name, text, kind; char a[8], b[8]; } mark = {6, 6, 1, "bproc", "bproc"};
+
+/* Whether `path` may be bproc, under this or another path: its start has the name in it, or can't be read. */
 static int is_bproc(const char *path) {
-  char h[16];
+  static char h[1024];
   long fd = call3(2, path, (void *)0x80000, 0), n;
-  if (fd < 0) return 0;
-  n = call3(0, (void *)fd, h, (void *)16);
+  if (fd < 0) return fd != -2 && fd != -20;
+  n = call3(0, (void *)fd, h, (void *)sizeof h);
   call3(3, (void *)fd, 0, 0);
-  return n == 16 && h[9] == 'b' && h[10] == 'p' && h[11] == 'r' && h[12] == 'o' && h[13] == 'c';
+  if (n < 0) return 1;
+  for (long i = 0; i + 5 <= n; i++) if (h[i] == 'b' && h[i + 1] == 'p' && h[i + 2] == 'r' && h[i + 3] == 'o' && h[i + 4] == 'c') return 1;
+  return 0;
 }
 
 /* sp: argc, argv..., 0, envp..., 0, auxv... */

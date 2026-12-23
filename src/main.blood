@@ -105,13 +105,14 @@ priv fn original(c: Ctx) -> u8 needs { Sys } {
     127
 }
 
-/// Whether the program at `path` is bproc. The build leaves a mark in the unused bytes of the ELF
-/// header, so this needs no `/proc` and also finds copies.
+/// Whether the program at `path` may be bproc. The build puts its name into a note at the very start of
+/// the file, which is loaded with the program, so `strip` leaves it alone. That needs no `/proc`, and
+/// also finds copies and scripts that start bproc. A file that can be started but not read may be one.
 priv fn is_bproc(path: [u8]) -> bool needs { Sys } {
     let fd = Sys.sys_openat(AT_CWD, path, O_READ, 0)
-    if fd < 0 { return false }
-    let head: [u8; 16] = [0; 16]
+    if fd < 0 { return !(errno() is 2 | 20) }
+    let head: [u8; 1024] = [0; 1024]
     let n = Sys.sys_read(fd, mut head)
     let _ = Sys.sys_close(fd)
-    n == 16 && same(head[9..14], b"bproc")
+    n < 0 || std.bytes.find(head, 0, n.to_u64(), b"bproc") < n.to_u64()
 }

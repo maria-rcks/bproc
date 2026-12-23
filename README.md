@@ -14,7 +14,7 @@ Linux x86-64 needs Blood 0.0.19, clang 16 or newer, lld and musl's development f
 ln -s "$PWD/bproc" ~/bin/ps       # or start it through a link with the tool's name
 ```
 
-The originals stay where they are. bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, and knows itself by a mark in the file, so it never starts another copy of itself. On a system that has no original, an unknown form ends with a message and status 127. A processor without AVX2 gets the originals for everything.
+The originals stay where they are. bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, and knows itself by a mark at the start of the file that survives `strip`, so it never starts another copy of itself, also without `/proc`. A file there that may be started but not read is passed over. On a system that has no original, an unknown form ends with a message and status 127. A processor without AVX2 gets the originals for everything.
 
 `BPROC_WHY=1` says why a call was handed over. `BLOOD_TOOLS_OFF=1` hands over everything.
 
