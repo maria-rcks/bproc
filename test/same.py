@@ -100,10 +100,11 @@ def run(path, words, env, made={}):
     return out.read(), err.read(), code
 
 def still(text):
-    """The output without the lines of this test itself. The kernel's workers take the name of what they
+    """The output without the lines of this test and of what started it, whose share of
+    the processor changes from call to call. The kernel's workers take the name of what they
     did last, so only their number counts."""
     text = re.sub(rb"(kworker/[^ -]*)[+-][^\]\n]*", rb"\1", text)
-    mine = [str(p).encode() for p in (PID, os.getpid())]
+    mine = [str(p).encode() for p in (PID, os.getpid(), os.getppid()) if p > 1]
     return [l for l in text.split(b"\n") if not any(m in l.split()[:8] for m in mine)]
 
 SAVE = os.environ.get("SAVE", "/tmp/bproc-differences")

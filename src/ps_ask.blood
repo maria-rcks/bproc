@@ -96,7 +96,8 @@ priv fn PsAsk.sysv(mut a: PsAsk, words: Vec<std.bytes.Bytes>, w: [u8], mut i: u6
         k += 1
         match b {
             'A' | 'e' => a.all = true
-            'a' => { a.any_sysv = true; a.no_leaders = true; a.with_tty = true }
+            // Which of `-a` and `-d` wins depends on their order.
+            'a' => { if a.any_sysv && !a.with_tty { return false }; a.any_sysv = true; a.no_leaders = true; a.with_tty = true }
             'd' => { a.any_sysv = true; a.no_leaders = true; if a.with_tty { return false } }
             'N' => a.negate = true
             'f' | 'F' | 'l' | 'j' | 'y' | 'c' | 'P' => a.unix.push_byte(b)

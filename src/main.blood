@@ -3,12 +3,12 @@
 namespace bproc
 
 pub fn main() -> u8 {
-    provide { Sys, Kids, std.sys.SystemEnv } { start() }
+    provide { Sys, Kids, Mounts, std.sys.SystemEnv } { start() }
 }
 
 priv const TOOLS: str = " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat "
 
-priv fn start() -> u8 needs { Sys, Kids, std.sys.Env } {
+priv fn start() -> u8 needs { Sys, Kids, Mounts, std.sys.Env } {
     let words: Vec<std.bytes.Bytes> = []
     if std.os.argv0_bytes() is .Some(w) { words.push(own(w)) } else { words.push(own(b"bproc")) }
     let i: u64 = 0
@@ -61,12 +61,14 @@ priv fn is_tool(name: [u8]) -> bool {
 }
 
 /// Runs the tool, or answers `false` for the original.
-priv fn run(mut c: Ctx) -> bool needs { Sys, Kids } {
+priv fn run(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     let t = c.tool.clone()
     let n: [u8] = t.view_of()
     if std.bytes.eq(n, b"ps") { return ps(mut c) }
     if std.bytes.eq(n, b"ss") { return ss(mut c) }
     if std.bytes.eq(n, b"lsof") { return lsof(mut c) }
+    if std.bytes.eq(n, b"mount") { return mount(mut c) }
+    if std.bytes.eq(n, b"umount") { return umount(mut c) }
     if std.bytes.eq(n, b"pgrep") { return pgrep(mut c, false) }
     if std.bytes.eq(n, b"pkill") { return pgrep(mut c, true) }
     if std.bytes.eq(n, b"kill") { return kill(mut c) }
@@ -103,6 +105,17 @@ priv fn original(c: Ctx) -> u8 needs { Sys } {
     m.push_byte('\n')
     let _ = write_all(2, m)
     127
+}
+
+/// Whether the system has a program of its own under this name.
+pub fn has_original(tool: [u8]) -> bool needs { Sys } {
+    for dir in ["/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"] {
+        let p = own(dir)
+        p.push_bytes(tool)
+        p.push_byte(0)
+        if Sys.sys_access(p, 1) == 0 && !is_bproc(p) { return true }
+    }
+    false
 }
 
 /// Whether the program at `path` may be bproc. The build puts its name into a note at the very start of

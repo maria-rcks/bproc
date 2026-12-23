@@ -30,8 +30,8 @@ check 1 '' lsof -nP -iTCP:3000 -sTCP:LISTEN
 no="no other"
 check 127 "$no" ps axm
 check 127 "$no" top -bn1
-check 127 "$no" mount
-check 127 "$no" umount /x
+check 127 "$no" mount /x
+check 127 "$no" umount -a
 check 127 "$no" /bin/ps axm
 check 127 "$no" /sbin/ps axm
 check 127 "$no" lsof /etc/passwd
@@ -47,7 +47,29 @@ check 127 "$no" /bin/ps axm
 check 127 "$no" /sbin/free
 check 127 "$no" /usr/bin/pgrep x
 check 127 "$no" /bin/mount
+check 127 "$no" /bin/umount
 check 1 'No such process' /bin/kill 4194300
+# Mounting with nothing else there: no /proc, no table, no helper. With and without the newer calls.
+printf '%s' '{"defaultAction":"SCMP_ACT_ALLOW","syscalls":[{"names":["fsopen","fsconfig","fsmount","move_mount","open_tree","mount_setattr","fspick"],"action":"SCMP_ACT_ERRNO","errnoRet":38}]}' > "$w/old.json"
+mkdir -p "$w/mnt"
+for kernel in new old; do
+  flags="--privileged -v $w:/alone debian:trixie"; [ $kernel = new ] || flags="--security-opt seccomp=$w/old.json $flags"
+  in_there() { want=$1; text=$2; check "$want" "$text" sh -c "c() { chroot /alone /usr/bin/\"\$@\"; }; $3"; }
+  in_there 0 'ps -eo args' 'c mount -t proc proc /proc && c ps -eo args && c umount /proc'
+  in_there 0 'proc on /proc type proc (rw,relatime)' 'c mount -t proc proc /proc && c mount -t proc | tail -1; c umount /proc'
+  in_there 0 'tmpfs t rw,size=1024k' 'c mount -t tmpfs -o size=1m,nosuid t /mnt && c mount -t proc p /proc && cat /alone/proc/self/mountinfo; c umount /mnt; c umount /proc'
+  in_there 0 'ReadOnly' 'c mount --bind /etc /mnt && c mount -o remount,bind,ro /mnt && { touch /alone/mnt/x 2>/dev/null || echo ReadOnly; }; c umount /mnt'
+  in_there 32 'mount: /nodir: mount point does not exist.' 'c mount -t tmpfs t /nodir'
+  in_there 32 "mount: /mnt: unknown filesystem type 'bogusfs'." 'c mount -t bogusfs x /mnt'
+  in_there 32 'mount: /mnt: special device /nothing does not exist.' 'c mount --bind /nothing /mnt'
+  in_there 32 'umount: /mnt: not mounted.' 'c umount /mnt'
+  in_there 32 'umount: /nodir: no mount point specified.' 'c umount /nodir'
+  in_there 32 'umount: /mnt: target is busy.' 'c mount -t tmpfs t /mnt; cd /alone/mnt; c umount /mnt; r=$?; cd /; c umount /mnt; exit $r'
+  in_there 32 'must be superuser to use mount' 'chroot --userspec=99:99 /alone /usr/bin/mount -t tmpfs t /mnt'
+  in_there 127 'name source, place and -t' 'c mount /mnt'
+  in_there 127 'name it with -t' 'c mount /dev/x /mnt'
+done
+flags="-v $w:/alone debian:trixie chroot /alone"
 # Copies that were stripped, all of them, so that no path leads to an untouched one.
 for f in "$w"/usr/bin/top "$w"/bin/top; do strip "$f"; done
 check 127 "$no" /usr/bin/top

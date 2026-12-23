@@ -689,3 +689,10 @@ ps -eo pid --sort=-vsize
 ps -eo pid --sort=-vsz
 ps -eo pid --sort=-wchan
 ps -eo pid --sort=-wname
+ps -d -a
+ps -a -d
+ps -da
+ps -ad
+ps -a -a
+ps -d -d
+ps -d -a --ppid 1
