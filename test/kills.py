@@ -10,6 +10,8 @@ CROWD = [("node", ["node", "/srv/app/server.js"], 0), ("vite", ["node", "vite", 
          ("python3", ["python3", "-m", "http.server"], 0), ("next-server (v1", ["next-server (v15)"], 1000), ("sleep", ["sleep", "100"], 0), ("sleep", ["sleep", "1000"], 1000),
          ("my.app", ["my.app"], 0), ("myxapp", ["myxapp"], 0), ("stubborn", ["stubborn"], 0), ("worker", ["worker", "--node"], 33)]
 
+SAVE = os.environ.get("SAVE", "/tmp/bproc-differences")
+
 def inner(words):
     """Process 1 of its own space: signals from inside can't end it."""
     signal.signal(signal.SIGINT, signal.SIG_DFL)
@@ -66,7 +68,10 @@ def main():
             w = ["kill"] + r.choice([[], ["-9"], ["-KILL"], ["-TERM"], ["-s", "INT"], ["-0"], ["-HUP"]]) + r.sample(["%0", "%1", "%3", "%5", "%10", "999999", "%7", "--"], r.randint(1, 4))
         a = outer(f"/usr/bin/{w[0]}", w); b = outer(f"{folder}/{w[0]}", w); count += 1
         if a == b and not a.startswith("nothing"): same += 1
-        else: print("DIFFERENT:", w, "\n  original", a.strip(), "\n  bproc   ", b.strip())
+        else:
+            print("DIFFERENT:", w, "\n  original", a.strip(), "\n  bproc   ", b.strip())
+            os.makedirs(SAVE, exist_ok=True)
+            json.dump({"words": w, "original": a, "bproc": b, "seed": seed, "round": count}, open(f"{SAVE}/kills-{seed}-{count}.json", "w"))
     print(f"{same} of {count} hit the same processes")
 
 inner(sys.argv[2:]) if sys.argv[1:2] == ["--inner"] else main()

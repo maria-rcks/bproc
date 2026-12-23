@@ -7,10 +7,11 @@ usage: same.py BPROC FORMS [-v] [-k TEXT] [-s N/M] [-u USER]
 FORMS has one call per line, as in a shell. `VAR=value` in front sets the environment, `@FILE=TEXT`
 puts a made-up file over /proc/FILE, and `@meminfo=#7` makes one up from the number 7. Both programs
 get the same process number, so they look the same in the lists. Their own line is left out, because
-its memory and state are really different. When the two disagree the pair runs again, because time
+its memory and state are really different. Whenever a pair disagrees, the folder $SAVE
+(/tmp/bproc-differences) keeps the call, both outputs of every round and what `/proc` said right after. When the two disagree the pair runs again, because time
 passes between two calls. A call that goes to the original counts as handed over, not as the same.
 """
-import ctypes, os, random, re, shlex, sys, tempfile
+import ctypes, io, json, os, random, re, shlex, sys, tarfile, tempfile, time
 
 def main():
     args = [a for a in sys.argv[1:] if a not in ("-v",)]
@@ -105,18 +106,50 @@ def still(text):
     mine = [str(p).encode() for p in (PID, os.getpid())]
     return [l for l in text.split(b"\n") if not any(m in l.split()[:8] for m in mine)]
 
+SAVE = os.environ.get("SAVE", "/tmp/bproc-differences")
+
+def proc_now():
+    """What /proc says about every process and the machine, as {file: content}."""
+    out = {}
+    paths = ["stat", "uptime", "meminfo", "loadavg", "net/tcp", "net/tcp6", "net/udp", "net/udp6"]
+    paths += [f"{p}/{f}" for p in os.listdir("/proc") if p.isdigit() for f in ("stat", "status", "cmdline", "wchan", "cgroup")]
+    for p in paths:
+        try: out[p] = open("/proc/" + p, "rb").read()
+        except OSError as e: out[p] = str(e).encode()
+    return out
+
+def save(verdict, words, env, made, rounds, proc):
+    """Keeps a disagreement, also one that a later round didn't have."""
+    place = os.path.join(SAVE, f"{verdict}-{time.time():.3f}-{os.getpid()}"); os.makedirs(place)
+    json.dump({"words": words, "env": env, "made": made}, open(place + "/call.json", "w"), indent=1)
+    for i, (when, who, got) in enumerate(rounds):
+        name = f"{place}/{i:02}-{who}-exit{got[2]}"
+        open(name + ".out", "wb").write(got[0]); open(name + ".err", "wb").write(got[1]); os.utime(name + ".out", (when, when))
+    with tarfile.open(place + "/proc.tar.gz", "w:gz") as t:
+        for p, d in proc.items():
+            i = tarfile.TarInfo(p); i.size = len(d); t.addfile(i, io.BytesIO(d))
+    return place
+
 def compare(real, link, words, env, made):
+    rounds, proc = [], None
+    def go(who, *args):
+        got = run(*args); rounds.append((time.time(), who, got)); return got
     for _ in range(4):
-        a = run(real, words, env, made)
-        b = run(link, words, {**env, "BPROC_WHY": "1"}, made)
+        a = go("original", real, words, env, made)
+        b = go("bproc", link, words, {**env, "BPROC_WHY": "1"}, made)
         if b": to the original: " in b[1]: return "handed", "   (" + b[1].split(b"original: ")[1].split(b"\n")[0].decode() + ")"
-        c = run(real, words, env, made)
+        c = go("original", real, words, env, made)
         for x in (a, c):
-            if (still(x[0]), x[1], x[2]) == (still(b[0]), b[1], b[2]): return "same", ""
+            if (still(x[0]), x[1], x[2]) == (still(b[0]), b[1], b[2]):
+                if proc: save("passed-later", words, env, made, rounds, proc)
+                return "same", ""
+        proc = proc or proc_now()
+    place = save("different", words, env, made, rounds, proc)
     x, y = still(c[0]), still(b[0])
     text = f"\n   exit {c[2]} and {b[2]}" if c[2] != b[2] else ""
     if c[1] != b[1]: text += f"\n   errors {c[1][:200]!r}\n      and {b[1][:200]!r}"
     if len(x) != len(y): text += f"\n   {len(x)} and {len(y)} lines"
+    text += f"\n   kept in {place}"
     n = 0
     for p, q in zip(x, y):
         if p != q:
