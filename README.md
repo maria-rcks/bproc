@@ -72,10 +72,10 @@ python3 test/mounts.py ./bproc
 
 | | |
 |---|---|
-| `test/same.py`: 2,885 calls, output, errors and status | no difference in the 2,486 answered here |
-| `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in 4,429 steps: output, status and mount table |
+| `test/same.py`: 2,882 calls, output, errors and status | no difference in the 2,486 answered here |
+| `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in 4,429 steps: output, status and mount table. Before the last fixes there were 6 kinds |
 | `test/fuzz.py pgrep`, random patterns | no difference in 11,061 |
-| `test/fuzz.py ps`, random options | 12 kinds of difference in the first 200,000, all found by letting it run for hours, all fixed or handed over |
+| `test/fuzz.py ps`, random options | 3 kinds of difference in 176,434 calls, fixed or handed over; none in the 40,435 after that |
 | `test/kills.py`: random `pkill` and `kill`, who dies of what | 3,430 of 3,431; in the other one the process died after the test had looked |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 70 of 70 |
 | `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 56 of 56, with musl and with blibc |
