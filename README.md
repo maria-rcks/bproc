@@ -41,18 +41,18 @@ Milliseconds per call, median, against the original and the fastest other progra
 | | bproc | original | best other |
 |---|---|---|---|
 | `ps aux`, 100 processes | 2.5 | 4.8 | **1.8** BusyBox, with fewer columns |
-| `ps aux`, 10,000 processes | **37** | 235 | 117 BusyBox, with fewer columns |
-| `ps -p`, 10,000 processes | **0.7** | 224 | 93 toybox |
-| `pgrep -f`, 10,000 processes | **25** | 245 | 154 toybox |
-| `lsof -nP -iTCP:3000 -sTCP:LISTEN`, 100 processes | **1.9** | 16 | 6.5 fuser |
-| the same, 10,000 processes | **25** | 254 | 146 ss |
-| `ss -ltnp`, 100 processes | **1.9** | 11 | 6.2 toybox |
-| `ss -tan`, 200 sockets | 3.6 | 11 | **2.8** toybox, without backlog and device |
-| `ss -tan`, 10,000 sockets | **11** | 21 | 33 BusyBox |
-| `free -m` | 0.16 | 0.59 | **0.15** toybox |
-| `uptime` | 0.17 | 0.60 | 0.17 toybox |
+| `ps aux`, 10,000 processes | **38** | 249 | 121 BusyBox, with fewer columns |
+| `ps -p`, 10,000 processes | **0.67** | 208 | 101 toybox |
+| `pgrep -f`, 10,000 processes | **24** | 230 | 147 toybox |
+| `lsof -nP -iTCP:3000 -sTCP:LISTEN`, 100 processes | **1.1** | 12 | 4.1 fuser |
+| the same, 10,000 processes | **24** | 235 | 128 ss |
+| `ss -ltnp`, 100 processes | **1.6** | 9.1 | 4.8 toybox |
+| `ss -tan`, 200 sockets | 2.7 | 8.0 | **2.0** toybox, without backlog and device |
+| `ss -tan`, 10,000 sockets | **11** | 23 | 32 BusyBox |
+| `free -m` | 0.17 | 0.61 | **0.16** toybox |
+| `uptime` | **0.16** | 0.59 | 0.16 toybox |
 
-On lists of thousands it uses up to 8 processors at once. [All rows, memory, sizes and how it was measured](docs/numbers.md).
+`free` and `uptime` are level with toybox within the noise. On lists of thousands bproc uses up to 8 processors at once. [All rows, memory, sizes and how it was measured](docs/numbers.md).
 
 ## Tests
 
@@ -67,10 +67,10 @@ for t in ps ss lsof pgrep kill free uptime; do python3 test/same.py ./bproc test
 
 | | |
 |---|---|
-| `test/same.py`: about 2,600 calls, output, errors and status | no difference in the 2,287 answered here, also as an ordinary user |
-| `test/fuzz.py pgrep`, random patterns | no difference in 11,697, after 12 found and fixed before |
-| `test/fuzz.py ps`, random options | 7 differences in 20,278, all from renamed headers and `e` with `comm`; those now go to the original |
-| `test/kills.py`: random `pkill` and `kill`, who dies of what | 2,187 of 2,188; in the other one the process died after the test had looked |
+| `test/same.py`: 2,661 calls, output, errors and status | no difference in the 2,291 answered here, also as an ordinary user. In one of twelve runs two calls of `ps` differed, and it has not been found out which |
+| `test/fuzz.py pgrep`, random patterns | no difference in 11,061 |
+| `test/fuzz.py ps`, random options | no difference in 16,874 |
+| `test/kills.py`: random `pkill` and `kill`, who dies of what | 3,430 of 3,431; in the other one the process died after the test had looked |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 70 of 70 |
 | `test/alone.sh`: a system without originals, and without `/proc` | 25 of 25 |
 

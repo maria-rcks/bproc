@@ -1,46 +1,52 @@
 # Numbers
 
-Median time of a whole call in milliseconds, from start to end, output to `/dev/null`. The programs ran in turn, 150 rounds on the quiet system, 7 with 10,000 processes and 11 with 10,000 sockets. Measured on December 23, 2026 on a virtual machine with 8 cores of an AMD EPYC and Linux 7.0, in containers with Debian 13. Raw results are in [numbers.jsonl](numbers.jsonl), and `bench/run.py` made them.
+Median time of a whole call in milliseconds, from start to end, output to `/dev/null`. The programs ran in turn, 150 rounds on the quiet system, 7 with 10,000 processes and 11 with 10,000 sockets. Measured on December 23, 2026 on a virtual machine with 8 cores of an AMD EPYC and Linux 7.0, in containers with Debian 13. The same measurement twice in a row differs by 18% in the median row on the quiet system, 3% with 10,000 processes and 9% with 10,000 sockets, and at worst by 121%, 38% and 17%. So compare within a row, where the programs took turns, and take rows that are closer than that as level. Raw results are in [numbers.jsonl](numbers.jsonl), and `bench/run.py` made them.
 
 ## A quiet system: about 100 processes, 200 sockets
 
+<!-- small -->
 | | bproc | original | busybox | toybox | uutils | procs | somo | fuser | ss | lsfd |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `ps aux` | 2.47 | 4.77 | **1.76** | 3.02 | refuses | 108.32 |  |  |  |  |
-| `ps -ef` | **1.81** | 4.71 | **1.81** | 2.45 | 6.49 |  |  |  |  |  |
-| `ps -eo pid,args` | **0.84** | 3.81 | 1.26 | 1.66 | 3.90 |  |  |  |  |  |
-| `ps -p` | **0.33** | 3.35 |  | 1.23 | 4.49 |  |  |  |  |  |
-| `pgrep -f` | **0.92** | 3.38 |  | 2.34 | 4.65 |  |  |  |  |  |
-| `pgrep -x` | **0.52** | 2.57 |  | 1.52 | 3.83 |  |  |  |  |  |
-| `ss -ltnp` | **1.94** | 11.17 |  | 6.22 |  |  | 23.07 |  |  |  |
-| `ss -tan` | 3.60 | 10.88 | 3.15 | **2.83** |  |  |  |  |  |  |
-| `lsof one port` | **1.86** | 15.73 |  |  |  |  |  | 6.50 | 10.67 | 16.38 |
-| `lsof -nP -i` | **6.11** | 16.01 |  |  |  |  |  |  |  | 14.79 |
-| `free -m` | 0.16 | 0.59 | 0.23 | **0.15** | 0.51 |  |  |  |  |  |
-| `uptime` | **0.17** | 0.60 | 0.25 | 0.17 |  |  |  |  |  |  |
-| `kill -0` | **0.13** | 0.37 | 0.21 | 0.15 |  |  |  |  |  |  |
+| `ps aux` | 2.47 | 4.77 | **1.76** | 2.92 | refuses | 107.91 |  |  |  |  |
+| `ps -ef` | 1.80 | 4.57 | **1.66** | 2.52 | 6.00 |  |  |  |  |  |
+| `ps -eo pid,args` | **0.66** | 3.38 | 1.13 | 1.51 | 3.40 |  |  |  |  |  |
+| `ps -p` | **0.27** | 2.81 |  | 0.99 | 3.86 |  |  |  |  |  |
+| `pgrep -f` | **1.16** | 3.80 |  | 2.50 | 5.29 |  |  |  |  |  |
+| `pgrep -x` | **0.71** | 3.63 |  | 1.91 | 4.94 |  |  |  |  |  |
+| `ss -ltnp` | **1.62** | 9.12 |  | 4.84 |  |  | 19.10 |  |  |  |
+| `ss -tan` | 2.71 | 8.04 | 2.09 | **2.01** |  |  |  |  |  |  |
+| `lsof one port` | **1.09** | 12.44 |  |  |  |  |  | 4.12 | 7.38 | 11.92 |
+| `lsof -nP -i` | **4.51** | 14.19 |  |  |  |  |  |  |  | 11.83 |
+| `free -m` | 0.17 | 0.61 | 0.24 | **0.16** | 0.53 |  |  |  |  |  |
+| `uptime` | **0.16** | 0.59 | 0.23 | 0.16 |  |  |  |  |  |  |
+| `kill -0` | **0.12** | 0.34 | 0.20 | 0.13 |  |  |  |  |  |  |
+<!-- end -->
 
 ## 10,000 processes
 
+<!-- crowd -->
 | | bproc | original | busybox | toybox | uutils | procs | somo | fuser | ss | lsfd |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `ps aux` | **37.31** | 235.39 | 117.13 | 253.06 | refuses | 647.62 |  |  |  |  |
-| `ps -ef` | **28.82** | 244.03 | 116.62 | 177.12 | 410.12 |  |  |  |  |  |
-| `ps -eo pid,args` | **19.54** | 221.19 | 104.36 | 146.24 | 227.50 |  |  |  |  |  |
-| `ps -p` | **0.74** | 224.43 |  | 92.64 | 310.06 |  |  |  |  |  |
-| `pgrep -f` | **25.13** | 244.82 |  | 154.01 | 364.34 |  |  |  |  |  |
-| `pgrep -x` | **16.57** | 238.11 |  | 113.26 | 364.61 |  |  |  |  |  |
-| `ss -ltnp` | **23.43** | 136.67 |  | 145.23 |  |  | 203.82 |  |  |  |
-| `lsof one port` | **25.26** | 254.05 |  |  |  |  |  | 252.35 | 146.46 | 897.25 |
+| `ps aux` | **38.10** | 249.32 | 121.06 | 242.39 | refuses | 689.42 |  |  |  |  |
+| `ps -ef` | **30.14** | 252.89 | 121.26 | 185.26 | 429.67 |  |  |  |  |  |
+| `ps -eo pid,args` | **21.30** | 231.25 | 116.25 | 154.24 | 252.24 |  |  |  |  |  |
+| `ps -p` | **0.67** | 207.96 |  | 101.44 | 307.69 |  |  |  |  |  |
+| `pgrep -f` | **24.27** | 230.46 |  | 147.48 | 362.70 |  |  |  |  |  |
+| `pgrep -x` | **17.29** | 232.34 |  | 104.29 | 349.55 |  |  |  |  |  |
+| `ss -ltnp` | **25.36** | 134.46 |  | 147.65 |  |  | 205.66 |  |  |  |
+| `lsof one port` | **23.81** | 235.40 |  |  |  |  |  | 231.55 | 127.50 | 817.62 |
+<!-- end -->
 
 ## 10,000 sockets
 
+<!-- net -->
 | | bproc | original | busybox | toybox | somo | fuser | ss | lsfd |
 |---|---|---|---|---|---|---|---|---|
-| `ss -ltnp` | **19.22** | 45.85 |  | 158.22 | 81.34 |  |  |  |
-| `ss -tan` | **11.37** | 20.99 | 33.42 | 34.33 |  |  |  |  |
-| `lsof one port` | **20.39** | 113.49 |  |  |  | 56.24 | 57.48 | 185.44 |
-| `lsof -nP -i` | **40.40** | 118.15 |  |  |  |  |  | 242.71 |
+| `ss -ltnp` | **17.88** | 40.97 |  | 148.26 | 66.02 |  |  |  |
+| `ss -tan` | **10.74** | 22.67 | 32.05 | 32.19 |  |  |  |  |
+| `lsof one port` | **18.35** | 95.16 |  |  |  | 45.48 | 43.16 | 144.49 |
+| `lsof -nP -i` | **34.49** | 105.86 |  |  |  |  |  | 183.79 |
+<!-- end -->
 
 ## What the rows compare
 

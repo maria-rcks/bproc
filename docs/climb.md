@@ -1,6 +1,6 @@
 # Climbing
 
-What was tried for speed and what came of it. Milliseconds are medians from `bench/run.py`. Two runs without a change differ by up to 10% on the quiet system and up to 8% on a crowd, so smaller wins aren't believed.
+What was tried for speed and what came of it. Milliseconds are medians from `bench/run.py`. Two runs without a change differ by 18% in the median row on the quiet system (at worst 121%), 3% on a crowd (38%) and 9% with many sockets (17%). So a quiet row counts only against a rival that took turns with it: `ss -tan` went from 1.9 times toybox's time to 1.1 times.
 
 | | Row | Before | After | |
 |---|---|---|---|---|
