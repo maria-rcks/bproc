@@ -34,6 +34,8 @@ def main():
         if n % parts != part: continue
         line = line.rstrip("\n")
         if not line.strip() or line.startswith("#") or pick not in line: continue
+        # The zoo has the numbers from 100 on. Whatever else looks like one of them may move as well: both get the same call.
+        if BASE: line = re.sub(r"(?<![\w.])1\d\d(?![\w.])", lambda m: str(int(m[0]) + BASE), line)
         words = shlex.split(line)
         env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME")}
         made = {}
@@ -51,7 +53,9 @@ def main():
     print(", ".join(f"{v} {k}" for k, v in counts.items()))
     return 1 if counts["different"] else 0
 
-PID = 30000
+# $BASE raises all process numbers, those of the zoo and those in the forms, to look like a system that has run long.
+BASE = int(os.environ.get("BASE", 0))
+PID = 30000 + BASE
 USER = None
 
 def memory(seed):

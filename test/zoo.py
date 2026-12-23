@@ -139,8 +139,8 @@ def files():
     os.chdir("/tmp/zoo")
 
 def main():
-    # The same process numbers on every run: 100 for this one, its children from 101 on.
-    with open("/proc/sys/kernel/ns_last_pid", "w") as f: f.write("99")
+    # The same process numbers on every run: 100 for this one, its children from 101 on, and all of them higher by $BASE.
+    with open("/proc/sys/kernel/ns_last_pid", "w") as f: f.write(str(99 + int(os.environ.get("BASE", 0))))
     if os.fork(): os._exit(0)
     os.setsid()
     extra = int(sys.argv[1]) if sys.argv[1:2] and sys.argv[1].isdigit() else 0

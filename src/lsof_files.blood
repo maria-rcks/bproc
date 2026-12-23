@@ -443,11 +443,19 @@ priv fn Walk.socket(mut w: Walk, mut a: Lsof, pid: u64, fd: u64, ino: u64, dev: 
     if same(proto, b"NETLINK") {
         // One with an address is listed by the kernel, and the original says what it listens to.
         let list = std.bytes.Bytes.new()
-        let _ = w.dir.whole(b"net/netlink\0", mut list)
-        let key = own(b" ")
-        key.push_u64(ino)
-        key.push_byte(' ')
-        if std.bytes.find(list, 0, list.len(), key) < list.len() { w.why = "a netlink socket with an address"; return false }
+        if w.dir.whole(b"net/netlink\0", mut list) != 0 { w.why = "/proc/net/netlink can't be read"; return false }
+        let d: [u8] = list.view_of()
+        let at: u64 = 0
+        while at < d.len() {
+            // Its number is the last word. Blanks follow it only when it is short.
+            let end = std.bytes.find_byte(d, at, d.len(), '\n')
+            let e = end
+            while e > at && d[e - 1] == ' ' { e -= 1 }
+            let k = e
+            while k > at && is_digit(d[k - 1]) { k -= 1 }
+            if all_u64(d[k..e]) is .Some(n) && n == ino { w.why = "a netlink socket with an address"; return false }
+            at = end + 1
+        }
     }
     o.kind = noted(mut text, b"sock")
     o.device = push_device(mut text, dev)
