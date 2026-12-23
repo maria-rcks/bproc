@@ -96,6 +96,8 @@ pub fn plan(mut c: Ctx, given: [u8], to: [u8], kinds: [u8], w: Wish) -> Option<P
         if hit is .Some(x) { p.from = x.clone() } else { p.lost = true; return .Some(p) }
     }
     if w.bind { p.from = real_path(p.from); return .Some(p) }
+    // Every kind but these: that asks for the look of the disk, and one that isn't there has none.
+    if starts(kinds, b"no") && p.from.len() > 0 && Sys.sys_access(c_path(p.from), 0) != 0 && errno() == 2 { p.code = 2; return .Some(p) }
     if starts(kinds, b"no") { let _ = c.pass(b"a choice of file systems; name one with -t"); return .None }
     let at: u64 = 0
     while at < kinds.len() {

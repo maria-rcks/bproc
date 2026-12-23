@@ -26,6 +26,10 @@ priv fn rule_of(tool: [u8]) -> Option<Rule> {
     if same(tool, b"uptime") { return .Some(Rule { known: "hpsV", valued: "", names: " help pretty since version ", named_valued: " ", ends: "hsV", status: 1 }) }
     if same(tool, b"ss") { return .Some(Rule { known: "abdefhilmnoprstuvwxzABDEFHKMNOQSTVZ046", valued: "fADFN", names: " all bound-inactive bpf bpf-map-id bpf-maps cgroup context contexts dccp diag events extended family filter help inet-sockopt info ipv4 ipv6 kill listening memory mptcp net no-header no-queues numeric oneline options packet processes query raw resolve sctp socket summary tcp threads tipc tipcinfo tos udp unix version vsock xdp ", named_valued: " bpf-map-id diag family filter net query socket ", ends: "hV", status: 255 }) }
     if same(tool, b"top") { return .Some(Rule { known: "bcdehinopsuwEHOSUV1", valued: "denopuEU", names: " accum-time-toggle batch batch-mode cmdline-toggle delay filter-any-user filter-only-euser help idle-toggle iterations list-fields pid scale-summary-mem scale-task-mem secure-mode single-cpu-toggle sort-override threads-show version width ", named_valued: " delay filter-any-user filter-only-euser iterations pid scale-summary-mem scale-task-mem sort-override ", ends: "hOV", status: 1 }) }
+    // What can't be taken back. These rules only end a call, and nobody is hit by it.
+    if same(tool, b"pkill") { return .Some(Rule { known: "cefghinoqrstuxAFGHLOPUV", valued: "gqrstuFGOPU", names: " cgroup count delimiter echo euid exact full group help ignore-ancestors ignore-case inverse lightweight list-full list-name logpidfile newest ns nslist older oldest parent pgroup pidfile queue require-handler runstates session signal terminal uid version ", named_valued: " cgroup delimiter euid group ns nslist older parent pgroup pidfile queue runstates session signal terminal uid ", ends: "hV", status: 2 }) }
+    if same(tool, b"mount") { return .Some(Rule { known: "acfhilmnorstvwBFLMNORTUV", valued: "otLNOTU", names: " all bind fake fork fs fstab help internal-only label make- make-private make-rprivate make-rshared make-rslave make-runbindable make-shared make-slave make-unbindable map-groups map-users mkdir move namespace no-canonicalize no-mtab onlyonce options options-mode options-source options-source-force rbind read-only read-write rw show-labels source target target-prefix test-opts types uuid verbose version ", named_valued: " fs fstab label map-groups map-users namespace options options-mode options-source source target target-prefix test-opts types uuid ", ends: "hV", status: 1 }) }
+    if same(tool, b"umount") { return .Some(Rule { known: "acdfhilnqrtvANORV", valued: "tNO", names: " all all-targets detach-loop fake force help internal-only lazy namespace no-canonicalize no-mtab quiet read-only recursive test-opts types verbose version ", named_valued: " namespace test-opts types ", ends: "hV", status: 1 }) }
     .None
 }
 
@@ -136,11 +140,22 @@ pub fn wrong_call(c: Ctx) -> Option<(u8, std.bytes.Bytes)> needs { Sys } {
         if c.words.len() > 1 && starts(c.words[1], b"--") && c.words[1].len() > 2 { return .Some((1, own(b"illegal option character: -"))) }
         return .None
     }
+    if same(tool, b"kill") { return if wrong_kill(c.words) is .Some(m) { .Some((1, m.clone())) } else { .None } }
     let .Some(r) = rule_of(tool) else { return .None }
-    let t = take_apart(c.words, r)
+    let words: Vec<std.bytes.Bytes> = []
+    let signals: u64 = 0
+    for k in 0..c.words.len() {
+        let d: [u8] = c.words[k].view_of()
+        // `pkill` takes its signal out first, wherever it stands.
+        if same(tool, b"pkill") && k > 0 && d.len() > 1 && d[0] == '-' && maybe_signal(d[1..]) { signals += 1; continue }
+        words.push(c.words[k].clone())
+    }
+    // With two of them, or one that may be the value of an option, it isn't sure what the call says.
+    if signals > 1 || (signals == 1 && c.words.len() > 1 && !(c.words[1].len() > 1 && c.words[1].view_of()[0] == '-' && maybe_signal(c.words[1].view_of()[1..]))) { return .None }
+    let t = take_apart(words, r)
     if t.ended { return .None }
     if t.wrong.len() > 0 { return .Some((r.status, t.wrong.clone())) }
-    let m = if same(tool, b"pgrep") { wrong_pgrep(t) } else if same(tool, b"free") { wrong_free(t) } else if same(tool, b"uptime") && t.free.len() > 0 { own(b"bad usage") } else { own(b"") }
+    let m = if same(tool, b"pgrep") || same(tool, b"pkill") { wrong_pgrep(t) } else if same(tool, b"mount") { own(if t.free.len() > 2 { "bad usage" } else { "" }) } else if same(tool, b"umount") { own(if t.free.len() == 0 && t.letters.len() == 0 { "bad usage" } else { "" }) } else if same(tool, b"free") { wrong_free(t) } else if same(tool, b"uptime") && t.free.len() > 0 { own(b"bad usage") } else { own(b"") }
     if m.len() > 0 { .Some((r.status, m)) } else { .None }
 }
 
@@ -151,7 +166,7 @@ priv fn wrong_pgrep(t: Taken) -> std.bytes.Bytes needs { Sys } {
         let v: [u8] = t.values[k].view_of()
         // A file that doesn't hold a number ends the call in another way.
         if b is 'F' | '-' { return own(b"") }
-        if !(b is 'a' | 'c' | 'd' | 'f' | 'i' | 'l' | 'w' | 'x') { bare = false }
+        if !(b is 'a' | 'c' | 'd' | 'e' | 'f' | 'i' | 'l' | 'w' | 'x') { bare = false }
         if b is 'P' | 'g' | 's' && v.len() > 0 && is_letter(v[0]) { return quoted("not a number: ", v, "") }
         if b is 'u' | 'U' | 'G' && unknown_name(v, b == 'G') { return quoted(if b == 'G' { "invalid group name: " } else { "invalid user name: " }, v, "") }
     }
@@ -219,5 +234,35 @@ priv fn wrong_ps(words: Vec<std.bytes.Bytes>) -> Option<std.bytes.Bytes> needs {
         if d.len() == 1 && has_byte(b"bdiyzABCDEFGIJKNPQRY", d[0]) { return .Some(own(b"unsupported option (BSD syntax)")) }
         if !same(d, b"aux") && !same(d, b"ax") && !same(d, b"-ef") { return .None }
     }
+    .None
+}
+
+/// `kill` works through its words one by one, so behind a right process number nothing can be judged: that one
+/// would have had its signal already.
+priv fn wrong_kill(words: Vec<std.bytes.Bytes>) -> Option<std.bytes.Bytes> {
+    let i: u64 = 1
+    if words.len() > 1 {
+        let d: [u8] = words[1].view_of()
+        if same(d, b"-s") || same(d, b"--signal") {
+            if words.len() == 2 { return .Some(own(b"invalid argument s")) }
+            if !maybe_signal(words[2]) { return .None }
+            i = 3
+        } else if starts(d, b"--") && d.len() > 2 {
+            let eq = std.bytes.find_byte(d, 2, d.len(), '=')
+            if !begins(b" help list queue signal table version ", d[2..eq]) { return .Some(quoted("unrecognized option '", d, "'")) }
+            return .None
+        } else if d.len() > 1 && d[0] == '-' && d[1] != '-' {
+            // `maybe_signal` lets everything pass that begins with `SIG`.
+            if maybe_signal(d[1..]) && !(starts(d, b"-SIG") && !maybe_signal(d[4..])) { i = 2 } else if has_byte(b"hlLVsqt", d[1]) || !is_letter(d[1]) { return .None } else { return .Some(quoted("invalid argument ", d[1..2], "")) }
+        }
+    }
+    if i < words.len() && same(words[i], b"--") { i += 1 } else { for k in i..words.len() { if words[k].len() > 1 && words[k].view_of()[0] == '-' { return .None } } }
+    if i >= words.len() { return .Some(own(b"bad usage")) }
+    let d: [u8] = words[i].view_of()
+    if d.len() == 0 || same(d, b"-") || is_letter(d[0]) { return .Some(quoted("failed to parse argument: '", d, "'")) }
+    // `1x` and `1.5`: digits, and then something else.
+    let k: u64 = 0
+    while k < d.len() && is_digit(d[k]) { k += 1 }
+    if k > 0 && k < d.len() && (is_letter(d[k]) || d[k] is '.' | ',') { return .Some(quoted("failed to parse argument: '", d, "'")) }
     .None
 }
