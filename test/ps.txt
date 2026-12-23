@@ -835,3 +835,52 @@ ps --no-headers -f -C ''
 ps -q 1,100
 ps -q 100,1 -o pid
 ps -q 100 -o pid,tid,tgid
+ps g -u dev
+ps -G dev g
+ps g -U 33
+ps g -C sleep
+ps g -p 1
+ps g
+ps ag
+ps xg
+ps axg
+ps auxg
+ps g --ppid 100
+ps -g 100 -aux
+ps -a -u root g
+ps -aux
+ps -aux -p 1
+ps -u dev -aux
+ps -auxg
+ps -aux --sort=-rss
+ps -auxww
+ps -axu
+ps -au root
+ps -xau
+ps -o sig_pend=LONGER-NAME-THAN-THE-COLUMN,pid
+ps -o pid,blocked=A-MUCH-LONGER-NAME-HERE,pid
+ps -o pid,caught=X,pid
+ps -C app -o pid,args
+ps -C app -o pid,args:50
+ps -eo pid,args --cols 200
+TZ=EST5EDT ps -o pid,lstart,stime,start -p 100,101
+TZ=PST8PDT ps -o pid,lstart,stime,start -p 100,101
+TZ=UTC0 ps -o pid,lstart,stime,start -p 100,101
+TZ=CET-1CEST ps -o pid,lstart,stime,start -p 100,101
+TZ=Europe/Berlin ps -o pid,lstart,stime,start -p 100,101
+TZ=:Europe/Berlin ps -o pid,lstart,stime,start -p 100,101
+TZ=XYZ3 ps -o pid,lstart,stime,start -p 100,101
+TZ=bogus ps -o pid,lstart,stime,start -p 100,101
+TZ= ps -o pid,lstart,stime,start -p 100,101
+TZ=UTC ps -o pid,lstart,stime,start -p 100,101
+TZ=America/New_York ps -o pid,lstart,stime,start -p 100,101
+TZ='<+03>-3' ps -o pid,lstart,stime,start -p 100,101
+TZ=/usr/share/zoneinfo/UTC ps -o pid,lstart,stime,start -p 100,101
+TZ=Etc/GMT+5 ps -o pid,lstart,stime,start -p 100,101
+TZ=CST6CDT,M3.2.0,M11.1.0 ps -o pid,lstart,stime,start -p 100,101
+ps u n --ppid 100 --sort +ruser
+ps aux n --sort user
+ps aux n --sort -group
+ps aux n --sort uid
+ps -eo user,pid n --sort user
+ps axn --sort euser,pid

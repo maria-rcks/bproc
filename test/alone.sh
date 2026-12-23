@@ -76,6 +76,13 @@ for kernel in new old; do
   in_there 127 'name source, place and -t' 'c mount /mnt'
   in_there 127 'name it with -t' 'c mount /dev/x /mnt'
 done
+# Once something is mounted nobody else may try again, not even where an original is installed: the kernel
+# refuses the last step here, after the mount itself.
+printf '%s' '{"defaultAction":"SCMP_ACT_ALLOW","syscalls":[{"names":["mount_setattr"],"action":"SCMP_ACT_ERRNO","errnoRet":1}]}' > "$w/last.json"
+flags="--privileged --security-opt seccomp=$w/last.json -v $w:/alone debian:trixie"
+for how in '-t tmpfs --make-private t /mnt' '-o bind,private /etc /mnt'; do
+  check 32 '1 mounted' sh -c "BPROC_WHY=1 /alone/usr/bin/mount $how; r=\$?; echo \$(grep -c ' /mnt ' /proc/self/mountinfo) mounted; exit \$r"
+done
 flags="-v $w:/alone debian:trixie chroot /alone"
 # Copies that were stripped, all of them, so that no path leads to an untouched one.
 for f in "$w"/usr/bin/top "$w"/bin/top; do strip "$f"; done

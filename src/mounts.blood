@@ -114,6 +114,14 @@ pub fn Wish.propagation(mut w: Wish, o: [u8]) -> bool {
     true
 }
 
+/// Says `rw` where neither that nor `ro` was asked for, as a remount with source and place does.
+pub fn Wish.writable(mut w: Wish) {
+    for o in w.own { if same(o, b"ro") || same(o, b"rw") { return } }
+    let all: Vec<std.bytes.Bytes> = [own(b"rw")]
+    for o in w.own { all.push(o.clone()) }
+    w.own = move all
+}
+
 /// What is left for the file system in one string for mount(2). `b` holds it.
 priv fn Wish.data_or_none(w: Wish, mut b: std.bytes.Bytes) -> Option<[u8]> {
     for o in w.own {
@@ -135,6 +143,11 @@ pub fn c_path(path: [u8]) -> std.bytes.Bytes {
 
 const ENOSYS: i32 = 38
 
+/// Added to an error when something was mounted or changed before it. Then nobody else may try again.
+pub const DONE: i32 = 0x10000
+
+priv fn after(code: i32) -> i32 { if code == 0 { 0 } else { code | DONE } }
+
 /// Mounts a file system. Returns 0 or the reason. `step` tells whether the file system or the place was
 /// the trouble.
 pub fn make_mount(from: [u8], to: [u8], kind: [u8], w: Wish, mut step: u8) -> i32 needs { Sys, Mounts } {
@@ -148,7 +161,7 @@ pub fn make_mount(from: [u8], to: [u8], kind: [u8], w: Wish, mut step: u8) -> i3
         let r = Mounts.old_mount(c_path(from), c_path(to), .Some(c_path(kind)), w.flags, w.data_or_none(mut keep))
         if r != 0 { return errno() }
         let old = false
-        return if w.spread != 0 { make_spread(to, w, mut old) } else { 0 }
+        return if w.spread != 0 { after(make_spread(to, w, mut old)) } else { 0 }
     }
     if Mounts.new_config(FSCONFIG, f, 1, .Some(b"source\0"), .Some(c_path(from)), 0) < 0 { return errno() }
     let bad = w.tell_all(f)
@@ -162,7 +175,7 @@ pub fn make_mount(from: [u8], to: [u8], kind: [u8], w: Wish, mut step: u8) -> i3
     }
     step = 't'
     if Mounts.new_move(MOVE_MOUNT, m, b"\0", -100, c_path(to), 4) < 0 { return errno() }
-    if w.spread != 0 { return change(m, 0, 0, w.spread, w.spread_all) }
+    if w.spread != 0 { return after(change(m, 0, 0, w.spread, w.spread_all)) }
     0
 }
 
@@ -191,16 +204,16 @@ pub fn make_bind(from: [u8], to: [u8], w: Wish) -> i32 needs { Sys, Mounts } {
         if e != ENOSYS { return e }
         if Mounts.old_mount(c_path(from), c_path(to), .None, if w.recursive { 0x5000 } else { 0x1000 }, .None) != 0 { return errno() }
         // `strictatime` alone is no reason for the second step, also in the original.
-        if w.flags & ~0x1000000 != 0 && Mounts.old_mount(b"none\0", c_path(to), .None, w.flags | 0x1020, .None) != 0 { return errno() }
+        if w.flags & ~0x1000000 != 0 && Mounts.old_mount(b"none\0", c_path(to), .None, w.flags | 0x1020, .None) != 0 { return after(errno()) }
         let old = false
-        return if w.spread != 0 { make_spread(to, w, mut old) } else { 0 }
+        return if w.spread != 0 { after(make_spread(to, w, mut old)) } else { 0 }
     }
     if w.set | w.clear != 0 {
         let e = change(m, w.set, w.clear, 0, false)
         if e != 0 { return e }
     }
     if Mounts.new_move(MOVE_MOUNT, m, b"\0", -100, c_path(to), 4) < 0 { return errno() }
-    if w.spread != 0 { return change(m, 0, 0, w.spread, w.spread_all) }
+    if w.spread != 0 { return after(change(m, 0, 0, w.spread, w.spread_all)) }
     0
 }
 
@@ -246,7 +259,9 @@ pub fn make_remount(from: [u8], to: [u8], kind: [u8], w: Wish) -> i32 needs { Sy
         if bad != 0 { return bad }
         if Mounts.new_config(FSCONFIG, f, 7, .None, .None, 0) < 0 { return errno() }
     }
-    if w.set | clear != 0 { change(m, w.set, clear, 0, false) } else { 0 }
+    if w.set | clear == 0 { return 0 }
+    let e = change(m, w.set, clear, 0, false)
+    if w.bind { e } else { after(e) }
 }
 
 // Paths.

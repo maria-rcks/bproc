@@ -81,6 +81,7 @@ priv fn run(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     if std.bytes.eq(n, b"ss") { return ss(mut c) }
     if std.bytes.eq(n, b"lsof") { return lsof(mut c) }
     if locale(false).foreign { return c.pass(b"another language than English") }
+    if (std.bytes.eq(n, b"ps") || std.bytes.eq(n, b"uptime")) && odd_zone() { return c.pass(b"a time zone by its rules") }
     if std.bytes.eq(n, b"ps") { return ps(mut c) }
     if std.bytes.eq(n, b"mount") { return mount(mut c) }
     if std.bytes.eq(n, b"umount") { return umount(mut c) }
@@ -90,6 +91,20 @@ priv fn run(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     if std.bytes.eq(n, b"free") { return free(mut c) }
     if std.bytes.eq(n, b"uptime") { return uptime(mut c) }
     c.pass(b"this tool isn't written yet")
+}
+
+/// Whether TZ holds a rule such as `EST5EDT` and no name of a file. The C libraries read some differently.
+priv fn odd_zone() -> bool needs { Sys } {
+    let .Some(v) = env_get("TZ\0") else { return false }
+    let d: [u8] = v.view_of()
+    if d.len() > 0 && d[0] == ':' { d = d[1..] }
+    let digit = false
+    for b in d { if (b >= '0' && b <= '9') || b == '<' { digit = true } }
+    if !digit { return false }
+    let p = if d[0] == '/' { own(b"") } else { own(b"/usr/share/zoneinfo/") }
+    p.push_bytes(d)
+    p.push_byte(0)
+    Sys.sys_access(p, 0) != 0
 }
 
 /// Becomes the system's own program, always by its full path.
@@ -109,17 +124,11 @@ priv fn original(c: Ctx) -> u8 needs { Sys } {
         let _ = Sys.sys_limit(7, mut limit)
         for fd in 3..(if limit[0] < 65536 { limit[0] } else { 65536 }) { if Sys.sys_fd_flags(fd.to_i32(), 1) == 1 { let _ = Sys.sys_close(fd.to_i32()) } }
     }
-    for dir in ["/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"] {
-        let p = own(dir)
-        p.push_bytes(c.tool)
-        p.push_byte(0)
-        // A folder may hold bproc itself under the tool's name, as a link or as another copy, or another
-        // of our tools that hands calls back. Starting
-        // that would never end.
-        if is_ours(p) { continue }
-        let _ = Sys.sys_execv(p, args.at)
-        if !args.alive() { break }
-    }
+    // It passes over bproc itself, as a link or a copy, and over other tools of ours that would hand back.
+    let name = own(c.tool)
+    name.push_byte(0)
+    Sys.sys_hand_over(name, args.at, 0)
+    let _ = args.alive()
     let m = own(c.tool)
     m.push_str(": bproc can't do this yet, and there is no other ")
     m.push_bytes(c.tool)
@@ -136,22 +145,7 @@ pub fn has_original(tool: [u8]) -> bool needs { Sys } {
         let p = own(dir)
         p.push_bytes(tool)
         p.push_byte(0)
-        if Sys.sys_access(p, 1) == 0 && !is_ours(p) { return true }
+        if Sys.sys_candidate(p) is 0 | 2 { return true }
     }
-    false
-}
-
-/// Whether the program at `path` may be bproc or another Blood tool, which could hand the call back for
-/// ever. All of them carry the text `blood-tool` in a note at the very start of the file, with their own
-/// name behind it. It is loaded with the program, so `strip` leaves it alone. That needs no `/proc`, and
-/// also finds copies and scripts that start bproc. A file that can be started but not read may be one.
-priv fn is_ours(path: [u8]) -> bool needs { Sys } {
-    let fd = Sys.sys_openat(AT_CWD, path, O_READ, 0)
-    if fd < 0 { return !(errno() is 2 | 20) }
-    let head: [u8; 1024] = [0; 1024]
-    let n = Sys.sys_read(fd, mut head)
-    let _ = Sys.sys_close(fd)
-    if n < 0 { return true }
-    for mark in ["bproc", "blood-tool\0"] { if std.bytes.find(head, 0, n.to_u64(), mark) < n.to_u64() { return true } }
     false
 }

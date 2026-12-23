@@ -23,6 +23,7 @@ pub struct PsAsk {
     any_sysv: bool = false
     bsd_a: bool = false
     bsd_x: bool = false
+    bsd_g: bool = false
     bsd: bool = false
     running: bool = false
     negate: bool = false
@@ -53,7 +54,9 @@ pub fn ps_parse(words: Vec<std.bytes.Bytes>, mut users: Names, mut groups: Names
     if a.apart { return .None }
     // `ps -aux` is wrong as Unix options, and then means `ps aux`.
     let b = PsAsk.new()
-    if words.len() > 1 && b.read(words, true, mut users, mut groups) { return .Some(b) }
+    // Only when that is how the call begins; anything else is a mistake that the original names.
+    let w: [u8] = if words.len() > 1 { words[1].view_of() } else { b"" }
+    if w.len() > 2 && w[0] == '-' && w[1] != '-' && std.bytes.find_byte(w, 0, w.len(), 'x') < w.len() && b.read(words, true, mut users, mut groups) { return .Some(b) }
     .None
 }
 
@@ -142,7 +145,7 @@ priv fn PsAsk.berkeley(mut a: PsAsk, words: Vec<std.bytes.Bytes>, w: [u8], mut i
             'w' => a.wide += 1
             'S' => a.cumulative = true
             'n' => a.numeric = true
-            'g' => {}
+            'g' => a.bsd_g = true
             'k' | 'o' | 'p' | 'U' => {
                 let .Some(v) = a.value(words, w[k..], mut i) else { return false }
                 return match b {
@@ -289,7 +292,7 @@ priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
         }
         // A blank could belong to a header, or stand at an end. The original knows.
         if end < v.len() && (v[end] == ' ' || v[end] == '\t') && (renamed || end + 1 == v.len()) { return false }
-        if head.len() > word_width(k) && renamed && word_kind(k) is .Fname | .Pmem | .C | .Cp { return false }
+        if head.len() > word_width(k) && renamed && word_kind(k) is .Fname | .Pmem | .C | .Cp | .SigBlk | .SigCgt | .SigIgn | .SigPnd { return false }
         let width = if given > 0 { given } else if renamed && head.len() > word_width(k) { head.len() } else { word_width(k) }
         a.cols.push(Col { kind: word_kind(k), left: word_left(k), width, head: move head })
         if end == v.len() { return true }
@@ -334,6 +337,8 @@ pub fn PsAsk.settle(mut a: PsAsk) -> bool {
     if !a.choose() { return false }
     if a.numeric {
         for k in 0..a.cols.len() { if a.cols[k].kind == .Wchan { return false } }
+        // The order of users shown as numbers has rules of its own.
+        for s in a.sort { if s.kind is .Euser | .Ruser | .Suser | .Fuser | .Egroup | .Rgroup | .Sgroup | .Fgroup { return false } }
         for k in 0..a.cols.len() { if a.cols[k].kind is .Euser | .Ruser | .Suser | .Fuser | .Egroup | .Rgroup | .Sgroup | .Fgroup { a.cols[k].left = false } }
     }
     true
@@ -344,6 +349,8 @@ priv fn PsAsk.choose(mut a: PsAsk) -> bool {
     if formats > 1 || (a.forest != 0 && a.sort.len() > 0) { return false }
     if a.environ { for col in a.cols { if col.kind == .Comm { return false } } }
     if a.any_sysv && (a.bsd_a || a.bsd_x) { return false }
+    // Beside a selection, `g` adds everything with a terminal, or is an error.
+    if a.bsd_g && (a.lists.len() > 0 || a.any_sysv || a.all || a.negate) { return false }
     if a.has('y') && !a.has('l') { return false }
     if a.quick && (a.lists.len() != 1 || a.sort.len() > 0 || a.forest != 0 || a.all || a.any_sysv || a.bsd_a || a.bsd_x || a.negate || a.running) { return false }
     if a.cols.len() > 0 { return true }

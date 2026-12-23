@@ -300,7 +300,8 @@ pub fn ProcDir.load(mut p: ProcDir, pid: u64, tid: u64, need: u32, mut text: std
         // A process that ended meanwhile has none, like one of the kernel's own.
         let _ = p.read(pid, tid, b"/cmdline\0")
         let from = text.len()
-        text.push_bytes(p.buf)
+        // The original has room for 128 KiB, the end included.
+        text.push_bytes(p.buf.view_range(0, if p.buf.len() > 131071 { 131071 } else { p.buf.len() }))
         q.args = (from, text.len())
     }
     if need & NEED_ENV != 0 {

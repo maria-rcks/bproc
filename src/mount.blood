@@ -21,7 +21,7 @@ pub fn mount(mut c: Ctx) -> bool needs { Sys, Mounts } {
     if (a.from is .Some(_)) != (a.to is .Some(_)) || (a.from is .Some(_) && n > 0) || a.places.len() > 2 || a.places.len() == 0 { return c.pass(b"options") }
     if user_table() { return c.pass(b"mounts with notes in /run/mount/utab") }
     if Sys.sys_geteuid() != 0 { return mount_failed(mut c, a, 1, 0, b"", b"") }
-    let w = a.wish
+    let w = a.wish.clone()
     let one = a.places.len() == 1
     let to = real_path(a.places[a.places.len() - 1])
     let kinds = (if w.move_it { 1u64 } else { 0 }) + (if w.remount { 1 } else if w.bind { 1 } else { 0 })
@@ -44,6 +44,7 @@ pub fn mount(mut c: Ctx) -> bool needs { Sys, Mounts } {
     let from = a.places[0].clone()
     if w.remount {
         if w.spread != 0 || a.kinds.len() > 0 { return c.pass(b"this mixture of operations") }
+        if !w.bind { w.writable() }
         let e = make_remount(from, to, b"", w)
         if e != 0 { return mount_failed(mut c, a, e, 'r', from, to) }
         return say_mounted(mut c, a, from, to)
@@ -97,7 +98,7 @@ priv fn say_mounted(mut c: Ctx, a: Ask, from: [u8], to: [u8]) -> bool {
 /// A remount named by its place alone keeps what the table says and changes only what is asked for.
 priv fn remount(mut c: Ctx, a: Ask, to: std.bytes.Bytes) -> bool needs { Sys, Mounts } {
     let b = std.bytes.Bytes.new()
-    if slurp_short(AT_CWD, b"/etc/fstab\0", mut b) == 0 && std.bytes.find(b, 0, b.len(), to) < b.len() { return c.pass(b"a mount that /etc/fstab may know") }
+    if slurp_short(AT_CWD, b"/etc/fstab\0", mut b) == 0 && b.len() > 0 && in_fstab(b, a.places[0], to) { return c.pass(b"a mount that /etc/fstab may know") }
     let from = std.bytes.Bytes.new()
     let kind = std.bytes.Bytes.new()
     let w = Wish.new()
@@ -119,6 +120,30 @@ priv fn remount(mut c: Ctx, a: Ask, to: std.bytes.Bytes) -> bool needs { Sys, Mo
     let e = make_remount(from, to, kind, over.wish)
     if e != 0 { return mount_failed(mut c, a, e, 'r', from, to) }
     say_mounted(mut c, a, from, to)
+}
+
+/// Whether a line of fstab may be about the place `to`, which was given as `said`.
+priv fn in_fstab(b: std.bytes.Bytes, said: [u8], to: [u8]) -> bool needs { Sys, Mounts } {
+    let d: [u8] = b.view_of()
+    let at: u64 = 0
+    while at < d.len() {
+        let end = std.bytes.find_byte(d, at, d.len(), '\n')
+        let k = at
+        let first = true
+        while k < end {
+            while k < end && d[k] is ' ' | '\t' { k += 1 }
+            if k >= end || (first && d[k] == '#') { break }
+            first = false
+            let from = k
+            while k < end && d[k] != ' ' && d[k] != '\t' { k += 1 }
+            let word = d[from..k]
+            // A source counts as well, and `\\040` is a blank.
+            if same(word, said) || same(word, to) || std.bytes.find_byte(word, 0, word.len(), '\\') < word.len() { return true }
+            if word.len() > 0 && word[0] == '/' && same(real_path(word), to) { return true }
+        }
+        at = end + 1
+    }
+    false
 }
 
 priv fn Wish.own_words(w: Wish) -> bool {
@@ -243,7 +268,9 @@ priv fn list_mounts(mut c: Ctx, kinds: std.bytes.Bytes) -> bool needs { Sys } {
 
 /// Nothing was mounted. The original says why where there is one, and bproc does otherwise.
 priv fn mount_failed(mut c: Ctx, a: Ask, code: i32, step: u8, from: [u8], to: [u8]) -> bool needs { Sys } {
-    if has_original(c.tool) { return c.pass(b"a mount that failed") }
+    let done = code & DONE != 0
+    let code = code & 0xffff
+    if !done && has_original(c.tool) { return c.pass(b"a mount that failed") }
     let m = own(b"mount: ")
     m.push_bytes(if to.len() > 0 { to } else { a.places[a.places.len() - 1].view_of() })
     m.push_str(": ")
@@ -314,6 +341,10 @@ pub fn umount(mut c: Ctx) -> bool needs { Sys, Mounts } {
             if Sys.sys_statat(AT_CWD, c_path(r), mut st, 0) == 0 && std.sys.stat_mode(st).to_u32() & 0xf000 == 0x6000 { return c.pass(b"a device; name the folder") }
         }
         if table is .Some(all) {
+            let place = false
+            let source = false
+            for m in all { if same(m.to, r) { place = true }; if same(m.from, p) { source = true } }
+            if source && !place { return c.pass(b"a mount by its source; name the folder") }
             for m in all { if same(m.to, r) && helper(b"umount.", m.kind) { return c.pass(b"a file system with a helper program") } }
         }
     }
@@ -341,7 +372,8 @@ pub fn umount(mut c: Ctx) -> bool needs { Sys, Mounts } {
         m.push_byte('\n')
         c.err(m)
     }
-    // The original adds 32 for each, and the system keeps the lowest byte of that.
-    c.status = ((places.len() - done) * 32 & 0xff).to_u8()
+    // The original adds 32 for each, up to 255.
+    let failed = (places.len() - done) * 32
+    c.status = (if failed > 255 { 255 } else { failed }).to_u8()
     true
 }

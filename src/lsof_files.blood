@@ -19,6 +19,7 @@ pub fn Lsof.general(mut a: Lsof, mut c: Ctx, some_fd: bool, mut logins: Names) -
     if !w.dir.alive() { return c.pass(b"/proc can't be read") }
     let complaints = std.bytes.Bytes.new()
     for name in a.named {
+        if !tidy(name) { return c.pass(b"a path that isn't written out") }
         let real = real_path(name)
         let st = std.sys.zero_stat()
         if Sys.sys_statat(AT_CWD, c_path(real), mut st, 0) != 0 {
@@ -57,12 +58,12 @@ pub fn Lsof.general(mut a: Lsof, mut c: Ctx, some_fd: bool, mut logins: Names) -
             if !read || q.tgid != pid { text.truncate(had); continue }
             if !a.fits(w.dir, q, text) { text.truncate(had); continue }
             let name = q.comm
+            let .Some(end) = name_end(text, name) else { return c.pass(b"a name with odd brackets") }
             w.process(mut a, pid, owners.len(), mut text, mut files)
             if w.dir.starved { return c.pass(b"too many open files") }
             if w.why.len() > 0 { return c.pass(w.why) }
             if files.len() == first { text.truncate(had); continue }
-            // The original reads the name up to the first bracket.
-            owners.push(Owner { pid, uid: q.euid, name: (name.0, std.bytes.find_byte(text, name.0, name.1, ')')) })
+            owners.push(Owner { pid, uid: q.euid, name: (name.0, end) })
         }
     }
     if a.mixed() && !a.all_found() { return c.pass(b"conditions on processes that nobody meets together") }
@@ -78,6 +79,24 @@ pub fn Lsof.general(mut a: Lsof, mut c: Ctx, some_fd: bool, mut logins: Names) -
     for x in w.sought { if !x.found { c.status = 1 } }
     if !a.all_found() { c.status = 1 }
     true
+}
+
+/// Whether a path is whole and has no `.`, `..` or empty part. The original prints others as given.
+priv fn tidy(d: [u8]) -> bool {
+    if d.len() == 0 || d[0] != '/' { return false }
+    if d.len() == 1 { return true }
+    for bad in ["//", "/./", "/../"] { if std.bytes.find(d, 0, d.len(), bad) < d.len() { return false } }
+    d[d.len() - 1] != '/' && !std.bytes.ends_with(d, b"/.") && !std.bytes.ends_with(d, b"/..")
+}
+
+/// Whether a process has mounts of its own. Then a path of it means nothing here.
+priv fn Walk.elsewhere(mut w: Walk, pid: u64) -> bool needs { Sys } {
+    let mine: [u8; 64] = [0; 64]
+    let its: [u8; 64] = [0; 64]
+    let n = Sys.sys_readlinkat(AT_CWD, b"/proc/self/ns/mnt\0", mut mine)
+    w.dir.at(pid, b"/ns/mnt\0")
+    let m = Sys.sys_readlinkat(w.dir.fd, w.dir.path, mut its)
+    n <= 0 || n != m || !same(mine[0..n.to_u64()], its[0..n.to_u64()])
 }
 
 /// Whether `st` is one of the files looked for, or none is.
@@ -189,7 +208,10 @@ priv fn Walk.mapped(mut w: Walk, pid: u64, owner: u64, has_exe: bool, exe: std.s
     w.dir.at(pid, b"/maps\0")
     let code = w.dir.here()
     if code != 0 { if !search && !(code is 2 | 3) { w.why = "a process that may not be looked at" }; return }
-    let d: [u8] = w.dir.buf.view_of()
+    let maps = std.mem.take(mut w.dir.buf)
+    let d: [u8] = maps.view_of()
+    // 0 unknown, 1 the same mounts as here, 2 others.
+    let mounts: u8 = 0
     let seen: Vec<(u64, u64)> = []
     if has_exe { seen.push((std.sys.stat_dev(exe), std.sys.stat_ino(exe))) }
     let last: (u64, u64) = (0, 0)
@@ -198,7 +220,11 @@ priv fn Walk.mapped(mut w: Walk, pid: u64, owner: u64, has_exe: bool, exe: std.s
         let end = std.bytes.find_byte(d, at, d.len(), '\n')
         // RANGE RIGHTS OFFSET DEVICE NUMBER PATH
         let k = at
-        for _n in 0..4 { k = std.bytes.find_byte(d, k, end, ' ') + 1; if k > end { k = end } }
+        let disk: u64 = 0
+        for n in 0..4 { if n == 3 { disk = k }; k = std.bytes.find_byte(d, k, end, ' ') + 1; if k > end { k = end } }
+        let colon = std.bytes.find_byte(d, disk, end, ':')
+        let major = hex_of(d[disk..colon])
+        let minor = hex_of(d[colon + 1..std.bytes.find_byte(d, colon, end, ' ')])
         at = end + 1
         let ino = take_u64(d, mut k)
         while k < end && d[k] == ' ' { k += 1 }
@@ -214,8 +240,15 @@ priv fn Walk.mapped(mut w: Walk, pid: u64, owner: u64, has_exe: bool, exe: std.s
         let st = std.sys.zero_stat()
         if path[0] != '/' || Sys.sys_statat(AT_CWD, c_path(path), mut st, 0) != 0 || std.sys.stat_ino(st) != ino {
             // Deleted, in another mount space, or no file at all.
-            if !search { w.why = "a mapped file that isn't at its place"; return }
-            continue
+            w.why = "a mapped file that isn't at its place"
+            return
+        }
+        // Some file systems give their files another device here than in `maps`. That is no reason to doubt,
+        // unless the process has mounts of its own: then the same path and number can be another file.
+        let dev = std.sys.stat_dev(st)
+        if (dev >> 8 & 0xfff) != major || (dev & 0xff | dev >> 12 & 0xffffff00) != minor {
+            if mounts == 0 { mounts = if w.elsewhere(pid) { 2 } else { 1 } }
+            if mounts == 2 { w.why = "a mapped file of a process with mounts of its own"; return }
         }
         let id = (std.sys.stat_dev(st), ino)
         if seen.contains(id) { continue }
@@ -262,7 +295,8 @@ priv fn Walk.descriptor(mut w: Walk, mut a: Lsof, pid: u64, dir: i32, fd: u64, o
     let at = text.len()
     if fd > 9999 { text.push_byte('*'); put_zeros(mut text, fd % 1000, 3) } else { text.push_u64(fd) }
     o.fd = (at, text.len())
-    o.mode = if rights == 6 { 'u' } else if rights == 4 { 'r' } else if rights == 2 { 'w' } else { ' ' }
+    // Neither is what O_PATH gives, and the original says `u`.
+    o.mode = if rights == 4 { 'r' } else if rights == 2 { 'w' } else { 'u' }
     let dev = std.sys.stat_dev(st)
     let ino = std.sys.stat_ino(st)
     let kind = std.sys.stat_mode(st).to_u32() & 0xf000
@@ -290,8 +324,12 @@ priv fn Walk.descriptor(mut w: Walk, mut a: Lsof, pid: u64, dir: i32, fd: u64, o
                     if starts(d[k..end], b"tfd:") { watched.push(value_of(d[k..end], b"tfd:") ?? 0) }
                     k = end + 1
                 }
+                // It has room for 32, and says so from there on.
+                let more = watched.len() >= 32
+                if more { watched.truncate(32) }
                 watched.sort()
                 for i in 0..watched.len() { text.push_byte(if i == 0 { ':' } else { ',' }); text.push_u64(watched[i]) }
+                if more { text.push_str("...") }
             }
             text.push_byte(']')
         } else if same(name, b"inotify") || same(name, b"[timerfd]") { text.push_bytes(name) } else { w.why = "a rare kind of descriptor"; return }
@@ -317,7 +355,7 @@ priv fn Walk.descriptor(mut w: Walk, mut a: Lsof, pid: u64, dir: i32, fd: u64, o
         }
         _ => { w.why = "a rare kind of descriptor"; return }
     }
-    o.name = noted(mut text, if starts(target, b"pipe:[") { b"pipe"[..] } else { target })
+    o.name = noted(mut text, if starts(target, b"pipe:[") { b"pipe"[..] } else if target[0] != '/' && std.bytes.find(target, 0, target.len(), b":[") < target.len() { target[0..std.bytes.find(target, 0, target.len(), b":[")] } else { target })
     files.push(o)
 }
 
@@ -414,6 +452,15 @@ priv fn Walk.socket(mut w: Walk, mut a: Lsof, pid: u64, fd: u64, ino: u64, dev: 
     if n < 2 { w.why = "a rare kind of socket"; return false }
     let proto = name[0..n.to_u64() - 1]
     if same(proto, b"RAW") || same(proto, b"RAWv6") || same(proto, b"PACKET") || same(proto, b"PING") || same(proto, b"PINGv6") || starts(proto, b"SCTP") { w.why = "a rare kind of socket"; return false }
+    if same(proto, b"NETLINK") {
+        // One with an address is listed by the kernel, and the original says what it listens to.
+        let list = std.bytes.Bytes.new()
+        let _ = w.dir.whole(b"net/netlink\0", mut list)
+        let key = own(b" ")
+        key.push_u64(ino)
+        key.push_byte(' ')
+        if std.bytes.find(list, 0, list.len(), key) < list.len() { w.why = "a netlink socket with an address"; return false }
+    }
     o.kind = noted(mut text, b"sock")
     o.device = push_device(mut text, dev)
     let from = text.len()

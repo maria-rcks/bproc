@@ -628,3 +628,26 @@ lsof -nP -a -p 130 -c sockets -iTCP
 lsof -nP -a -p 131 -c sockets -iTCP
 lsof -nP -a -p 130 -u root -iTCP
 lsof -nP -a -p 130 -u 33 -iTCP
+lsof -nP -c rare
+lsof -nP -c netlinks
+lsof -nP -a -d cwd -c '(sd-pam)'
+lsof -nP -a -d cwd -c 'a(b'
+lsof -nP -a -d cwd -c 'a)b'
+lsof -nP -a -d cwd -Fc -c '(('
+lsof -nP -t /tmp/zoo-own/lib
+lsof -nP /tmp/zoo-own/lib
+lsof -nP -c here
+lsof -nP -c elsewhere
+lsof -nP -Fn /tmp/zoo-own/lib
+lsof -nP /tmp/zoo/../zoo/read
+lsof -nP /tmp//zoo/read
+lsof -nP /tmp/zoo/read/
+lsof -nP /tmp/zoo/
+lsof -nP /tmp/zoo/./read
+lsof -nP ./tmp/zoo/read
+lsof -nP tmp/zoo/read
+lsof -nP -c abcdefghijklmnopq
+lsof -nP -c abcdefghijklmno
+lsof -nP -t /tmp/zoo-wait
+lsof -nP -a -c elsewhere -d txt
+lsof -nP -a -c rare -Fftan

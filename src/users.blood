@@ -52,7 +52,8 @@ pub fn Names.number(mut n: Names, name: [u8]) -> Option<u32> needs { Sys } {
     while at < d.len() {
         let end = std.bytes.find_byte(d, at, d.len(), '\n')
         let colon = std.bytes.find_byte(d, at, end, ':')
-        if colon < end && same(d[at..colon], name) { return id_of(d[colon..end]) }
+        // A line that begins like this is a rule for other sources of names, and no user.
+        if colon < end && colon > at && !(d[at] is '+' | '-' | '#') && same(d[at..colon], name) { return id_of(d[colon..end]) }
         at = end + 1
     }
     n.missed = true

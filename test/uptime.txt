@@ -177,3 +177,24 @@ LANG=C.UTF-8 LOCPATH=/nosuch uptime --bogus
 LANG=en_US.UTF-8 LOCPATH=/nosuch uptime
 LANG=en_US.UTF-8 LOCPATH=/nosuch uptime -p
 LANG=en_US.UTF-8 LOCPATH=/nosuch uptime --bogus
+TZ=EST5EDT uptime -s
+TZ=PST8PDT uptime -s
+TZ=UTC0 uptime -s
+TZ=CET-1CEST uptime -s
+TZ=Europe/Berlin uptime -s
+TZ=:Europe/Berlin uptime -s
+TZ=XYZ3 uptime -s
+TZ=bogus uptime -s
+TZ= uptime -s
+TZ=UTC uptime -s
+TZ=America/New_York uptime -s
+TZ='<+03>-3' uptime -s
+TZ=/usr/share/zoneinfo/UTC uptime -s
+TZ=Etc/GMT+5 uptime -s
+TZ=CST6CDT,M3.2.0,M11.1.0 uptime -s
+TZ=EST5EDT uptime
+TZ=PST8PDT uptime
+TZ=UTC0 uptime
+TZ=CET-1CEST uptime
+TZ=Europe/Berlin uptime
+TZ=:Europe/Berlin uptime

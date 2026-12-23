@@ -160,7 +160,7 @@ priv fn join(mut all: Vec<Proc>, mut text: std.bytes.Bytes, some: Vec<Proc>, mor
 priv fn ps_give_up(mut c: Ctx, p: Ps) -> bool {
     c.out.clear()
     if p.odd { return c.pass(b"characters it can't judge") }
-    c.pass(if p.dir.starved { b"too many open files"[..] } else { b"a terminal it has no name for"[..] })
+    c.pass(if p.dir.starved { b"too many open files"[..] } else { b"a terminal without a name, a very long line, or more than one processor's work"[..] })
 }
 
 /// The width of a line, or 0 for no limit.
@@ -361,6 +361,7 @@ priv fn right_gap(mut out: std.bytes.Bytes, mut cur: u64, k: u64, start: u64, wi
 
 priv fn Ps.row(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.bytes.Bytes, branch: [u8]) needs { Sys } {
     let cur: u64 = 0
+    let began = out.len()
     let count = p.ask.cols.len()
     for k in 0..count {
         let kind = p.ask.cols[k].kind
@@ -392,6 +393,8 @@ priv fn Ps.row(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.bytes.Byt
         cur += n
     }
     out.push_byte('\n')
+    // The original has room for 128 KiB in a line, and shares it out in ways of its own.
+    if out.len() - began > 130900 { p.unsure = true }
 }
 
 priv fn put_part(mut out: std.bytes.Bytes, d: [u8], room: u64) -> u64 {
@@ -583,6 +586,13 @@ priv fn Ps.share(p: Ps, ticks: u64, q: Proc) -> f64 {
     if age > 0.0 { ticks.to_f64() / 100.0 / age * 1000.0 } else { 0.0 }
 }
 
+/// With three places. Past 100 the original stops counting.
+priv fn Ps.push_share(mut p: Ps, ticks: u64, q: Proc) {
+    let share = p.share(ticks, q)
+    if share > 999.9 { p.unsure = true }
+    push_thousandths(mut p.cell, share)
+}
+
 priv fn push_dots(mut out: std.bytes.Bytes, thousandths: u64, max: u64) {
     if thousandths > max { out.push_u64(thousandths / 10); return }
     out.push_u64(thousandths / 10)
@@ -682,8 +692,8 @@ priv fn Ps.right_cell(mut p: Ps, kind: Kind, q: Proc) needs { Sys } {
         .Pcpu => push_dots(mut p.cell, p.share(p.ticks(q), q).to_u64(), 999)
         .Cp => { let v = p.share(p.ticks(q), q).to_u64(); p.cell.push_u64(if v > 999 { 999 } else { v }) }
         .C => { let v = (p.share(p.ticks(q), q) / 10.0).to_u64(); p.cell.push_u64(if v > 99 { 99 } else { v }) }
-        .Cuu => push_thousandths(mut p.cell, p.share(q.utime + q.stime, q))
-        .Cuc => push_thousandths(mut p.cell, p.share(q.utime + q.stime + q.cutime + q.cstime, q))
+        .Cuu => p.push_share(q.utime + q.stime, q)
+        .Cuc => p.push_share(q.utime + q.stime + q.cutime + q.cstime, q)
         .Pmem => {
             let v = if p.memory > 0 { q.resident * 1000 / p.memory } else { 0 }
             push_dots(mut p.cell, if v > 999 { 999 } else { v }, 999)

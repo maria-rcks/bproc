@@ -37,6 +37,17 @@ pub struct Open { proc: u64, fd: (u64, u64), mode: u8, lock: u8, kind: (u64, u64
 
 pub fn no_file(proc: u64) -> Open { Open { proc, fd: (0, 0), mode: ' ', lock: ' ', kind: (0, 0), device: (0, 0), size: (0, 0), node: (0, 0), name: (0, 0), note: (0, 0) } }
 
+/// Where a name ends for the original: at a closing bracket that was never opened. `None` when one stays
+/// open, and then it doesn't list the process at all.
+pub fn name_end(text: std.bytes.Bytes, r: (u64, u64)) -> Option<u64> {
+    let deep: u64 = 0
+    let d: [u8] = text.view_of()
+    for k in r.0..r.1 {
+        if d[k] == '(' { deep += 1 } else if d[k] == ')' { if deep == 0 { return .Some(k) }; deep -= 1 }
+    }
+    if deep == 0 { .Some(r.1) } else { .None }
+}
+
 /// Adds `d` to `text` and returns where it is.
 pub fn noted(mut text: std.bytes.Bytes, d: [u8]) -> (u64, u64) {
     let at = text.len()
@@ -121,8 +132,7 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
                 files.truncate(first)
                 continue
             }
-            // The original reads the name up to the first bracket.
-            let end = std.bytes.find_byte(text, q.comm.0, q.comm.1, ')')
+            let .Some(end) = name_end(text, q.comm) else { return c.pass(b"a name with odd brackets") }
             owners.push(Owner { pid, uid: q.euid, name: (q.comm.0, end) })
         }
     }
@@ -149,7 +159,7 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
 /// Whether the process `q` meets the conditions for processes, and notes which of them it meets.
 pub fn Lsof.fits(mut a: Lsof, dir: ProcDir, q: Proc, text: std.bytes.Bytes) -> bool needs { Sys } {
     if a.users.len() > 0 && !a.users.contains(q.euid.to_u64()) { return false }
-    let name = text.view_range(q.comm.0, q.comm.1)
+    let name = text.view_range(q.comm.0, name_end(text, q.comm) ?? q.comm.1)
     let hit = a.commands.len() == 0
     for n in a.commands { if starts(name, n) { hit = true } }
     if !hit { return false }
@@ -419,7 +429,7 @@ priv fn Lsof.command(mut a: Lsof, v: [u8], width: bool) -> bool {
         a.name_width = if n == 0 { 64 } else if n < 7 { 7 } else { n }
         return true
     }
-    if v.len() == 0 || v[0] == '^' || v[0] == '/' { return false }
+    if v.len() == 0 || v.len() > 15 || v[0] == '^' || v[0] == '/' { return false }
     a.commands.push(own(v))
     a.commands_found.push(false)
     true

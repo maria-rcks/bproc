@@ -10,7 +10,8 @@ import json, os, random, re, shlex, shutil, signal, subprocess, sys, time
 CROWD = [("node", ["node", "/srv/app/server.js"], 0), ("vite", ["node", "vite", "dev"], 1000), ("server", ["server", "--port", "3000"], 0), ("server2", ["server", "--port", "3001"], 1000),
          ("python3", ["python3", "-m", "http.server"], 0), ("next-server (v1", ["next-server (v15)"], 1000), ("sleep", ["sleep", "100"], 0), ("sleep", ["sleep", "1000"], 1000),
          ("my.app", ["my.app"], 0), ("myxapp", ["myxapp"], 0), ("stubborn", ["stubborn"], 0), ("worker", ["worker", "--node", "-TERM", "-9", "-15", "-HUP", "-io", "-term", "-x"], 33),
-         ("app", ["app h\u2028llo \u0378"], 0), ("app", ["app h\u00e9llo"], 1000), ("app", ["app hello"], 0)]
+         ("app", ["app h\u2028llo \u0378"], 0), ("app", ["app h\u00e9llo"], 1000), ("app", ["app hello"], 0), ("app", ["app x\u3000y"], 0), ("app", ["app xzy"], 0), ("app", ["app \u212a\u017f"], 0),
+         ("app", ["app", "y" * 70000, "z" * 70000, "NEEDLE"], 0), ("app", ["app", "y" * 70000, "z" * 50000, "NEEDLE"], 0)]
 
 SAVE = os.environ.get("SAVE", "/tmp/bproc-differences")
 
@@ -49,6 +50,9 @@ def inner(words):
 def names():
     """The waiting program once for each name."""
     os.makedirs("/tmp/crowd", exist_ok=True)
+    # Lines that are no users, and one with an odd but good name.
+    text = open("/etc/passwd").read()
+    if "+plus" not in text: open("/etc/passwd", "a").write("+plus:x:33:33::/:/bin/sh\n-minus:x:33:33::/:/bin/sh\n#hash:x:33:33::/:/bin/sh\n9:x:33:33::/:/bin/sh\nTERM:x:33:33::/:/bin/sh\n")
     for name, _, _ in CROWD:
         if not os.path.exists(f"/tmp/crowd/{name}"): shutil.copy("/tmp/zoo-wait", f"/tmp/crowd/{name}")
 
@@ -61,7 +65,7 @@ def main():
     names(); r = random.Random(seed); folder = f"/tmp/kills-{seed}"; os.makedirs(folder, exist_ok=True)
     for t in ("pkill", "kill"):
         if not os.path.lexists(f"{folder}/{t}"): os.symlink(os.path.abspath(ours), f"{folder}/{t}")
-    pieces = ["node", "vite", "server", "server.js", "--port 300[01]", "3000", "^node", "dev$", "http.server", "python3 -m", "sleep", "sleep 100$", "sleep 10+", "my.app", r"my\.app", "zoo", "zoo-wait", "wait|x", "stub", "worker|vite", "a|b|c", "nosuch", "[n]ode", "^server --port 3000$", "app", "next", "v15", "(v15)", "-m", "n.*e", "", "1000", "^.$", "^app h.llo", r"^app h\?", r"^app h\?\?\?llo", "h\u00e9llo", "^app .{5}$", "\u2028", "\u0378"]
+    pieces = ["node", "vite", "server", "server.js", "--port 300[01]", "3000", "^node", "dev$", "http.server", "python3 -m", "sleep", "sleep 100$", "sleep 10+", "my.app", r"my\.app", "zoo", "zoo-wait", "wait|x", "stub", "worker|vite", "a|b|c", "nosuch", "[n]ode", "^server --port 3000$", "app", "next", "v15", "(v15)", "-m", "n.*e", "", "1000", "^.$", "^app h.llo", r"^app h\?", r"^app h\?\?\?llo", "h\u00e9llo", "^app .{5}$", "\u2028", "\u0378", "NEEDLE$", "z NEEDLE", "^app y", "z$", "^app x[^[:space:]]y$", "^app x[[:space:]]y$", "^app [[:upper:]]", "[[:alpha:]]{5}$", "app ks", "[^[:alnum:] ]", "[[:punct:]]"]
     languages = [{}, {"LC_ALL": "C.UTF-8"}, {"LANG": "C.UTF-8", "LC_TIME": "xx_XX.UTF-8"}, {"LC_ALL": "en_US.UTF-8"}, {"LANG": "C.UTF-8", "LC_CTYPE": "C"}]
     signals = ["-9", "-KILL", "-TERM", "-15", "-SIGINT", "-HUP", "-USR1", "-0", "-STOP", "--signal=9", "--signal=HUP", "-term", "-kill", "-sigint", "-io", "-SIGIO", "-RTMIN", "-RTMIN+2", "-64", "-009", "-+9", "- 9", "-urg", "-usr1", "-CLD", "-99"]
     count = same = handed = 0; end = time.time() + seconds

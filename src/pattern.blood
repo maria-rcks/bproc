@@ -19,11 +19,19 @@ enum Step {
 /// Ranges of characters, `not` for all others.
 struct CharSet { from: Vec<u32>, to: Vec<u32>, not: bool }
 
-pub struct Pattern { steps: Vec<Step>, sets: Vec<CharSet>, plain: Option<std.bytes.Bytes>, fold: bool, now: Vec<u64>, next: Vec<u64>, seen: Vec<u64>, round: u64 }
+pub struct Pattern { steps: Vec<Step>, sets: Vec<CharSet>, plain: Option<std.bytes.Bytes>, fold: bool, named: bool, now: Vec<u64>, next: Vec<u64>, seen: Vec<u64>, round: u64 }
 
-pub fn Pattern.empty() -> Pattern { Pattern { steps: [], sets: [], plain: .None, fold: false, now: [], next: [], seen: [], round: 0 } }
+pub fn Pattern.empty() -> Pattern { Pattern { steps: [], sets: [], plain: .None, fold: false, named: false, now: [], next: [], seen: [], round: 0 } }
 
 struct Reading { chars: Vec<u32>, at: u64, depth: u64 }
+
+/// Whether only the C library knows what this pattern makes of a line with characters past ASCII: which
+/// of them are spaces or letters, and which are the same but for their case (`k` and the Kelvin sign).
+pub fn Pattern.unsure(p: Pattern, line: [u8]) -> bool {
+    if !p.named && !p.fold { return false }
+    for b in line { if b > 127 { return true } }
+    false
+}
 
 /// Compiles `text`. `fold` ignores case, `whole` asks for a match of the whole line.
 pub fn Pattern.new(text: [u8], utf8: bool, fold: bool, whole: bool) -> Option<Pattern> {
@@ -211,6 +219,7 @@ priv fn Pattern.bracket(mut p: Pattern, mut r: Reading) -> bool {
         if c == ']' && !first { break }
         first = false
         if c == '[' && r.at < r.chars.len() && r.chars[r.at] is ':' | '.' | '=' {
+            p.named = true
             if r.chars[r.at] != ':' { return false }
             let name = std.bytes.Bytes.new()
             r.at += 1

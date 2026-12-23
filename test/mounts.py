@@ -33,6 +33,12 @@ umount /m/a /nowhere /m/a /m/zz; mount -t tmpfs t /m/a; umount /m/a /m; umount /
 mount -t tmpfs t /m/a; umount -f /m/a; umount -l /m/a; mount -t tmpfs t /m/a; mount -t tmpfs u /m/a; umount /m/a; umount -fl /m/a; umount --lazy /m/a
 mount -t tmpfs t /m/a; mount -t tmpfs t /m/a/deep 2>/dev/null; cd /m/a; umount /m/a; cd /; umount /m/a
 mount -t tmpfs t /m/a; mount -t tmpfs u /m/a/busy 2>/dev/null; mkdir /m/a/in; mount -t tmpfs v /m/a/in; umount /m/link; umount /m/a/; umount /m/b/../a; umount /m//a; cd /m; umount link; umount ./a; umount a; umount b; umount a/in; umount link/
+mount -t tmpfs -o ro t /m/a; mount -o remount t /m/a; mount -o remount,ro t /m/a; mount -o remount,nodev t /m/a; mount -o remount,ro,size=2m t /m/a; mount -o remount,size=3m t /m/a; mount -o remount,bind t /m/a
+mount -t tmpfs -o ro,nosuid t /m/a; mount -o remount /m/a; mount -o remount,noexec t /m/a; mount -o remount,rw /m/a
+umount /m/a /m/a /m/a; umount /m/a /m/a /m/a /m/a /m/a /m/a /m/a; umount /m/a /m/a /m/a /m/a /m/a /m/a /m/a /m/a; umount /m/a /m/a /m/a /m/a /m/a /m/a /m/a /m/a /m/a
+mount -t tmpfs srv:/x /m/a; mount -t tmpfs two /m/b; mount -t tmpfs two /m/c; umount srv:/x; umount two; umount two; umount two; mount -t tmpfs //srv/x /m/a; umount //srv/x
+fstab "t /m/a tmpfs nosuid,noexec 0 0"; mount -t tmpfs t /m/a; mount -o remount,ro /m/a; mount -o remount,rw /m/link; cd /m; mount -o remount,ro a; mount -o remount,rw ./link; mount -o remount,ro t a
+fstab "# /m/a"; mount -t tmpfs t /m/a; mount -o remount,ro /m/a; fstab "/dev/x /m/link tmpfs nodev 0 0"; mount -o remount,rw /m/a
 mount -t tmpfs "a source" "/m/with blank"; mount -t tmpfs; mount -t proc; mount -t noproc,tmpfs; mount -t nosuch; mount; umount "/m/with blank"
 mount -t tmpfs -o size=50%,nr_inodes=1k,huge=never t /m/a; mount -t proc -o hidepid=2,gid=5 p /m/b; mount -t tmpfs -o "size=1m,,mode=755," t /m/c
 mount -t ext4 LOOP0 /m/a; mount -t ext4 -o noload,ro,errors=continue LOOP0 /m/b; umount /m/a; umount /m/b
@@ -62,9 +68,12 @@ def inner(folder):
     for d in ("a", "a/x", "b", "c", "d", "with blank"): os.makedirs("/m/" + d)
     for f in "fg": open("/m/" + f, "w").write(f)
     os.symlink("/m/a", "/m/link")
+    # Its own fstab, empty at first.
+    open("/m/.fstab", "w").close(); subprocess.run(["/usr/bin/mount", "--bind", "/m/.fstab", "/etc/fstab"], check=True)
     for words in steps:
         if words[0] == "cd": os.chdir(words[1]); continue
         if words[0] == "mkdir": subprocess.run(words); continue
+        if words[0] == "fstab": open("/etc/fstab", "w").write(words[1] + "\n"); continue
         extra = dict([words[0].split("=")]) if "=" in words[0] else {}; words = words[len(extra):]
         quiet = "2>/dev/null" in words; words = [w for w in words if w != "2>/dev/null"]
         # The process number is part of nothing here, and the clock of nothing either.

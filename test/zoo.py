@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A set of made-up processes that hold still, so that two programs run after each other see the same.
 
-usage: zoo.py [EXTRA]      as root in a throwaway container. Stays until it is killed.
-EXTRA adds that many plain processes. Prints `ready` when everything stands.
+usage: zoo.py [EXTRA] [long]      as root in a throwaway container. Stays until it is killed.
+EXTRA adds that many plain processes, `long` one with a very long command line. Prints `ready` when everything stands.
 """
 import ctypes, mmap, os, pty, shutil, signal, socket, struct, sys, threading, time
 
@@ -143,7 +143,7 @@ def main():
     with open("/proc/sys/kernel/ns_last_pid", "w") as f: f.write("99")
     if os.fork(): os._exit(0)
     os.setsid()
-    extra = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+    extra = int(sys.argv[1]) if sys.argv[1:2] and sys.argv[1].isdigit() else 0
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     os.makedirs("/tmp/zoo", exist_ok=True)
     for n in os.listdir(b"/tmp/zoo"): os.unlink(b"/tmp/zoo/" + n)
@@ -223,6 +223,31 @@ def main():
             s = socket.socket(f); f == socket.AF_INET6 and s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1); s.bind((a, 3900 + len(keep) % 50 if a in ("127.0.0.1", "::1") else 3990)); keep.append(s)
         keep.append(socket.socket())
     child(bound)
+    # Too long for `ps`, which hands over then, so most labs do without it.
+    if "long" in sys.argv: child(none, sleep("app", "y" * 70000, "z" * 70000, "NEEDLE"), "/tmp/zoo-wait")
+    for n in ("(sd-pam)", "a(b)c", "a)b", "((x))"): child(lambda n=n: name(n.encode()))
+    def rare():
+        """Descriptors that only some programs have."""
+        import select
+        name(b"rare"); keep.append(os.open("/etc/passwd", os.O_PATH)); keep.append(os.open("/etc", os.O_PATH)); keep.append(open("/proc/self/ns/net"))
+        for many in (31, 32, 40):
+            e = select.epoll(); keep.append(e)
+            for _ in range(many): e.register(os.eventfd(0))
+    child(rare)
+    def netlinks():
+        name(b"netlinks")
+        for kind, bound in ((15, True), (0, True), (0, False)):
+            s = socket.socket(16, 3, kind); keep.append(s); bound and s.bind((0, 1))
+    child(netlinks)
+    def elsewhere(own):
+        """The same path and number, another file: a program from a file system of its own at the same place."""
+        libc.unshare(0x20000) if own else None
+        os.makedirs("/tmp/zoo-own", exist_ok=True)
+        libc.mount(b"none", b"/", None, 0x44000, None) if own else None
+        libc.mount(b"own", b"/tmp/zoo-own", b"tmpfs", 0, None)
+        shutil.copy("/tmp/zoo-wait", "/tmp/zoo-own/lib"); f = open("/tmp/zoo-own/lib", "rb"); keep.append(mmap.mmap(f.fileno(), 0, prot=mmap.PROT_READ))
+        name(b"elsewhere" if own else b"here")
+    child(lambda: elsewhere(False)); child(lambda: elsewhere(True))
     shutil.copy("/tmp/zoo-wait", "/tmp/zoo/short-lived"); child(none, sleep("short-lived"), "/tmp/zoo/short-lived"); os.unlink("/tmp/zoo/short-lived")
     # Characters past ASCII: plain, wide, unprintable, unassigned, controls, and bytes that are none.
     for n, w in enumerate(("app h\xe9llo", "app \u2028\u6f22 \u0378", "app \x85\x9f\x01\x7f\tx", b"app \xff\xc3 \xe2\x80 \xed\xa0\x80 \xc0\xaf \xf4\x90\x80\x80 end", "app e\u0301 \u200b\U0001f600")):

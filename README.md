@@ -14,7 +14,7 @@ Linux x86-64 needs Blood 0.0.19, clang 16 or newer, lld and musl's development f
 ln -s "$PWD/bproc" ~/bin/ps       # or start it through a link with the tool's name
 ```
 
-The originals stay where they are. bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, and knows itself and the other Blood tools by a mark at the start of the file that survives `strip`, so it never starts another copy of itself or a tool that would hand the call back, also without `/proc`. A file there that may be started but not read is passed over. On a system that has no original, an unknown form ends with a message and status 127. A processor without AVX2 gets the originals for everything.
+The originals stay where they are. bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, and knows itself and the other Blood tools by a mark at the start of the file that survives `strip`, so it never starts another copy of itself or a tool that would hand the call back, also without `/proc`. A script in that place, or a program that may be started but not read, does run, with a note in its environment (`BLOOD_TOOLS_ASKED`): if it leads back to bproc, that ends with an error and not in a circle. On a system that has no original, an unknown form ends with a message and status 127. A processor without AVX2 gets the originals for everything.
 
 `BPROC_WHY=1` says why a call was handed over. `BLOOD_TOOLS_OFF=1` hands over everything.
 
@@ -73,16 +73,17 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 
 | | |
 |---|---|
-| `test/same.py`: 4,131 calls in several languages and widths, output, errors and status | no difference in the 2,985 answered here, except that a share of the processor may move between two calls |
+| `test/same.py`: 4259 calls in several languages and widths, output, errors and status | no difference in the 2,985 answered here, except that a share of the processor may move between two calls |
 | `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in 4,429 steps: output, status and mount table. Before the last fixes there were 6 kinds |
 | `test/fuzz.py pgrep`, random patterns | no difference in 11,061 |
 | `test/fuzz.py ps`, random options | 3 kinds of difference in 176,434 calls, fixed or handed over; none in the 57,474 after that |
-| `test/kills.py`: real signals to made-up processes, 217 fixed calls and random ones, with signals in every place and spelling, in five languages | the same processes got the same signal in all 1,787 calls of the last run |
+| `test/kills.py`: real signals to made-up processes, 230 fixed calls and random ones, with signals in every place and spelling, in five languages and with command lines past 128 KiB | the same processes got the same signal in all 1,338 calls of the last run |
 | `test/chars.py`: every character there is, in command lines, as `ps` and `pgrep` print it, in C and C.UTF-8 | no difference in 1,112,063 characters |
 | `test/logins.py`: which sessions of systemd `uptime` counts | 30 of 30 |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 70 of 70 |
-| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 61 of 61, with musl and with blibc |
+| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 63 of 63, with musl and with blibc |
 | `test/edges.py`: pipes nobody reads, a full disk, few open files, threads instead of processes | no difference in 273 calls, 153 of them answered here |
+| `test/handover.py`: the original as a program, a wrapper or unreadable; copies, links and scripts of bproc in its place | 61 of 61, with musl and with blibc |
 | `test/old-cpu.sh`: a processor without AVX2, where the originals run | 10 of 10 |
 
 Whenever a call differs, the tests keep it with both outputs and what `/proc` said. With an ordinary user `lsof` hands over most lists.

@@ -215,3 +215,16 @@ pkill -io worker
 pkill -f -- -io
 pkill -f -- -term
 pkill -f -- "-TERM -9"
+pkill -u +plus
+pkill -u -minus
+pkill -u=-minus
+pkill -u '#hash'
+pkill -u 9
+pkill -u TERM
+pkill -U TERM -9
+pkill -u TERM,+plus
+pkill -G +plus
+pkill -u +33
+pkill -u -33
+pkill -u www-data
+pkill -u www-data,root -x worker
