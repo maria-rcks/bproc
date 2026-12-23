@@ -228,6 +228,9 @@ lsof -ti:4100
 lsof -ti :4100
 lsof -ti tcp:4100
 lsof -nPi :22
+lsof -nP -iTCP:4200
+lsof -nP -iTCP:4200 -Ffn
+lsof -nP -a -c high -i
 lsof -nP -a -p 130 -iTCP:3000 -sTCP:LISTEN
 lsof -nP -a -p 130 -iTCP -sTCP:LISTEN
 lsof -nP -a -p 131 -iTCP -sTCP:LISTEN

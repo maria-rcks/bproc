@@ -195,6 +195,13 @@ def main():
         return run
     child(tree(1))
     child(shared)
+    for n in (b"samename-b", b"samename-a", b"samename-c"): child(lambda: name(n))
+    def high():
+        """Sockets with large numbers."""
+        name(b"high")
+        s = socket.socket(); s.bind(("127.0.0.1", 4200)); s.listen(1); keep.append(s)
+        for fd in (321, 1999, 10001, 23456): os.dup2(s.fileno(), fd)
+    child(high)
     for k in range(extra):
         if os.fork() == 0:
             os.execv("/tmp/zoo-wait", ["worker", "--id", str(k), "--config", "/etc/app/worker.toml", "--queue", "q%d" % (k % 7)])

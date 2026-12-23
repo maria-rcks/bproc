@@ -10,7 +10,7 @@ get the same process number, so they look the same in the lists. Their own line 
 its memory and state are really different. When the two disagree the pair runs again, because time
 passes between two calls. A call that goes to the original counts as handed over, not as the same.
 """
-import ctypes, os, random, shlex, sys, tempfile
+import ctypes, os, random, re, shlex, sys, tempfile
 
 def main():
     args = [a for a in sys.argv[1:] if a not in ("-v",)]
@@ -92,11 +92,16 @@ def run(path, words, env, made={}):
         _, status = os.waitpid(pid, 0)
         code = os.waitstatus_to_exitcode(status)
         if code != 99: break
+    # Never a verdict without a run: two of these tests at once on one system would end here.
+    else: sys.exit("process %d is never free; is another test running here?" % PID)
+    if code in (97, 98): sys.exit("could not start " + path)
     out.seek(0); err.seek(0)
     return out.read(), err.read(), code
 
 def still(text):
-    """The output without the lines of this test itself."""
+    """The output without the lines of this test itself. The kernel's workers take the name of what they
+    did last, so only their number counts."""
+    text = re.sub(rb"(kworker/[^ -]*)[+-][^\]\n]*", rb"\1", text)
     mine = [str(p).encode() for p in (PID, os.getpid())]
     return [l for l in text.split(b"\n") if not any(m in l.split()[:8] for m in mine)]
 

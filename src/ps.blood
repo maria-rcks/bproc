@@ -550,7 +550,11 @@ priv fn Ps.tty_name(mut p: Ps, dev: u32) -> u64 needs { Sys } {
         path.push_bytes(name)
         path.push_byte(0)
         let st = std.sys.zero_stat()
-        if name.len() == 0 || Sys.sys_statat(AT_CWD, path, mut st, 0) != 0 || std.sys.stat_rdev(st) != dev.to_u64() { p.unsure = true }
+        if name.len() == 0 { p.unsure = true } else if Sys.sys_statat(AT_CWD, path, mut st, 0) != 0 || std.sys.stat_rdev(st) != dev.to_u64() {
+            // A terminal of another container has no name here.
+            name.clear()
+            name.push_byte('?')
+        }
     }
     p.ttys.push(dev)
     p.tty_names.push(move name)
@@ -786,7 +790,6 @@ priv fn Ps.number_of(mut p: Ps, k: Kind, q: Proc) -> f64 needs { Sys } {
         .Pgrp => q.pgrp.to_i64().to_f64()
         .Sid => q.sid.to_i64().to_f64()
         .Tpgid => q.tpgid.to_f64()
-        .Tty => q.tty.to_f64()
         .Nlwp => q.threads.to_f64()
         .Euid => q.euid.to_f64()
         .Ruid => q.ruid.to_f64()
@@ -804,6 +807,8 @@ priv fn Ps.number_of(mut p: Ps, k: Kind, q: Proc) -> f64 needs { Sys } {
         .Psr => q.cpu.to_f64()
         .Nice => q.nice.to_f64()
         .Addr => 0.0
+        .Cuc => p.share(q.utime + q.stime + q.cutime + q.cstime, q)
+        .Cuu => p.share(q.utime + q.stime, q)
         .Flags => q.flags.to_f64()
         .Trs => text_size(q).to_f64()
         .Drs => (q.vsize - text_size(q)).to_f64()
@@ -826,6 +831,8 @@ priv fn Ps.number_of(mut p: Ps, k: Kind, q: Proc) -> f64 needs { Sys } {
 }
 
 priv fn Ps.text_of(mut p: Ps, k: Kind, q: Proc, text: std.bytes.Bytes) -> std.bytes.Bytes needs { Sys } {
+    // `fname` shows eight characters and sorts by all of them.
+    let k = if k == .Fname { Kind.Comm } else { k }
     match k {
         _ => {
             let o = std.bytes.Bytes.new()
@@ -836,7 +843,8 @@ priv fn Ps.text_of(mut p: Ps, k: Kind, q: Proc, text: std.bytes.Bytes) -> std.by
 }
 
 priv fn is_text(k: Kind) -> bool {
-    k is .Comm | .Fname | .Args | .Euser | .Ruser | .Suser | .Fuser | .Egroup | .Rgroup | .Sgroup | .Fgroup | .Exe | .Wchan
+    // Terminals too: the manual says by number, but the original goes by name.
+    k is .Tty | .Comm | .Fname | .Args | .Euser | .Ruser | .Suser | .Fuser | .Egroup | .Rgroup | .Sgroup | .Fgroup | .Exe | .Wchan
 }
 
 /// The places of `all` in the order asked for. Equal ones stay as they came.
