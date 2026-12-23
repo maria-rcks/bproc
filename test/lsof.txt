@@ -651,3 +651,11 @@ lsof -nP -c abcdefghijklmno
 lsof -nP -t /tmp/zoo-wait
 lsof -nP -a -c elsewhere -d txt
 lsof -nP -a -c rare -Fftan
+lsof -nP -t /tmp/zoo-cover/lib
+lsof -nP /tmp/zoo-cover/lib
+lsof -nP -c covered
+lsof -nP -Fn /tmp/zoo-cover/lib
+lsof -nP -a -c covered -d mem
+lsof -nP -a -c covered -d txt
+lsof -nP -a -c covered /tmp/zoo-cover/lib
+lsof -nP -t /tmp/zoo-cover

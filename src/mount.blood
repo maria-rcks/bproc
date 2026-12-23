@@ -139,7 +139,7 @@ priv fn in_fstab(b: std.bytes.Bytes, said: [u8], to: [u8]) -> bool needs { Sys, 
             let word = d[from..k]
             // A source counts as well, and `\\040` is a blank.
             if same(word, said) || same(word, to) || std.bytes.find_byte(word, 0, word.len(), '\\') < word.len() { return true }
-            if word.len() > 0 && word[0] == '/' && same(real_path(word), to) { return true }
+            if same(real_path(word), to) { return true }
         }
         at = end + 1
     }

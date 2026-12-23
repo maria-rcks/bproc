@@ -100,76 +100,42 @@ int bproc_candidate(const char *path) {
 }
 
 static long put(char *to, long at, const char *s) { while (*s) to[at++] = *s++; return at; }
-static long put_number(char *to, long at, long n) {
-  char d[20];
-  int k = 0;
-  do d[k++] = '0' + n % 10; while (n /= 10);
-  while (k) to[at++] = d[--k];
-  return at;
-}
-static long take_number(const char **s) {
-  long n = 0;
-  while (**s == ' ') (*s)++;
-  while (**s >= '0' && **s <= '9') n = n * 10 + *(*s)++ - '0';
-  return n;
+
+/* How many hand-overs led here without a pause, or -1 when there were too many.
+
+   A wrapper, a packed copy of ourselves or a file that can't be read may lead back here, in ways that can't be
+   seen from outside, and then for ever. What `exec`, `fork`, `env -i` and `sudo` all keep is the timer slack, by
+   which the kernel may be late with a timer: usually 50,000 ns. We add at most 4 us to it. That is too little
+   for anybody to notice, and holds the count of hand-overs and the second of the last one. Calls inside each
+   other don't come close to the limit, a circle reaches it in about a second. */
+enum { TOO_MANY = 200 };
+static long count_round(void) {
+  long now[2] = {0, 0}, slack = call3(157, (void *)30, 0, 0), mark, times = 0;
+  if (slack <= 0) return 0;
+  call3(228, (void *)1, now, 0);
+  mark = slack % 10000;
+  if (mark >= 16 && mark < 4096) {
+    slack -= mark;
+    /* A second later is still without a pause. */
+    if (((now[0] - mark) & 15) <= 1) times = mark >> 4;
+  } else if (mark) return 0;
+  if (times >= TOO_MANY) return -1;
+  call3(157, (void *)29, (void *)(slack + (times + 1) * 16 + (now[0] & 15)), 0);
+  return times;
 }
 
-/* Becomes the original called `tool`, always by its full path, or returns when there is none. Whatever may
-   lead back here gets a note in its environment: which tool asked, in which process, how often in a row, and
-   how long its words were, with a sum over them.
-
-   The process alone proves nothing: `setsid setsid ps` stays one process and is no circle. But a call inside
-   another one was part of its words, so it is shorter, however deep they go. In a circle the words stay as
-   they are or grow. So the same words in the same process are a circle, and so are nine calls in a row of
-   which none was shorter than the one before. */
+/* Becomes the original called `tool`, always by its full path, or returns when there is none. */
 void bproc_hand_over(const char *tool, char **argv, char **envp) {
   static const char *const dirs[] = {"/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"};
-  static const char key[] = "BLOOD_TOOLS_ASKED=";
-  long size = 0, all = 0, seen = -1, times = 0, me = call3(39, 0, 0, 0), length = 0, sum = 5381;
-  for (long i = 1; argv[0] && argv[i]; i++)
-    for (const char *p = argv[i];; p++) {
-      length++;
-      sum = (sum * 33 + (unsigned char)*p) & 0xffffffffffffff;
-      if (!*p) break;
-    }
+  long size = 0;
   while (tool[size]) size++;
-  if (size == 0 || size > 100) return;
-  if (!envp) envp = environ;
-  for (; envp[all]; all++) if (holds(envp[all], sizeof key - 1, key, sizeof key - 1)) seen = all;
-  int round = 0;
-  if (seen >= 0) {
-    const char *s = envp[seen] + sizeof key - 1;
-    if (holds(s, size, tool, size) && s[size] == ' ') {
-      s += size;
-      long pid = take_number(&s);
-      times = take_number(&s);
-      long before = take_number(&s), same = take_number(&s) == sum && before == length;
-      if (length < before) times = 0;
-      round = (pid == me && same) || times >= 8;
-    }
-  }
-  char note[200], *vars[all + 2];
-  long at = put(note, 0, key), n = 0;
-  at = put(note, at, tool);
-  note[at++] = ' ';
-  at = put_number(note, at, me);
-  note[at++] = ' ';
-  at = put_number(note, at, times + 1);
-  note[at++] = ' ';
-  at = put_number(note, at, length);
-  note[at++] = ' ';
-  at = put_number(note, at, sum);
-  note[at] = 0;
-  for (long i = 0; i < all; i++) if (i != seen) vars[n++] = envp[i];
+  if (size == 0 || size > 100 || count_round() < 0) return;
   for (int i = 0; i < 4; i++) {
     char path[128];
     long k = put(path, 0, dirs[i]);
     path[put(path, k, tool)] = 0;
     int kind = bproc_candidate(path);
-    if (kind == OURS || kind == ABSENT || (kind == MAYBE && round)) continue;
-    vars[n] = kind == MAYBE ? note : 0;
-    vars[n + 1] = 0;
-    call3(59, path, argv, vars);
+    if (kind == FINE || kind == MAYBE) call3(59, path, argv, envp ? envp : environ);
   }
 }
 

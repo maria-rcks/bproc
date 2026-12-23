@@ -248,6 +248,16 @@ def main():
         shutil.copy("/tmp/zoo-wait", "/tmp/zoo-own/lib"); f = open("/tmp/zoo-own/lib", "rb"); keep.append(mmap.mmap(f.fileno(), 0, prot=mmap.PROT_READ))
         name(b"elsewhere" if own else b"here")
     child(lambda: elsewhere(False)); child(lambda: elsewhere(True))
+    def covered():
+        """A mapped file, and then another file system over its place, with a file of the same number."""
+        os.makedirs("/tmp/zoo-cover", exist_ok=True)
+        for turn in (1, 2):
+            libc.mount(b"cover", b"/tmp/zoo-cover", b"tmpfs", 0, None)
+            shutil.copy("/tmp/zoo-wait", "/tmp/zoo-cover/lib")
+            if turn == 1:
+                with open("/tmp/zoo-cover/lib", "rb") as f: keep.append(mmap.mmap(f.fileno(), 0, prot=mmap.PROT_READ))
+        name(b"covered")
+    child(covered)
     shutil.copy("/tmp/zoo-wait", "/tmp/zoo/short-lived"); child(none, sleep("short-lived"), "/tmp/zoo/short-lived"); os.unlink("/tmp/zoo/short-lived")
     # Characters past ASCII: plain, wide, unprintable, unassigned, controls, and bytes that are none.
     for n, w in enumerate(("app h\xe9llo", "app \u2028\u6f22 \u0378", "app \x85\x9f\x01\x7f\tx", b"app \xff\xc3 \xe2\x80 \xed\xa0\x80 \xc0\xaf \xf4\x90\x80\x80 end", "app e\u0301 \u200b\U0001f600")):

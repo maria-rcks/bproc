@@ -38,6 +38,7 @@ mount -t tmpfs -o ro,nosuid t /m/a; mount -o remount /m/a; mount -o remount,noex
 umount /m/a /m/a /m/a; umount /m/a /m/a /m/a /m/a /m/a /m/a /m/a; umount /m/a /m/a /m/a /m/a /m/a /m/a /m/a /m/a; umount /m/a /m/a /m/a /m/a /m/a /m/a /m/a /m/a /m/a
 mount -t tmpfs srv:/x /m/a; mount -t tmpfs two /m/b; mount -t tmpfs two /m/c; umount srv:/x; umount two; umount two; umount two; mount -t tmpfs //srv/x /m/a; umount //srv/x
 fstab "t /m/a tmpfs nosuid,noexec 0 0"; mount -t tmpfs t /m/a; mount -o remount,ro /m/a; mount -o remount,rw /m/link; cd /m; mount -o remount,ro a; mount -o remount,rw ./link; mount -o remount,ro t a
+cd /m; fstab "t a tmpfs noexec,nosuid"; mount -t tmpfs t a; mount -o remount,ro link; mount -o remount,rw /m/a; mount -o remount,ro a
 fstab "# /m/a"; mount -t tmpfs t /m/a; mount -o remount,ro /m/a; fstab "/dev/x /m/link tmpfs nodev 0 0"; mount -o remount,rw /m/a
 mount -t tmpfs "a source" "/m/with blank"; mount -t tmpfs; mount -t proc; mount -t noproc,tmpfs; mount -t nosuch; mount; umount "/m/with blank"
 mount -t tmpfs -o size=50%,nr_inodes=1k,huge=never t /m/a; mount -t proc -o hidepid=2,gid=5 p /m/b; mount -t tmpfs -o "size=1m,,mode=755," t /m/c

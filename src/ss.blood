@@ -77,7 +77,7 @@ pub fn ss(mut c: Ctx) -> bool needs { Sys, Kids } {
     let root: Option<u64> = .None
     if f.words.len() > 0 {
         root = f.either()
-        if root is .None || f.at != f.words.len() { return c.pass(b"this filter") }
+        if root is .None || f.at != f.words.len() || (v6 && f.by_host()) { return c.pass(b"this filter") }
     }
     let size: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
     if Sys.sys_ioctl(1, 0x5413, mut size) == 0 { return c.pass(b"output to a terminal") }
@@ -217,6 +217,8 @@ priv fn Filter.one(mut f: Filter) -> Option<u64> {
             port = n.to_u32()
         }
         f.at += 1
+        // This one stands for every address, of both kinds.
+        if ip[0] | ip[1] | ip[2] | ip[3] == 0 { return .None }
         return f.push(.Host { mine: same(what, b"src"), ip, port })
     }
     .None

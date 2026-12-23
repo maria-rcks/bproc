@@ -89,16 +89,6 @@ priv fn tidy(d: [u8]) -> bool {
     d[d.len() - 1] != '/' && !std.bytes.ends_with(d, b"/.") && !std.bytes.ends_with(d, b"/..")
 }
 
-/// Whether a process has mounts of its own. Then a path of it means nothing here.
-priv fn Walk.elsewhere(mut w: Walk, pid: u64) -> bool needs { Sys } {
-    let mine: [u8; 64] = [0; 64]
-    let its: [u8; 64] = [0; 64]
-    let n = Sys.sys_readlinkat(AT_CWD, b"/proc/self/ns/mnt\0", mut mine)
-    w.dir.at(pid, b"/ns/mnt\0")
-    let m = Sys.sys_readlinkat(w.dir.fd, w.dir.path, mut its)
-    n <= 0 || n != m || !same(mine[0..n.to_u64()], its[0..n.to_u64()])
-}
-
 /// Whether `st` is one of the files looked for, or none is.
 priv fn Walk.wants(mut w: Walk, st: std.sys.CStat) -> bool {
     if w.sought.len() == 0 { return true }
@@ -210,8 +200,6 @@ priv fn Walk.mapped(mut w: Walk, pid: u64, owner: u64, has_exe: bool, exe: std.s
     if code != 0 { if !search && !(code is 2 | 3) { w.why = "a process that may not be looked at" }; return }
     let maps = std.mem.take(mut w.dir.buf)
     let d: [u8] = maps.view_of()
-    // 0 unknown, 1 the same mounts as here, 2 others.
-    let mounts: u8 = 0
     let seen: Vec<(u64, u64)> = []
     if has_exe { seen.push((std.sys.stat_dev(exe), std.sys.stat_ino(exe))) }
     let last: (u64, u64) = (0, 0)
@@ -243,13 +231,11 @@ priv fn Walk.mapped(mut w: Walk, pid: u64, owner: u64, has_exe: bool, exe: std.s
             w.why = "a mapped file that isn't at its place"
             return
         }
-        // Some file systems give their files another device here than in `maps`. That is no reason to doubt,
-        // unless the process has mounts of its own: then the same path and number can be another file.
+        // Another device means another file, however alike path and number are: the process has mounts of its
+        // own, or something was mounted over the file since. Some file systems also give their files another
+        // device here than in `maps`. Which of these it is, only the original decides.
         let dev = std.sys.stat_dev(st)
-        if (dev >> 8 & 0xfff) != major || (dev & 0xff | dev >> 12 & 0xffffff00) != minor {
-            if mounts == 0 { mounts = if w.elsewhere(pid) { 2 } else { 1 } }
-            if mounts == 2 { w.why = "a mapped file of a process with mounts of its own"; return }
-        }
+        if (dev >> 8 & 0xfff | dev >> 32 & 0xfffff000) != major || (dev & 0xff | dev >> 12 & 0xffffff00) != minor { w.why = "a mapped file that may be another one"; return }
         let id = (std.sys.stat_dev(st), ino)
         if seen.contains(id) { continue }
         seen.push(id)

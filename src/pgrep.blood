@@ -156,6 +156,8 @@ priv fn Grep.look_at(g: Grep, mut dir: ProcDir, me: u64, pids: Vec<u64>, from: u
             if g.full {
                 if !dir.whole_line(q, need & NEED_STAT != 0, text, utf8, mut line) { continue }
             } else { clean_all(mut line, text.view_range(q.comm.0, q.comm.1), utf8, false) }
+            // Cut off right behind a word, a line ends in ways of its own.
+            if g.full && q.args.1 - q.args.0 == 131071 && text.view_of()[q.args.1 - 1] is 0 | 9 | 10 | 32 { return false }
             if (unknown && odd_in(text)) || (utf8 && has_broken(text)) { return false }
             if utf8 && pattern.unsure(line) { return false }
             hit = pattern.matches(line, utf8)

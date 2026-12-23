@@ -3,7 +3,7 @@
 
 usage: edges.py BPROC [-v], as root in a throwaway container with /tmp/zoo-wait
 """
-import os, re, resource, subprocess, sys, threading, time
+import hashlib, os, re, resource, subprocess, sys, threading, time
 
 ours = os.path.abspath(sys.argv[1]); folder = "/tmp/edges"; os.makedirs(folder, exist_ok=True)
 TOOLS = ["ps", "ss", "lsof", "free", "kill", "pgrep", "pkill", "uptime", "mount", "umount"]
@@ -13,6 +13,11 @@ for t in TOOLS:
 real = {t: next(d + t for d in ("/usr/bin/", "/usr/sbin/", "/bin/", "/sbin/") if os.path.exists(d + t)) for t in TOOLS}
 crowd = [subprocess.Popen(["/tmp/zoo-wait", "y" * 3000]) for _ in range(300)]
 threading.Thread(target=time.sleep, args=(3600,), daemon=True).start(); time.sleep(.5)
+# More than one processor's work: threads that count together, and children that were waited for.
+busy = os.fork()
+if busy == 0:
+    for _ in range(4): threading.Thread(target=lambda: [hashlib.pbkdf2_hmac("sha256", b"x", b"y", 200000) for _ in range(10**6)], daemon=True).start()
+    time.sleep(3600)
 thread = next(t for t in os.listdir("/proc/self/task") if int(t) != os.getpid())
 
 LONG = ["ps -eo args,args", "ps aux", "ps -ef --sort pid", "pgrep -a ''", "lsof"]
@@ -22,7 +27,7 @@ FORMS += [f"set -o pipefail; ps aux | head -1; echo $?"]
 FORMS += [f"(sleep .1; {t}; echo $? >&2) | true" for t in SHORT] + [f"trap '' PIPE; (sleep .1; {t}; echo $? >&2) | true" for t in SHORT]
 FORMS += [f"{t} {to}; echo $? >&2" for t in SHORT + LONG[:4] for to in (">/dev/full", ">&-", "2>&-", "<&-")]
 FORMS += [f"prlimit --nofile={n} {t}; echo $?" for n in (4, 5, 6, 8, 12, 20, 23, 24, 25, 30, 40) for t in ("ps -eo pid,user,comm", "ps -eo pid,args", "ss -ltnp", "lsof -nP -iTCP", "free -t --si -g", "pgrep -f ^/tmp/zoo", "pkill -0 -e -f ^/tmp/zoo", "kill -0 1", "lsof -a -d cwd -c zoo", "mount")]
-FORMS += [f"ps {a}; echo $?" for a in (f"-q {thread}", f"-q {thread} -o pid,args", f"-q {thread},1 -o pid", f"-q 1,{thread} -o pid,stat", f"-p {thread}", f"-p {thread},1 -o pid", f"--quick-pid {thread} -o pid")] + [f"lsof -p {thread}; echo $?", f"lsof -a -d cwd -p 1,{thread}; echo $?"]
+FORMS += [f"ps {a}; echo $?" for a in (f"-q {thread}", f"-q {thread} -o pid,args", f"-q {thread},1 -o pid", f"-q 1,{thread} -o pid,stat", f"-p {thread}", f"-p {thread},1 -o pid", f"--quick-pid {thread} -o pid")] + [f"ps -o {c} -p {busy}; echo $?" for c in ("cuu", "cuc", "pid,cuu,cuc", "cuu:20,pid", "pcpu")] + [f"ps -eo pid,cuu --sort cuu | tail -1; echo $?", f"lsof -p {thread}; echo $?", f"lsof -a -d cwd -p 1,{thread}; echo $?"]
 
 def run(form, own, spare=None):
     text = form
@@ -56,5 +61,6 @@ for form, spare in [(f, None) for f in FORMS] + [(f"{t}; echo $?", n) for n in (
             for x, y in zip(a, b):
                 if x != y: print(f"   {x[-160:]!r}\n   {y[-160:]!r}")
 for p in crowd: p.kill()
+os.kill(busy, 9)
 print(", ".join(f"{v} {k}" for k, v in count.items()))
 sys.exit(count["different"] > 0)
