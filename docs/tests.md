@@ -23,7 +23,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 105 of 105, in three crowds |
 | `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies, and mounting there | 63 of 63, with musl and with blibc |
 | `test/edges.py`: pipes nobody reads, a full disk, few open files, threads instead of processes | no difference in 273 calls, 153 of them answered here |
-| `test/handover.py`: the original as a program, a wrapper or unreadable; copies, links and scripts of bproc in its place | 61 of 61, with musl and with blibc |
+| `test/handover.py`: the original as a program, a wrapper or unreadable; copies, links and scripts of bproc in its place; calls inside each other, up to 20 deep | 196 of 196, with musl and with blibc |
 | `test/old-cpu.sh`: a processor without AVX2, where the originals run | 10 of 10 |
 
 Whenever a call differs, the tests keep it with both outputs and what `/proc` said. With an ordinary user `lsof` hands over most lists.

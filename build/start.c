@@ -115,12 +115,23 @@ static long take_number(const char **s) {
 }
 
 /* Becomes the original called `tool`, always by its full path, or returns when there is none. Whatever may
-   lead back here gets a note in its environment: who asked, in which process, and how many times in a row.
-   The same process, or the ninth in a row, has gone round in a circle. */
+   lead back here gets a note in its environment: which tool asked, in which process, how often in a row, and
+   how long its words were, with a sum over them.
+
+   The process alone proves nothing: `setsid setsid ps` stays one process and is no circle. But a call inside
+   another one was part of its words, so it is shorter, however deep they go. In a circle the words stay as
+   they are or grow. So the same words in the same process are a circle, and so are nine calls in a row of
+   which none was shorter than the one before. */
 void bproc_hand_over(const char *tool, char **argv, char **envp) {
   static const char *const dirs[] = {"/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/"};
   static const char key[] = "BLOOD_TOOLS_ASKED=";
-  long size = 0, all = 0, seen = -1, times = 0, me = call3(39, 0, 0, 0);
+  long size = 0, all = 0, seen = -1, times = 0, me = call3(39, 0, 0, 0), length = 0, sum = 5381;
+  for (long i = 1; argv[0] && argv[i]; i++)
+    for (const char *p = argv[i];; p++) {
+      length++;
+      sum = (sum * 33 + (unsigned char)*p) & 0xffffffffffffff;
+      if (!*p) break;
+    }
   while (tool[size]) size++;
   if (size == 0 || size > 100) return;
   if (!envp) envp = environ;
@@ -132,7 +143,9 @@ void bproc_hand_over(const char *tool, char **argv, char **envp) {
       s += size;
       long pid = take_number(&s);
       times = take_number(&s);
-      round = pid == me || times >= 8;
+      long before = take_number(&s), same = take_number(&s) == sum && before == length;
+      if (length < before) times = 0;
+      round = (pid == me && same) || times >= 8;
     }
   }
   char note[200], *vars[all + 2];
@@ -142,6 +155,10 @@ void bproc_hand_over(const char *tool, char **argv, char **envp) {
   at = put_number(note, at, me);
   note[at++] = ' ';
   at = put_number(note, at, times + 1);
+  note[at++] = ' ';
+  at = put_number(note, at, length);
+  note[at++] = ' ';
+  at = put_number(note, at, sum);
   note[at] = 0;
   for (long i = 0; i < all; i++) if (i != seen) vars[n++] = envp[i];
   for (int i = 0; i < 4; i++) {
