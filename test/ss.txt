@@ -1,0 +1,312 @@
+ss -ltn
+ss -4 -ltn
+ss -6 -ltn
+ss -H -ltn
+ss -H -4 -ltn
+ss -H -6 -ltn
+ss -tn
+ss -4 -tn
+ss -6 -tn
+ss -H -tn
+ss -H -4 -tn
+ss -H -6 -tn
+ss -tan
+ss -4 -tan
+ss -6 -tan
+ss -H -tan
+ss -H -4 -tan
+ss -H -6 -tan
+ss -ltnp
+ss -4 -ltnp
+ss -6 -ltnp
+ss -H -ltnp
+ss -H -4 -ltnp
+ss -H -6 -ltnp
+ss -tnp
+ss -4 -tnp
+ss -6 -tnp
+ss -H -tnp
+ss -H -4 -tnp
+ss -H -6 -tnp
+ss -tanp
+ss -4 -tanp
+ss -6 -tanp
+ss -H -tanp
+ss -H -4 -tanp
+ss -H -6 -tanp
+ss -uln
+ss -4 -uln
+ss -6 -uln
+ss -H -uln
+ss -H -4 -uln
+ss -H -6 -uln
+ss -uan
+ss -4 -uan
+ss -6 -uan
+ss -H -uan
+ss -H -4 -uan
+ss -H -6 -uan
+ss -un
+ss -4 -un
+ss -6 -un
+ss -H -un
+ss -H -4 -un
+ss -H -6 -un
+ss -ulnp
+ss -4 -ulnp
+ss -6 -ulnp
+ss -H -ulnp
+ss -H -4 -ulnp
+ss -H -6 -ulnp
+ss -tulpn
+ss -4 -tulpn
+ss -6 -tulpn
+ss -H -tulpn
+ss -H -4 -tulpn
+ss -H -6 -tulpn
+ss -tuan
+ss -4 -tuan
+ss -6 -tuan
+ss -H -tuan
+ss -H -4 -tuan
+ss -H -6 -tuan
+ss -tunap
+ss -4 -tunap
+ss -6 -tunap
+ss -H -tunap
+ss -H -4 -tunap
+ss -H -6 -tunap
+ss -tun
+ss -4 -tun
+ss -6 -tun
+ss -H -tun
+ss -H -4 -tun
+ss -H -6 -tun
+ss -lntup
+ss -4 -lntup
+ss -6 -lntup
+ss -H -lntup
+ss -H -4 -lntup
+ss -H -6 -lntup
+ss -ltn 'sport = :3000'
+ss -H -tanp 'sport = :3000'
+ss -tn state established 'sport = :3000'
+ss -ltn 'sport = :9999'
+ss -H -tanp 'sport = :9999'
+ss -tn state established 'sport = :9999'
+ss -ltn 'dport = :3000'
+ss -H -tanp 'dport = :3000'
+ss -tn state established 'dport = :3000'
+ss -ltn 'sport = :3000 or sport = :8080'
+ss -H -tanp 'sport = :3000 or sport = :8080'
+ss -tn state established 'sport = :3000 or sport = :8080'
+ss -ltn '( sport = :3000 )'
+ss -H -tanp '( sport = :3000 )'
+ss -tn state established '( sport = :3000 )'
+ss -ltn '( sport = :3000 or sport = :5173 )'
+ss -H -tanp '( sport = :3000 or sport = :5173 )'
+ss -tn state established '( sport = :3000 or sport = :5173 )'
+ss -ltn 'sport gt :4000'
+ss -H -tanp 'sport gt :4000'
+ss -tn state established 'sport gt :4000'
+ss -ltn 'sport > :4000'
+ss -H -tanp 'sport > :4000'
+ss -tn state established 'sport > :4000'
+ss -ltn 'sport >= :4100'
+ss -H -tanp 'sport >= :4100'
+ss -tn state established 'sport >= :4100'
+ss -ltn 'sport le :4100'
+ss -H -tanp 'sport le :4100'
+ss -tn state established 'sport le :4100'
+ss -ltn 'sport != :3000'
+ss -H -tanp 'sport != :3000'
+ss -tn state established 'sport != :3000'
+ss -ltn 'sport eq :3000'
+ss -H -tanp 'sport eq :3000'
+ss -tn state established 'sport eq :3000'
+ss -ltn 'sport :3000'
+ss -H -tanp 'sport :3000'
+ss -tn state established 'sport :3000'
+ss -ltn 'not sport = :3000'
+ss -H -tanp 'not sport = :3000'
+ss -tn state established 'not sport = :3000'
+ss -ltn '! sport = :3000'
+ss -H -tanp '! sport = :3000'
+ss -tn state established '! sport = :3000'
+ss -ltn 'sport = :3000 and dport = :9'
+ss -H -tanp 'sport = :3000 and dport = :9'
+ss -tn state established 'sport = :3000 and dport = :9'
+ss -ltn 'src 127.0.0.1'
+ss -H -tanp 'src 127.0.0.1'
+ss -tn state established 'src 127.0.0.1'
+ss -ltn 'src 127.0.0.1:3000'
+ss -H -tanp 'src 127.0.0.1:3000'
+ss -tn state established 'src 127.0.0.1:3000'
+ss -ltn 'dst 127.0.0.1'
+ss -H -tanp 'dst 127.0.0.1'
+ss -tn state established 'dst 127.0.0.1'
+ss -ltn 'dst 127.0.0.1:3000'
+ss -H -tanp 'dst 127.0.0.1:3000'
+ss -tn state established 'dst 127.0.0.1:3000'
+ss -ltn 'sport = :3000 || sport = :22'
+ss -H -tanp 'sport = :3000 || sport = :22'
+ss -tn state established 'sport = :3000 || sport = :22'
+ss -ltn '(sport=:3000)'
+ss -H -tanp '(sport=:3000)'
+ss -tn state established '(sport=:3000)'
+ss -ltn 'sport=:3000'
+ss -H -tanp 'sport=:3000'
+ss -tn state established 'sport=:3000'
+ss -ltn 'src = 127.0.0.1'
+ss -H -tanp 'src = 127.0.0.1'
+ss -tn state established 'src = 127.0.0.1'
+ss -ltn 'sport = :22 sport = :22'
+ss -H -tanp 'sport = :22 sport = :22'
+ss -tn state established 'sport = :22 sport = :22'
+ss -ltn 'not ( sport = :22 or sport = :3000 ) and src 127.0.0.1'
+ss -H -tanp 'not ( sport = :22 or sport = :3000 ) and src 127.0.0.1'
+ss -tn state established 'not ( sport = :22 or sport = :3000 ) and src 127.0.0.1'
+ss -ltn 'sport = 3000'
+ss -H -tanp 'sport = 3000'
+ss -tn state established 'sport = 3000'
+ss -ltn 'sport = :ssh'
+ss -H -tanp 'sport = :ssh'
+ss -tn state established 'sport = :ssh'
+ss -ltn 'src [::1]'
+ss -H -tanp 'src [::1]'
+ss -tn state established 'src [::1]'
+ss -ltn 'src 127.0.0.0/8'
+ss -H -tanp 'src 127.0.0.0/8'
+ss -tn state established 'src 127.0.0.0/8'
+ss -ltn 'sport'
+ss -H -tanp 'sport'
+ss -tn state established 'sport'
+ss -ltn 'nonsense'
+ss -H -tanp 'nonsense'
+ss -tn state established 'nonsense'
+ss -ltn 'sport = :0'
+ss -H -tanp 'sport = :0'
+ss -tn state established 'sport = :0'
+ss -ltn 'src 127.1'
+ss -H -tanp 'src 127.1'
+ss -tn state established 'src 127.1'
+ss -ltn '( sport = :22'
+ss -H -tanp '( sport = :22'
+ss -tn state established '( sport = :22'
+ss -ltn 'dport = :3000 or sport = :3000 and src 127.0.0.1'
+ss -H -tanp 'dport = :3000 or sport = :3000 and src 127.0.0.1'
+ss -tn state established 'dport = :3000 or sport = :3000 and src 127.0.0.1'
+ss -ltn sport = :3000
+ss -H -ltnp sport = :3000
+ss -ltn sport = :3000 or sport = :22
+ss -tn state established
+ss -Hnt state established
+ss -tnp state established
+ss -tun state established
+ss -ltn state established
+ss -tn state syn-sent
+ss -Hnt state syn-sent
+ss -tnp state syn-sent
+ss -tun state syn-sent
+ss -ltn state syn-sent
+ss -tn state syn-recv
+ss -Hnt state syn-recv
+ss -tnp state syn-recv
+ss -tun state syn-recv
+ss -ltn state syn-recv
+ss -tn state fin-wait-1
+ss -Hnt state fin-wait-1
+ss -tnp state fin-wait-1
+ss -tun state fin-wait-1
+ss -ltn state fin-wait-1
+ss -tn state fin-wait-2
+ss -Hnt state fin-wait-2
+ss -tnp state fin-wait-2
+ss -tun state fin-wait-2
+ss -ltn state fin-wait-2
+ss -tn state time-wait
+ss -Hnt state time-wait
+ss -tnp state time-wait
+ss -tun state time-wait
+ss -ltn state time-wait
+ss -tn state closed
+ss -Hnt state closed
+ss -tnp state closed
+ss -tun state closed
+ss -ltn state closed
+ss -tn state close-wait
+ss -Hnt state close-wait
+ss -tnp state close-wait
+ss -tun state close-wait
+ss -ltn state close-wait
+ss -tn state last-ack
+ss -Hnt state last-ack
+ss -tnp state last-ack
+ss -tun state last-ack
+ss -ltn state last-ack
+ss -tn state listening
+ss -Hnt state listening
+ss -tnp state listening
+ss -tun state listening
+ss -ltn state listening
+ss -tn state closing
+ss -Hnt state closing
+ss -tnp state closing
+ss -tun state closing
+ss -ltn state closing
+ss -tn state all
+ss -Hnt state all
+ss -tnp state all
+ss -tun state all
+ss -ltn state all
+ss -tn state connected
+ss -Hnt state connected
+ss -tnp state connected
+ss -tun state connected
+ss -ltn state connected
+ss -tn state synchronized
+ss -Hnt state synchronized
+ss -tnp state synchronized
+ss -tun state synchronized
+ss -ltn state synchronized
+ss -tn state bucket
+ss -Hnt state bucket
+ss -tnp state bucket
+ss -tun state bucket
+ss -ltn state bucket
+ss -tn state big
+ss -Hnt state big
+ss -tnp state big
+ss -tun state big
+ss -ltn state big
+ss -tn state foo
+ss -Hnt state foo
+ss -tnp state foo
+ss -tun state foo
+ss -ltn state foo
+ss -tn state established state close-wait
+ss -tn exclude established
+ss
+ss -s
+ss -lx
+ss -H -lx
+ss -t
+ss -lt
+ss -an
+ss -V
+ss -h
+ss -foo
+ss -ltnpe
+ss -tlno
+ss -ltn4
+ss -ltn6p
+ss --tcp --listening --numeric
+ss --listening --tcp --numeric --processes --no-header
+ss -t -n -l
+ss -l -n -t -p -H
+ss -46ltn
+ss -n
+ss -ltni
+ss -ltnm
+ss -tlpn sport = :3000 -H
+ss -nl

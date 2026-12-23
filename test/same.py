@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Runs each form through the original and through bproc, and compares output, errors and exit code.
 
-usage: same.py BPROC FORMS [-v] [-k TEXT] [-s N/M]     as root in the throwaway container that runs zoo.py
+usage: same.py BPROC FORMS [-v] [-k TEXT] [-s N/M] [-u USER]
+                    as root in the throwaway container that runs zoo.py
 
 FORMS has one call per line, as in a shell. `VAR=value` in front sets the environment, `@FILE=TEXT`
 puts a made-up file over /proc/FILE, and `@meminfo=#7` makes one up from the number 7. Both programs
@@ -17,6 +18,10 @@ def main():
     pick = ""
     if "-k" in args:
         i = args.index("-k"); pick = args[i + 1]; del args[i:i + 2]
+    global USER
+    if "-u" in args:
+        import pwd
+        i = args.index("-u"); USER = pwd.getpwnam(args[i + 1]); del args[i:i + 2]
     part, parts = 0, 1
     if "-s" in args:
         i = args.index("-s"); part, parts = map(int, args[i + 1].split("/")); del args[i:i + 2]
@@ -46,6 +51,7 @@ def main():
     return 1 if counts["different"] else 0
 
 PID = 30000
+USER = None
 
 def memory(seed):
     """A made-up /proc/meminfo of any size, from a phone to a large server."""
@@ -78,6 +84,7 @@ def run(path, words, env, made={}):
             try:
                 if os.getpid() != PID: os._exit(99)
                 if made: cover(made)
+                if USER: os.initgroups(USER.pw_name, USER.pw_gid); os.setgid(USER.pw_gid); os.setuid(USER.pw_uid)
                 null = os.open("/dev/null", os.O_RDONLY)
                 os.dup2(null, 0); os.dup2(out.fileno(), 1); os.dup2(err.fileno(), 2)
                 os.execve(path, words, env)

@@ -1,0 +1,312 @@
+lsof -nP -i
+lsof -nP -sTCP:LISTEN -i
+lsof -t -i
+lsof -t -sTCP:LISTEN -i
+lsof -nP -Fpcn -i
+lsof -nP -Fn -sTCP:LISTEN -i
+lsof -i -sTCP:LISTEN -P -n
+lsof -i -sTCP:LISTEN -P
+lsof -i
+lsof -nP -iTCP
+lsof -nP -sTCP:LISTEN -iTCP
+lsof -t -iTCP
+lsof -t -sTCP:LISTEN -iTCP
+lsof -nP -Fpcn -iTCP
+lsof -nP -Fn -sTCP:LISTEN -iTCP
+lsof -iTCP -sTCP:LISTEN -P -n
+lsof -iTCP -sTCP:LISTEN -P
+lsof -iTCP
+lsof -nP -iUDP
+lsof -nP -sTCP:LISTEN -iUDP
+lsof -t -iUDP
+lsof -t -sTCP:LISTEN -iUDP
+lsof -nP -Fpcn -iUDP
+lsof -nP -Fn -sTCP:LISTEN -iUDP
+lsof -iUDP -sTCP:LISTEN -P -n
+lsof -iUDP -sTCP:LISTEN -P
+lsof -iUDP
+lsof -nP -i4
+lsof -nP -sTCP:LISTEN -i4
+lsof -t -i4
+lsof -t -sTCP:LISTEN -i4
+lsof -nP -Fpcn -i4
+lsof -nP -Fn -sTCP:LISTEN -i4
+lsof -i4 -sTCP:LISTEN -P -n
+lsof -i4 -sTCP:LISTEN -P
+lsof -i4
+lsof -nP -i6
+lsof -nP -sTCP:LISTEN -i6
+lsof -t -i6
+lsof -t -sTCP:LISTEN -i6
+lsof -nP -Fpcn -i6
+lsof -nP -Fn -sTCP:LISTEN -i6
+lsof -i6 -sTCP:LISTEN -P -n
+lsof -i6 -sTCP:LISTEN -P
+lsof -i6
+lsof -nP -i4TCP
+lsof -nP -sTCP:LISTEN -i4TCP
+lsof -t -i4TCP
+lsof -t -sTCP:LISTEN -i4TCP
+lsof -nP -Fpcn -i4TCP
+lsof -nP -Fn -sTCP:LISTEN -i4TCP
+lsof -i4TCP -sTCP:LISTEN -P -n
+lsof -i4TCP -sTCP:LISTEN -P
+lsof -i4TCP
+lsof -nP -i6TCP
+lsof -nP -sTCP:LISTEN -i6TCP
+lsof -t -i6TCP
+lsof -t -sTCP:LISTEN -i6TCP
+lsof -nP -Fpcn -i6TCP
+lsof -nP -Fn -sTCP:LISTEN -i6TCP
+lsof -i6TCP -sTCP:LISTEN -P -n
+lsof -i6TCP -sTCP:LISTEN -P
+lsof -i6TCP
+lsof -nP -iTCP:3000
+lsof -nP -sTCP:LISTEN -iTCP:3000
+lsof -t -iTCP:3000
+lsof -t -sTCP:LISTEN -iTCP:3000
+lsof -nP -Fpcn -iTCP:3000
+lsof -nP -Fn -sTCP:LISTEN -iTCP:3000
+lsof -iTCP:3000 -sTCP:LISTEN -P -n
+lsof -iTCP:3000 -sTCP:LISTEN -P
+lsof -iTCP:3000
+lsof -nP -iTCP:9999
+lsof -nP -sTCP:LISTEN -iTCP:9999
+lsof -t -iTCP:9999
+lsof -t -sTCP:LISTEN -iTCP:9999
+lsof -nP -Fpcn -iTCP:9999
+lsof -nP -Fn -sTCP:LISTEN -iTCP:9999
+lsof -iTCP:9999 -sTCP:LISTEN -P -n
+lsof -iTCP:9999 -sTCP:LISTEN -P
+lsof -iTCP:9999
+lsof -nP -iUDP:53
+lsof -nP -sTCP:LISTEN -iUDP:53
+lsof -t -iUDP:53
+lsof -t -sTCP:LISTEN -iUDP:53
+lsof -nP -Fpcn -iUDP:53
+lsof -nP -Fn -sTCP:LISTEN -iUDP:53
+lsof -iUDP:53 -sTCP:LISTEN -P -n
+lsof -iUDP:53 -sTCP:LISTEN -P
+lsof -iUDP:53
+lsof -nP -i:53
+lsof -nP -sTCP:LISTEN -i:53
+lsof -t -i:53
+lsof -t -sTCP:LISTEN -i:53
+lsof -nP -Fpcn -i:53
+lsof -nP -Fn -sTCP:LISTEN -i:53
+lsof -i:53 -sTCP:LISTEN -P -n
+lsof -i:53 -sTCP:LISTEN -P
+lsof -i:53
+lsof -nP -i :3000
+lsof -nP -sTCP:LISTEN -i :3000
+lsof -t -i :3000
+lsof -t -sTCP:LISTEN -i :3000
+lsof -nP -Fpcn -i :3000
+lsof -nP -Fn -sTCP:LISTEN -i :3000
+lsof -i :3000 -sTCP:LISTEN -P -n
+lsof -i :3000 -sTCP:LISTEN -P
+lsof -i :3000
+lsof -nP -i tcp:3000
+lsof -nP -sTCP:LISTEN -i tcp:3000
+lsof -t -i tcp:3000
+lsof -t -sTCP:LISTEN -i tcp:3000
+lsof -nP -Fpcn -i tcp:3000
+lsof -nP -Fn -sTCP:LISTEN -i tcp:3000
+lsof -i tcp:3000 -sTCP:LISTEN -P -n
+lsof -i tcp:3000 -sTCP:LISTEN -P
+lsof -i tcp:3000
+lsof -nP -iTCP:3000,4100
+lsof -nP -sTCP:LISTEN -iTCP:3000,4100
+lsof -t -iTCP:3000,4100
+lsof -t -sTCP:LISTEN -iTCP:3000,4100
+lsof -nP -Fpcn -iTCP:3000,4100
+lsof -nP -Fn -sTCP:LISTEN -iTCP:3000,4100
+lsof -iTCP:3000,4100 -sTCP:LISTEN -P -n
+lsof -iTCP:3000,4100 -sTCP:LISTEN -P
+lsof -iTCP:3000,4100
+lsof -nP -iTCP:3000-4100
+lsof -nP -sTCP:LISTEN -iTCP:3000-4100
+lsof -t -iTCP:3000-4100
+lsof -t -sTCP:LISTEN -iTCP:3000-4100
+lsof -nP -Fpcn -iTCP:3000-4100
+lsof -nP -Fn -sTCP:LISTEN -iTCP:3000-4100
+lsof -iTCP:3000-4100 -sTCP:LISTEN -P -n
+lsof -iTCP:3000-4100 -sTCP:LISTEN -P
+lsof -iTCP:3000-4100
+lsof -nP -iTCP:3000 -iTCP:4100
+lsof -nP -sTCP:LISTEN -iTCP:3000 -iTCP:4100
+lsof -t -iTCP:3000 -iTCP:4100
+lsof -t -sTCP:LISTEN -iTCP:3000 -iTCP:4100
+lsof -nP -Fpcn -iTCP:3000 -iTCP:4100
+lsof -nP -Fn -sTCP:LISTEN -iTCP:3000 -iTCP:4100
+lsof -iTCP:3000 -iTCP:4100 -sTCP:LISTEN -P -n
+lsof -iTCP:3000 -iTCP:4100 -sTCP:LISTEN -P
+lsof -iTCP:3000 -iTCP:4100
+lsof -nP -iTCP:3000 -iTCP:9999
+lsof -nP -sTCP:LISTEN -iTCP:3000 -iTCP:9999
+lsof -t -iTCP:3000 -iTCP:9999
+lsof -t -sTCP:LISTEN -iTCP:3000 -iTCP:9999
+lsof -nP -Fpcn -iTCP:3000 -iTCP:9999
+lsof -nP -Fn -sTCP:LISTEN -iTCP:3000 -iTCP:9999
+lsof -iTCP:3000 -iTCP:9999 -sTCP:LISTEN -P -n
+lsof -iTCP:3000 -iTCP:9999 -sTCP:LISTEN -P
+lsof -iTCP:3000 -iTCP:9999
+lsof -nP -iTCP@127.0.0.1:3000
+lsof -nP -sTCP:LISTEN -iTCP@127.0.0.1:3000
+lsof -t -iTCP@127.0.0.1:3000
+lsof -t -sTCP:LISTEN -iTCP@127.0.0.1:3000
+lsof -nP -Fpcn -iTCP@127.0.0.1:3000
+lsof -nP -Fn -sTCP:LISTEN -iTCP@127.0.0.1:3000
+lsof -iTCP@127.0.0.1:3000 -sTCP:LISTEN -P -n
+lsof -iTCP@127.0.0.1:3000 -sTCP:LISTEN -P
+lsof -iTCP@127.0.0.1:3000
+lsof -nP -i@127.0.0.1
+lsof -nP -sTCP:LISTEN -i@127.0.0.1
+lsof -t -i@127.0.0.1
+lsof -t -sTCP:LISTEN -i@127.0.0.1
+lsof -nP -Fpcn -i@127.0.0.1
+lsof -nP -Fn -sTCP:LISTEN -i@127.0.0.1
+lsof -i@127.0.0.1 -sTCP:LISTEN -P -n
+lsof -i@127.0.0.1 -sTCP:LISTEN -P
+lsof -i@127.0.0.1
+lsof -nP -iTCP:5173
+lsof -nP -sTCP:LISTEN -iTCP:5173
+lsof -t -iTCP:5173
+lsof -t -sTCP:LISTEN -iTCP:5173
+lsof -nP -Fpcn -iTCP:5173
+lsof -nP -Fn -sTCP:LISTEN -iTCP:5173
+lsof -iTCP:5173 -sTCP:LISTEN -P -n
+lsof -iTCP:5173 -sTCP:LISTEN -P
+lsof -iTCP:5173
+lsof -nP -i4:5353
+lsof -nP -sTCP:LISTEN -i4:5353
+lsof -t -i4:5353
+lsof -t -sTCP:LISTEN -i4:5353
+lsof -nP -Fpcn -i4:5353
+lsof -nP -Fn -sTCP:LISTEN -i4:5353
+lsof -i4:5353 -sTCP:LISTEN -P -n
+lsof -i4:5353 -sTCP:LISTEN -P
+lsof -i4:5353
+lsof -nP -i6UDP:5353
+lsof -nP -sTCP:LISTEN -i6UDP:5353
+lsof -t -i6UDP:5353
+lsof -t -sTCP:LISTEN -i6UDP:5353
+lsof -nP -Fpcn -i6UDP:5353
+lsof -nP -Fn -sTCP:LISTEN -i6UDP:5353
+lsof -i6UDP:5353 -sTCP:LISTEN -P -n
+lsof -i6UDP:5353 -sTCP:LISTEN -P
+lsof -i6UDP:5353
+lsof -nP -iTCP -iUDP:53
+lsof -nP -sTCP:LISTEN -iTCP -iUDP:53
+lsof -t -iTCP -iUDP:53
+lsof -t -sTCP:LISTEN -iTCP -iUDP:53
+lsof -nP -Fpcn -iTCP -iUDP:53
+lsof -nP -Fn -sTCP:LISTEN -iTCP -iUDP:53
+lsof -iTCP -iUDP:53 -sTCP:LISTEN -P -n
+lsof -iTCP -iUDP:53 -sTCP:LISTEN -P
+lsof -iTCP -iUDP:53
+lsof -nP -i:3000,9999
+lsof -nP -sTCP:LISTEN -i:3000,9999
+lsof -t -i:3000,9999
+lsof -t -sTCP:LISTEN -i:3000,9999
+lsof -nP -Fpcn -i:3000,9999
+lsof -nP -Fn -sTCP:LISTEN -i:3000,9999
+lsof -i:3000,9999 -sTCP:LISTEN -P -n
+lsof -i:3000,9999 -sTCP:LISTEN -P
+lsof -i:3000,9999
+lsof -nP -iTCP:22
+lsof -nP -sTCP:LISTEN -iTCP:22
+lsof -t -iTCP:22
+lsof -t -sTCP:LISTEN -iTCP:22
+lsof -nP -Fpcn -iTCP:22
+lsof -nP -Fn -sTCP:LISTEN -iTCP:22
+lsof -iTCP:22 -sTCP:LISTEN -P -n
+lsof -iTCP:22 -sTCP:LISTEN -P
+lsof -iTCP:22
+lsof -tiTCP:3000 -sTCP:LISTEN
+lsof -ti:4100
+lsof -ti :4100
+lsof -ti tcp:4100
+lsof -nPi :22
+lsof -nP -a -p 130 -iTCP:3000 -sTCP:LISTEN
+lsof -nP -a -p 130 -iTCP -sTCP:LISTEN
+lsof -nP -a -p 131 -iTCP -sTCP:LISTEN
+lsof -nP -a -p 130,154 -i
+lsof -nP -a -p 999999 -iTCP
+lsof -nP -a -p 130,999999 -iTCP:3000
+lsof -a -nP -u root -iTCP:3000
+lsof -a -nP -u dev -iTCP:3000
+lsof -a -nP -c sock -iTCP:3000
+lsof -a -nP -c nosuch -iTCP:3000
+lsof -nP -p 130 -iTCP:3000 -sTCP:LISTEN
+lsof -nP -iTCP -sTCP:ESTABLISHED
+lsof -nP -iTCP -sTCP:^LISTEN
+lsof -nP -iTCP -sTCP:LISTEN,ESTABLISHED
+lsof -nP -iTCP -sTCP:CLOSE_WAIT
+lsof -nP -iTCP -sTCP:NOSUCH
+lsof -nP -iTCP -sTCP:listen
+lsof -nP -i tcp -s tcp:LISTEN
+lsof -nP -iTCP -s TCP:LISTEN
+lsof -a -p 131 -d cwd -Fn
+lsof -a -d cwd -p 131 -Fn
+lsof -a -p 131,130 -d cwd -Fn
+lsof -a -p 131 -d cwd
+lsof -a -p 131 -d txt -Fn
+lsof -a -p 131 -d cwd,rtd,txt
+lsof -a -p 131 -d cwd -Ffn
+lsof -a -p 131 -d cwd -t
+lsof -a -p 999999 -d cwd -Fn
+lsof -a -p 131,999999 -d cwd -Fn
+lsof -d cwd
+lsof -a -d cwd -c sleep -c zoo -c w -Fpn
+lsof -a -d cwd -c z -t
+lsof -a -c p -d txt -Fn
+lsof -a -c w -c m -c i -d rtd,cwd -Fcn
+lsof -a -c w -c m -c e -d rtd,cwd
+lsof -a -c w -c m -c e +c 0 -d rtd,cwd
+lsof -a -p 107 -d cwd
+lsof -a -p 106,107 -d cwd -Fcn
+lsof +c0 -a -p 106,107,100 -d cwd
+lsof -a -p 113 -d cwd
+lsof -a -p 114 -d cwd
+lsof -nP -i4:5173
+lsof -nP -i6:5173
+lsof -nP -a -p 130 -i4
+lsof -nP -a -p 130 -i6
+lsof -a -d cwd -c sleep
+lsof -a -d cwd -u dev,33 -Fn
+lsof -p 131 -d cwd -Fn
+lsof -p 131
+lsof -p 130 -nP
+lsof -p 131 -Fn
+lsof -p 999999
+lsof
+lsof /tmp/zoo/read
+lsof -t /tmp/zoo/read
+lsof /nosuch
+lsof +D /tmp/zoo
+lsof -v
+lsof -zz
+lsof -h
+lsof -u dev
+lsof -c node
+lsof -U
+lsof -nP -iTCP:0
+lsof -nP -iTCP:70000
+lsof -nP -iTCP:abc
+lsof -nP -iFOO
+lsof -i4 -i6 -nP
+lsof -nP -iTCP:ssh
+lsof -nP -iTCP -Fpcfn
+lsof -nP -iTCP:3000 -Fp
+lsof -nP -iTCP:3000 -FpcuLftPn
+lsof -w -nP -iTCP:3000
+lsof -nPw -iTCP:3000 -t
+lsof -Pn -i4 -sTCP:LISTEN
+lsof -Pni
+lsof -PiTCP -sTCP:LISTEN -n
+lsof -l -nP -iTCP:3000
+lsof +c 0 -nP -iTCP:4100
+lsof +c0 -nP -iTCP:4100
+lsof +c 15 -nP -iTCP:4100
+lsof -R -nP -iTCP:3000

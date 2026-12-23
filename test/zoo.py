@@ -100,6 +100,8 @@ def sockets():
             if k: s.shutdown(socket.SHUT_WR)
     c.send(b"unread")
     w = socket.create_connection(("127.0.0.1", 3000)); keep.append(w)   # waits in the queue
+    m = socket.create_connection(("127.0.0.1", 5173)); keep.append(m)   # IPv4 to a socket for both
+    keep.append(next(x for x in keep if x.getsockname()[1] == 5173).accept()[0])
     for fam, addr, port in ((socket.AF_INET, "0.0.0.0", 5353), (socket.AF_INET, "127.0.0.1", 53), (socket.AF_INET6, "::", 5353)):
         u = socket.socket(fam, socket.SOCK_DGRAM); 
         if fam == socket.AF_INET6: u.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
@@ -114,6 +116,14 @@ def sockets():
     r = socket.socket(socket.AF_INET, socket.SOCK_RAW, 1); keep.append(r)
     keep.append(socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(3)))
     keep.append(socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, 0))
+
+def shared():
+    """A server whose workers share its sockets, as nginx does."""
+    name(b'pre"fork) x')
+    s = socket.socket(); s.bind(("127.0.0.1", 4100)); s.listen(9); keep.append(s); keep.append(os.dup(s.fileno()))
+    t = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); t.setsockopt(socket.SOL_SOCKET, 25, b"lo\0"); t.bind(("127.0.0.53", 53)); keep.append(t)
+    c = socket.create_connection(("127.0.0.1", 5173)); keep.append(c)
+    for k in range(3): child(lambda: name(b"worker%d" % k))
 
 def files():
     name(b"files")
@@ -184,6 +194,7 @@ def main():
                 for _ in range(2): child(tree(depth + 1) if _ == 0 else (lambda: name(b"leaf")))
         return run
     child(tree(1))
+    child(shared)
     for k in range(extra):
         if os.fork() == 0:
             os.execv("/tmp/zoo-wait", ["worker", "--id", str(k), "--config", "/etc/app/worker.toml", "--queue", "q%d" % (k % 7)])

@@ -288,6 +288,7 @@ priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
         }
         // A blank could belong to a header, or stand at an end. The original knows.
         if end < v.len() && (v[end] == ' ' || v[end] == '\t') && (renamed || end + 1 == v.len()) { return false }
+        if head.len() > word_width(k) && renamed && word_kind(k) is .Fname | .Pmem | .C | .Cp { return false }
         let width = if given > 0 { given } else if renamed && head.len() > word_width(k) { head.len() } else { word_width(k) }
         a.cols.push(Col { kind: word_kind(k), left: word_left(k), width, head: move head })
         if end == v.len() { return true }
@@ -340,6 +341,7 @@ pub fn PsAsk.settle(mut a: PsAsk) -> bool {
 priv fn PsAsk.choose(mut a: PsAsk) -> bool {
     let formats: u64 = (if a.cols.len() > 0 { 1 } else { 0 }) + (if a.berk != 0 { 1 } else { 0 }) + (if a.unix.len() > 0 { 1 } else { 0 })
     if formats > 1 || (a.forest != 0 && a.sort.len() > 0) { return false }
+    if a.environ { for col in a.cols { if col.kind == .Comm { return false } } }
     if a.any_sysv && (a.bsd_a || a.bsd_x) { return false }
     if a.has('y') && !a.has('l') { return false }
     if a.quick && (a.lists.len() != 1 || a.sort.len() > 0 || a.forest != 0 || a.all || a.any_sysv || a.bsd_a || a.bsd_x || a.negate || a.running) { return false }

@@ -63,6 +63,8 @@ priv fn run(mut c: Ctx) -> bool needs { Sys } {
     let t = c.tool.clone()
     let n: [u8] = t.view_of()
     if std.bytes.eq(n, b"ps") { return ps(mut c) }
+    if std.bytes.eq(n, b"ss") { return ss(mut c) }
+    if std.bytes.eq(n, b"lsof") { return lsof(mut c) }
     if std.bytes.eq(n, b"pgrep") { return pgrep(mut c, false) }
     if std.bytes.eq(n, b"pkill") { return pgrep(mut c, true) }
     if std.bytes.eq(n, b"kill") { return kill(mut c) }
