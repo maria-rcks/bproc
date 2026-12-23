@@ -114,3 +114,66 @@ uptime --since
 uptime -p -s
 uptime
 uptime -s
+LANG=C.utf8 uptime
+LANG=C.utf8 uptime -p
+LANG=C.utf8 uptime --bogus
+LANG=C.utf-8 uptime
+LANG=C.utf-8 uptime -p
+LANG=C.utf-8 uptime --bogus
+LANG=c.utf8 uptime
+LANG=c.utf8 uptime -p
+LANG=c.utf8 uptime --bogus
+LANG=C.UTF-8@x uptime
+LANG=C.UTF-8@x uptime -p
+LANG=C.UTF-8@x uptime --bogus
+LANG=en_US.UTF-8 uptime
+LANG=en_US.UTF-8 uptime -p
+LANG=en_US.UTF-8 uptime --bogus
+LANG=en_US uptime
+LANG=en_US uptime -p
+LANG=en_US uptime --bogus
+LANG=de_DE.UTF-8 uptime
+LANG=de_DE.UTF-8 uptime -p
+LANG=de_DE.UTF-8 uptime --bogus
+LANG=xx_XX.UTF-8 uptime
+LANG=xx_XX.UTF-8 uptime -p
+LANG=xx_XX.UTF-8 uptime --bogus
+LANG=C.UTF-8 LC_TIME=xx_XX.UTF-8 uptime
+LANG=C.UTF-8 LC_TIME=xx_XX.UTF-8 uptime -p
+LANG=C.UTF-8 LC_TIME=xx_XX.UTF-8 uptime --bogus
+LANG=C.UTF-8 LC_IDENTIFICATION=xx uptime
+LANG=C.UTF-8 LC_IDENTIFICATION=xx uptime -p
+LANG=C.UTF-8 LC_IDENTIFICATION=xx uptime --bogus
+LC_ALL=C.UTF-8 LC_TIME=xx uptime
+LC_ALL=C.UTF-8 LC_TIME=xx uptime -p
+LC_ALL=C.UTF-8 LC_TIME=xx uptime --bogus
+LANG=xx LC_CTYPE=C.UTF-8 uptime
+LANG=xx LC_CTYPE=C.UTF-8 uptime -p
+LANG=xx LC_CTYPE=C.UTF-8 uptime --bogus
+LANG=C.UTF-8 LC_NUMERIC=de_DE.UTF-8 uptime
+LANG=C.UTF-8 LC_NUMERIC=de_DE.UTF-8 uptime -p
+LANG=C.UTF-8 LC_NUMERIC=de_DE.UTF-8 uptime --bogus
+LANG=C.UTF-8 LC_TIME=de_DE.UTF-8 uptime
+LANG=C.UTF-8 LC_TIME=de_DE.UTF-8 uptime -p
+LANG=C.UTF-8 LC_TIME=de_DE.UTF-8 uptime --bogus
+LANG=C.UTF-8 LC_MESSAGES=de_DE.UTF-8 uptime
+LANG=C.UTF-8 LC_MESSAGES=de_DE.UTF-8 uptime -p
+LANG=C.UTF-8 LC_MESSAGES=de_DE.UTF-8 uptime --bogus
+LANG=C.UTF-8 LC_MESSAGES=C uptime
+LANG=C.UTF-8 LC_MESSAGES=C uptime -p
+LANG=C.UTF-8 LC_MESSAGES=C uptime --bogus
+LANG=C.UTF-8 LANGUAGE=de uptime
+LANG=C.UTF-8 LANGUAGE=de uptime -p
+LANG=C.UTF-8 LANGUAGE=de uptime --bogus
+LANG=en_US.UTF-8 LANGUAGE=de uptime
+LANG=en_US.UTF-8 LANGUAGE=de uptime -p
+LANG=en_US.UTF-8 LANGUAGE=de uptime --bogus
+LANG=C LANGUAGE=de uptime
+LANG=C LANGUAGE=de uptime -p
+LANG=C LANGUAGE=de uptime --bogus
+LANG=C.UTF-8 LOCPATH=/nosuch uptime
+LANG=C.UTF-8 LOCPATH=/nosuch uptime -p
+LANG=C.UTF-8 LOCPATH=/nosuch uptime --bogus
+LANG=en_US.UTF-8 LOCPATH=/nosuch uptime
+LANG=en_US.UTF-8 LOCPATH=/nosuch uptime -p
+LANG=en_US.UTF-8 LOCPATH=/nosuch uptime --bogus

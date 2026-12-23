@@ -215,6 +215,9 @@ def main():
         z = open("/dev/zero", "rb", 0); keep.append(z); os.lseek(z.fileno(), 0, 0); keep.append(pty.openpty())
     child(anons)
     shutil.copy("/tmp/zoo-wait", "/tmp/zoo/short-lived"); child(none, sleep("short-lived"), "/tmp/zoo/short-lived"); os.unlink("/tmp/zoo/short-lived")
+    # Characters past ASCII: plain, wide, unprintable, unassigned, controls, and bytes that are none.
+    for n, w in enumerate(("app h\xe9llo", "app \u2028\u6f22 \u0378", "app \x85\x9f\x01\x7f\tx", b"app \xff\xc3 \xe2\x80 \xed\xa0\x80 \xc0\xaf \xf4\x90\x80\x80 end", "app e\u0301 \u200b\U0001f600")):
+        child(none, sleep(w), "/tmp/zoo-wait")
     for k in range(extra):
         if os.fork() == 0:
             os.execv("/tmp/zoo-wait", ["worker", "--id", str(k), "--config", "/etc/app/worker.toml", "--queue", "q%d" % (k % 7)])

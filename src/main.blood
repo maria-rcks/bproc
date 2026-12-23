@@ -66,9 +66,10 @@ priv fn run(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     if env_get("POSIXLY_CORRECT\0") is .Some(_) { return c.pass(b"POSIXLY_CORRECT is set") }
     let t = c.tool.clone()
     let n: [u8] = t.view_of()
-    if std.bytes.eq(n, b"ps") { return ps(mut c) }
     if std.bytes.eq(n, b"ss") { return ss(mut c) }
     if std.bytes.eq(n, b"lsof") { return lsof(mut c) }
+    if locale(false).foreign { return c.pass(b"another language than English") }
+    if std.bytes.eq(n, b"ps") { return ps(mut c) }
     if std.bytes.eq(n, b"mount") { return mount(mut c) }
     if std.bytes.eq(n, b"umount") { return umount(mut c) }
     if std.bytes.eq(n, b"pgrep") { return pgrep(mut c, false) }

@@ -132,7 +132,7 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
 
 /// Prints what was found. `false` when only the original can.
 pub fn Lsof.show(a: Lsof, mut c: Ctx, mut files: Vec<Open>, mut owners: Vec<Owner>, mut text: std.bytes.Bytes, mut logins: Names) -> bool needs { Sys } {
-    let utf8 = utf8_locale()
+    let utf8 = locale(true).utf8
     // Which characters past ASCII can be printed is a question of the locale.
     if utf8 != .Some(false) {
         for o in owners { if high(text.view_range(o.name.0, o.name.1)) { return c.pass(b"characters past ASCII") } }

@@ -703,3 +703,90 @@ COLUMNS=19 ps -opid,uid,rtprio,ruser:27=ab,time:2,cmd --sort +sz,+pid
 ps -opid,time:2,cmd
 ps -opid,ruser:27=ab,pid
 ps -eo pid,sz --sort sz,pid
+LANG=C.utf8 ps -eo pid,args
+LANG=C.utf8 ps -eo pid,lstart,args --sort args
+LANG=C.utf8 ps aux --sort -rss
+LANG=C.utf-8 ps -eo pid,args
+LANG=C.utf-8 ps -eo pid,lstart,args --sort args
+LANG=C.utf-8 ps aux --sort -rss
+LANG=c.utf8 ps -eo pid,args
+LANG=c.utf8 ps -eo pid,lstart,args --sort args
+LANG=c.utf8 ps aux --sort -rss
+LANG=C.UTF-8@x ps -eo pid,args
+LANG=C.UTF-8@x ps -eo pid,lstart,args --sort args
+LANG=C.UTF-8@x ps aux --sort -rss
+LANG=en_US.UTF-8 ps -eo pid,args
+LANG=en_US.UTF-8 ps -eo pid,lstart,args --sort args
+LANG=en_US.UTF-8 ps aux --sort -rss
+LANG=en_US ps -eo pid,args
+LANG=en_US ps -eo pid,lstart,args --sort args
+LANG=en_US ps aux --sort -rss
+LANG=de_DE.UTF-8 ps -eo pid,args
+LANG=de_DE.UTF-8 ps -eo pid,lstart,args --sort args
+LANG=de_DE.UTF-8 ps aux --sort -rss
+LANG=xx_XX.UTF-8 ps -eo pid,args
+LANG=xx_XX.UTF-8 ps -eo pid,lstart,args --sort args
+LANG=xx_XX.UTF-8 ps aux --sort -rss
+LANG=C.UTF-8 LC_TIME=xx_XX.UTF-8 ps -eo pid,args
+LANG=C.UTF-8 LC_TIME=xx_XX.UTF-8 ps -eo pid,lstart,args --sort args
+LANG=C.UTF-8 LC_TIME=xx_XX.UTF-8 ps aux --sort -rss
+LANG=C.UTF-8 LC_IDENTIFICATION=xx ps -eo pid,args
+LANG=C.UTF-8 LC_IDENTIFICATION=xx ps -eo pid,lstart,args --sort args
+LANG=C.UTF-8 LC_IDENTIFICATION=xx ps aux --sort -rss
+LC_ALL=C.UTF-8 LC_TIME=xx ps -eo pid,args
+LC_ALL=C.UTF-8 LC_TIME=xx ps -eo pid,lstart,args --sort args
+LC_ALL=C.UTF-8 LC_TIME=xx ps aux --sort -rss
+LANG=xx LC_CTYPE=C.UTF-8 ps -eo pid,args
+LANG=xx LC_CTYPE=C.UTF-8 ps -eo pid,lstart,args --sort args
+LANG=xx LC_CTYPE=C.UTF-8 ps aux --sort -rss
+LANG=C.UTF-8 LC_NUMERIC=de_DE.UTF-8 ps -eo pid,args
+LANG=C.UTF-8 LC_NUMERIC=de_DE.UTF-8 ps -eo pid,lstart,args --sort args
+LANG=C.UTF-8 LC_NUMERIC=de_DE.UTF-8 ps aux --sort -rss
+LANG=C.UTF-8 LC_TIME=de_DE.UTF-8 ps -eo pid,args
+LANG=C.UTF-8 LC_TIME=de_DE.UTF-8 ps -eo pid,lstart,args --sort args
+LANG=C.UTF-8 LC_TIME=de_DE.UTF-8 ps aux --sort -rss
+LANG=C.UTF-8 LC_MESSAGES=de_DE.UTF-8 ps -eo pid,args
+LANG=C.UTF-8 LC_MESSAGES=de_DE.UTF-8 ps -eo pid,lstart,args --sort args
+LANG=C.UTF-8 LC_MESSAGES=de_DE.UTF-8 ps aux --sort -rss
+LANG=C.UTF-8 LC_MESSAGES=C ps -eo pid,args
+LANG=C.UTF-8 LC_MESSAGES=C ps -eo pid,lstart,args --sort args
+LANG=C.UTF-8 LC_MESSAGES=C ps aux --sort -rss
+LANG=C.UTF-8 LANGUAGE=de ps -eo pid,args
+LANG=C.UTF-8 LANGUAGE=de ps -eo pid,lstart,args --sort args
+LANG=C.UTF-8 LANGUAGE=de ps aux --sort -rss
+LANG=en_US.UTF-8 LANGUAGE=de ps -eo pid,args
+LANG=en_US.UTF-8 LANGUAGE=de ps -eo pid,lstart,args --sort args
+LANG=en_US.UTF-8 LANGUAGE=de ps aux --sort -rss
+LANG=C LANGUAGE=de ps -eo pid,args
+LANG=C LANGUAGE=de ps -eo pid,lstart,args --sort args
+LANG=C LANGUAGE=de ps aux --sort -rss
+LANG=C.UTF-8 LOCPATH=/nosuch ps -eo pid,args
+LANG=C.UTF-8 LOCPATH=/nosuch ps -eo pid,lstart,args --sort args
+LANG=C.UTF-8 LOCPATH=/nosuch ps aux --sort -rss
+LANG=en_US.UTF-8 LOCPATH=/nosuch ps -eo pid,args
+LANG=en_US.UTF-8 LOCPATH=/nosuch ps -eo pid,lstart,args --sort args
+LANG=en_US.UTF-8 LOCPATH=/nosuch ps aux --sort -rss
+LC_ALL=C.UTF-8 ps -eo pid,args --sort args
+LC_ALL=C.UTF-8 ps -eo pid,comm --sort comm
+LC_ALL=C.UTF-8 ps aux --sort=-pcpu,cmd
+LC_ALL=C.UTF-8 ps -eo pid,args:9,ppid
+LC_ALL=C.UTF-8 ps -eo pid,args:12,ppid
+LC_ALL=C.UTF-8 ps -eo pid,args:7,args:5,pid
+LC_ALL=C.UTF-8 ps -ef --cols 60
+LC_ALL=C.UTF-8 ps aux --cols 71
+LC_ALL=C ps -eo pid,args --sort args
+LC_ALL=C ps -eo pid,comm --sort comm
+LC_ALL=C ps aux --sort=-pcpu,cmd
+LC_ALL=C ps -eo pid,args:9,ppid
+LC_ALL=C ps -eo pid,args:12,ppid
+LC_ALL=C ps -eo pid,args:7,args:5,pid
+LC_ALL=C ps -ef --cols 60
+LC_ALL=C ps aux --cols 71
+LC_ALL=en_US.UTF-8 ps -eo pid,args --sort args
+LC_ALL=en_US.UTF-8 ps -eo pid,comm --sort comm
+LC_ALL=en_US.UTF-8 ps aux --sort=-pcpu,cmd
+LC_ALL=en_US.UTF-8 ps -eo pid,args:9,ppid
+LC_ALL=en_US.UTF-8 ps -eo pid,args:12,ppid
+LC_ALL=en_US.UTF-8 ps -eo pid,args:7,args:5,pid
+LC_ALL=en_US.UTF-8 ps -ef --cols 60
+LC_ALL=en_US.UTF-8 ps aux --cols 71

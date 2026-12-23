@@ -158,7 +158,7 @@ priv fn join(mut all: Vec<Proc>, mut text: std.bytes.Bytes, some: Vec<Proc>, mor
 
 priv fn ps_give_up(mut c: Ctx, p: Ps) -> bool {
     c.out.clear()
-    if p.odd { return c.pass(b"characters of a locale it doesn't know") }
+    if p.odd { return c.pass(b"characters it can't judge") }
     c.pass(b"a terminal it has no name for")
 }
 
@@ -405,7 +405,7 @@ priv fn Ps.clean(mut p: Ps, mut out: std.bytes.Bytes, d: [u8], room: u64) -> u64
         for b in d { if b < 32 || b > 126 { p.unsure = true; p.odd = true } }
     }
     let reached: u64 = 0
-    put_clean(mut out, d, utf8, room, mut reached)
+    put_clean(mut out, d, utf8, true, room, mut reached)
 }
 
 priv fn Ps.left_cell(mut p: Ps, mut out: std.bytes.Bytes, kind: Kind, q: Proc, text: std.bytes.Bytes, branch: [u8], room: u64) -> u64 needs { Sys } {
@@ -525,7 +525,7 @@ priv fn Ps.words_cell(mut p: Ps, mut out: std.bytes.Bytes, d: [u8], room: u64) -
     if p.utf8 is .None {
         for b in d { if (b < 32 && b != 0 && b != '\n') || b > 126 { p.unsure = true; p.odd = true } }
     }
-    put_words(mut out, d, p.utf8 ?? false, room)
+    put_words(mut out, d, p.utf8 ?? false, true, room)
 }
 
 /// A name, its number when nobody has it, and a `+` where it was cut.
@@ -837,6 +837,10 @@ priv fn Ps.number_of(mut p: Ps, k: Kind, q: Proc) -> f64 needs { Sys } {
 priv fn Ps.text_of(mut p: Ps, k: Kind, q: Proc, text: std.bytes.Bytes) -> std.bytes.Bytes needs { Sys } {
     // `fname` shows eight characters and sorts by all of them.
     let k = if k == .Fname { Kind.Comm } else { k }
+    if k is .Comm | .Args {
+        // Order goes by the bytes as they are, not as they are shown. The original knows that better.
+        for r in [q.comm, q.args] { for b in text.view_range(r.0, r.1) { if (b < 32 && b != 0) || b > 126 { p.unsure = true; p.odd = true } } }
+    }
     match k {
         _ => {
             let o = std.bytes.Bytes.new()

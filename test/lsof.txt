@@ -520,3 +520,45 @@ lsof -a -d ^cwd -p 101
 lsof -d fd -a -p 131
 lsof -p abc
 lsof -p ^100
+LANG=C.utf8 lsof -a -d txt -c zoo -c app
+LANG=C.utf8 lsof -nP -iTCP
+LANG=C.utf-8 lsof -a -d txt -c zoo -c app
+LANG=C.utf-8 lsof -nP -iTCP
+LANG=c.utf8 lsof -a -d txt -c zoo -c app
+LANG=c.utf8 lsof -nP -iTCP
+LANG=C.UTF-8@x lsof -a -d txt -c zoo -c app
+LANG=C.UTF-8@x lsof -nP -iTCP
+LANG=en_US.UTF-8 lsof -a -d txt -c zoo -c app
+LANG=en_US.UTF-8 lsof -nP -iTCP
+LANG=en_US lsof -a -d txt -c zoo -c app
+LANG=en_US lsof -nP -iTCP
+LANG=de_DE.UTF-8 lsof -a -d txt -c zoo -c app
+LANG=de_DE.UTF-8 lsof -nP -iTCP
+LANG=xx_XX.UTF-8 lsof -a -d txt -c zoo -c app
+LANG=xx_XX.UTF-8 lsof -nP -iTCP
+LANG=C.UTF-8 LC_TIME=xx_XX.UTF-8 lsof -a -d txt -c zoo -c app
+LANG=C.UTF-8 LC_TIME=xx_XX.UTF-8 lsof -nP -iTCP
+LANG=C.UTF-8 LC_IDENTIFICATION=xx lsof -a -d txt -c zoo -c app
+LANG=C.UTF-8 LC_IDENTIFICATION=xx lsof -nP -iTCP
+LC_ALL=C.UTF-8 LC_TIME=xx lsof -a -d txt -c zoo -c app
+LC_ALL=C.UTF-8 LC_TIME=xx lsof -nP -iTCP
+LANG=xx LC_CTYPE=C.UTF-8 lsof -a -d txt -c zoo -c app
+LANG=xx LC_CTYPE=C.UTF-8 lsof -nP -iTCP
+LANG=C.UTF-8 LC_NUMERIC=de_DE.UTF-8 lsof -a -d txt -c zoo -c app
+LANG=C.UTF-8 LC_NUMERIC=de_DE.UTF-8 lsof -nP -iTCP
+LANG=C.UTF-8 LC_TIME=de_DE.UTF-8 lsof -a -d txt -c zoo -c app
+LANG=C.UTF-8 LC_TIME=de_DE.UTF-8 lsof -nP -iTCP
+LANG=C.UTF-8 LC_MESSAGES=de_DE.UTF-8 lsof -a -d txt -c zoo -c app
+LANG=C.UTF-8 LC_MESSAGES=de_DE.UTF-8 lsof -nP -iTCP
+LANG=C.UTF-8 LC_MESSAGES=C lsof -a -d txt -c zoo -c app
+LANG=C.UTF-8 LC_MESSAGES=C lsof -nP -iTCP
+LANG=C.UTF-8 LANGUAGE=de lsof -a -d txt -c zoo -c app
+LANG=C.UTF-8 LANGUAGE=de lsof -nP -iTCP
+LANG=en_US.UTF-8 LANGUAGE=de lsof -a -d txt -c zoo -c app
+LANG=en_US.UTF-8 LANGUAGE=de lsof -nP -iTCP
+LANG=C LANGUAGE=de lsof -a -d txt -c zoo -c app
+LANG=C LANGUAGE=de lsof -nP -iTCP
+LANG=C.UTF-8 LOCPATH=/nosuch lsof -a -d txt -c zoo -c app
+LANG=C.UTF-8 LOCPATH=/nosuch lsof -nP -iTCP
+LANG=en_US.UTF-8 LOCPATH=/nosuch lsof -a -d txt -c zoo -c app
+LANG=en_US.UTF-8 LOCPATH=/nosuch lsof -nP -iTCP

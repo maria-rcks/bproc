@@ -79,9 +79,32 @@ pub fn char_at(d: [u8], at: u64, mut u: u32) -> u64 {
     n
 }
 
-/// Appends at most `max` cells of `text`, with everything replaced that could upset a terminal.
+/// The length of a sequence at `at` that is built like a character but stands for none: too long for
+/// its number, half of a pair, or past the last character. Else 0.
+priv fn broken_at(d: [u8], at: u64) -> u64 {
+    let b = d[at]
+    if b < 0xe0 || b > 0xf4 { return 0 }
+    let n: u64 = if b < 0xf0 { 3 } else { 4 }
+    if d.len() - at < n { return 0 }
+    for k in 1..n { if d[at + k] & 0xc0 != 0x80 { return 0 } }
+    let u: u32 = 0
+    if char_at(d, at, mut u) > 0 { 0 } else { n }
+}
+
+/// Whether `d` has such a sequence. What a pattern makes of it, only the original knows.
+pub fn has_broken(d: [u8]) -> bool {
+    let at = plain_end(d, 0, d.len())
+    while at < d.len() {
+        if broken_at(d, at) > 0 { return true }
+        at = plain_end(d, at + 1, d.len())
+    }
+    false
+}
+
+/// Appends at most `max` cells of `text`, with everything replaced that could upset a terminal. `strict`
+/// also replaces what the C library calls unprintable, as `ps` does; `pgrep` replaces only controls.
 /// Returns the cells used, and in `at` how far it came. `utf8` is whether the locale has characters past ASCII.
-pub fn put_clean(mut out: std.bytes.Bytes, text: [u8], utf8: bool, max: u64, mut at: u64) -> u64 {
+pub fn put_clean(mut out: std.bytes.Bytes, text: [u8], utf8: bool, strict: bool, max: u64, mut at: u64) -> u64 {
     let cells: u64 = 0
     while at < text.len() && cells < max {
         let stop = if max - cells < text.len() - at { at + max - cells } else { text.len() }
@@ -101,7 +124,16 @@ pub fn put_clean(mut out: std.bytes.Bytes, text: [u8], utf8: bool, max: u64, mut
         }
         let u: u32 = 0
         let n = char_at(text, at, mut u)
-        let w: u32 = if n == 0 { 3 } else { cells_of(u) }
+        // The second set of controls counts as so many odd bytes.
+        if u < 0xa0 { n = 0 }
+        let whole: u64 = if n == 0 && (!strict || b == 0xf4) { broken_at(text, at) } else { 0 }
+        if whole > 0 {
+            if strict { out.push_byte('?') } else { out.push_bytes(text[at..at + whole]) }
+            cells += 1
+            at += whole
+            continue
+        }
+        let w: u32 = if n == 0 { 3 } else if strict { cells_of(u) } else { 1 }
         if w == 3 {
             out.push_byte('?')
             cells += 1
@@ -117,20 +149,20 @@ pub fn put_clean(mut out: std.bytes.Bytes, text: [u8], utf8: bool, max: u64, mut
 }
 
 /// Appends all of `text`, made harmless.
-pub fn clean_all(mut out: std.bytes.Bytes, text: [u8], utf8: bool) {
+pub fn clean_all(mut out: std.bytes.Bytes, text: [u8], utf8: bool, strict: bool) {
     let reached: u64 = 0
-    let _ = put_clean(mut out, text, utf8, std.u64.MAX, mut reached)
+    let _ = put_clean(mut out, text, utf8, strict, std.u64.MAX, mut reached)
 }
 
 /// Appends words that end in a NUL each, with blanks between them, in at most `room` cells.
-pub fn put_words(mut out: std.bytes.Bytes, d: [u8], utf8: bool, room: u64) -> u64 {
+pub fn put_words(mut out: std.bytes.Bytes, d: [u8], utf8: bool, strict: bool, room: u64) -> u64 {
     let used: u64 = 0
     let at: u64 = 0
     while at < d.len() && used < room {
         let e = std.bytes.find_byte(d, at, d.len(), 0)
         let n = std.bytes.find_byte(d, at, e, '\n')
         let reached: u64 = 0
-        used += put_clean(mut out, d[at..n], utf8, room - used, mut reached)
+        used += put_clean(mut out, d[at..n], utf8, strict, room - used, mut reached)
         if reached < n - at { break }
         if n < d.len() && used < room {
             out.push_byte(' ')
@@ -154,24 +186,77 @@ pub fn plain_end(d: [u8], at: u64, stop: u64) -> u64 {
     i
 }
 
-/// Whether the locale has characters past ASCII. `None` when it names one that may be installed and
-/// that this program knows nothing about.
-pub fn utf8_locale() -> Option<bool> needs { Sys } {
-    for name in ["LC_ALL\0", "LC_CTYPE\0", "LANG\0"] {
-        if env_get(name) is .Some(v) && v.len() > 0 {
-            let b: [u8] = v.view_of()
-            if same(b, b"C") || same(b, b"POSIX") { return .Some(false) }
-            if same(b, b"C.UTF-8") || same(b, b"C.utf8") { return .Some(true) }
-            // A locale that isn't installed counts as C.
-            if Sys.sys_access(b"/usr/lib/locale/locale-archive\0", 0) != 0 && !starts(b, b"/") {
-                let p = own(b"/usr/lib/locale/")
-                let dot = std.bytes.find_byte(b, 0, b.len(), '.')
-                p.push_bytes(b[0..dot])
-                p.push_str(".utf8\0")
-                if Sys.sys_access(p, 0) != 0 && Sys.sys_access(p.view_of()[0..p.len()], 0) != 0 { return .Some(false) }
-            }
-            return .None
+/// The language of the environment.
+@derive(Copy)
+pub struct Locale {
+    /// Whether it has characters past ASCII. `None` when that depends on what is installed.
+    utf8: Option<bool>
+    /// It may change words, dates or decimal points, which only the original knows.
+    foreign: bool
+}
+
+priv const CATEGORIES: [str; 12] = ["LC_CTYPE\0", "LC_NUMERIC\0", "LC_TIME\0", "LC_COLLATE\0", "LC_MONETARY\0", "LC_MESSAGES\0", "LC_PAPER\0", "LC_NAME\0", "LC_ADDRESS\0", "LC_TELEPHONE\0", "LC_MEASUREMENT\0", "LC_IDENTIFICATION\0"]
+
+/// 0 for C, 1 for C with all characters, 2 for American English, which reads like C, and 3 for others.
+priv fn locale_kind(d: [u8]) -> u8 {
+    if d.len() == 0 || same(d, b"C") || same(d, b"POSIX") { return 0 }
+    if starts(d, b"C.") {
+        let set = std.bytes.Bytes.new()
+        for b in d[2..std.bytes.find_byte(d, 0, d.len(), '@')] {
+            if b >= 'A' && b <= 'Z' { set.push_byte(b + 32) } else if (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') { set.push_byte(b) }
+        }
+        return if same(set, b"utf8") { 1 } else { 3 }
+    }
+    if starts(d, b"en_US") && (d.len() == 5 || d[5] is '.' | '@') { 2 } else { 3 }
+}
+
+/// Whether nothing but C is installed.
+priv fn only_c() -> bool needs { Sys } {
+    if Sys.sys_access(b"/usr/lib/locale/locale-archive\0", 0) == 0 { return false }
+    let fd = Sys.sys_openat(AT_CWD, b"/usr/lib/locale\0", O_DIR, 0)
+    if fd < 0 { return errno() == 2 }
+    let b: [u8; 8192] = [0; 8192]
+    let only = true
+    loop {
+        let got = Sys.sys_getdents(fd, mut b)
+        if got <= 0 { break }
+        let at: u64 = 0
+        while at + 19 < got.to_u64() {
+            // `.`, `..` and `C.utf8`.
+            if b[at + 19] != '.' && !(b[at + 19] == 'C' && b[at + 20] == '.') { only = false }
+            at += std.bytes.load_u16_le(b, at + 16).to_u64()
+        }
+        continue()
+    }
+    let _ = Sys.sys_close(fd)
+    only
+}
+
+/// What the environment asks for. A program that sets all categories at once stays in C as soon as one
+/// of them names a locale that isn't installed. `chars_only` is for one that sets only the characters.
+pub fn locale(chars_only: bool) -> Locale needs { Sys } {
+    let all: Option<std.bytes.Bytes> = env_get("LC_ALL\0")
+    let lang: Option<std.bytes.Bytes> = env_get("LANG\0")
+    let base: u8 = if lang is .Some(v) { locale_kind(v) } else { 0 }
+    let whole = false
+    if all is .Some(v) && v.len() > 0 { base = locale_kind(v); whole = true }
+    let chars = base
+    let most = base
+    if !whole {
+        most = 0
+        for k in 0..(if chars_only { 1 } else { CATEGORIES.len() }) {
+            let kind = base
+            if env_get(CATEGORIES[k]) is .Some(v) && v.len() > 0 { kind = locale_kind(v) }
+            if k == 0 { chars = kind }
+            if kind > most { most = kind }
         }
     }
-    .Some(false)
+    if most < 2 { return Locale { utf8: .Some(chars == 1), foreign: false } }
+    let path = env_get("LOCPATH\0") is .Some(_)
+    if !path && only_c() { return Locale { utf8: .Some(false), foreign: false } }
+    let words = false
+    if env_get("LANGUAGE\0") is .Some(v) && v.len() > 0 && !same(v, b"en") && !same(v, b"en_US") && !same(v, b"en_US:en") { words = true }
+    Locale { utf8: .None, foreign: !chars_only && (path || most == 3 || words) }
 }
+
+pub fn utf8_locale() -> Option<bool> needs { Sys } { locale(false).utf8 }

@@ -79,6 +79,12 @@ pub fn ss(mut c: Ctx) -> bool needs { Sys, Kids } {
     }
     let size: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
     if Sys.sys_ioctl(1, 0x5413, mut size) == 0 { return c.pass(b"output to a terminal") }
+    let screen: u64 = 0
+    if env_get("COLUMNS\0") is .Some(v) && v.len() > 0 {
+        let .Some(n) = all_u64(v) else { return c.pass(b"an odd number in COLUMNS") }
+        if n > 9999 { return c.pass(b"an odd number in COLUMNS") }
+        screen = n
+    }
 
     let fd = Sys.sys_socket(16, 0x80003, 4)
     if fd < 0 { return c.pass(b"the kernel has no socket list") }
@@ -107,7 +113,7 @@ pub fn ss(mut c: Ctx) -> bool needs { Sys, Kids } {
     let holders: Vec<Holder> = []
     let names = std.bytes.Bytes.new()
     if owners && all.len() > 0 { find_holders(all, mut holders, mut names) }
-    put_table(mut c, all, holders, names, tcp && udp, states.popcount() != 1, header, owners)
+    if !put_table(mut c, all, holders, names, tcp && udp, states.popcount() != 1, header, owners, screen) { return c.pass(b"a very narrow screen") }
     true
 }
 
@@ -353,9 +359,47 @@ priv fn Cells.end(mut t: Cells) {
     t.col = (t.col + 1) % 9
 }
 
+/// A blank between two columns, but none inside an address, before the owners, or for a column that
+/// isn't shown.
+priv fn has_gap(col: u64, kinds: bool, states: bool) -> bool {
+    (col != 1 || states) && col > 0 && col != 5 && col != 7 && col != 8 && (col > 1 || kinds) && (col > 2 || kinds || states)
+}
+
+/// Makes the columns fill lines of `screen` cells. What is left of a line is dealt out from the first
+/// column to the last, each time in equal parts among those still to come. The owners may be longer than
+/// a line; `false` when another column is.
+priv fn Cells.spread(mut t: Cells, screen: u64, kinds: bool, states: bool, owners: bool) -> bool {
+    let shown: Vec<u64> = []
+    for k in 0..9u64 { if (k > 0 || kinds) && (k != 1 || states) && (k != 8 || owners) { shown.push(k) } }
+    let from: u64 = 0
+    while from < shown.len() {
+        let used: u64 = 0
+        let to = from
+        while to < shown.len() {
+            let need = t.width[shown[to]] + (if has_gap(shown[to], kinds, states) { 1u64 } else { 0 })
+            if to > from && used + need > screen { break }
+            if need > screen {
+                if shown[to] != 8 { return false }
+                t.width[8] = screen
+                need = screen
+            }
+            used += need
+            to += 1
+        }
+        let left = if used < screen { screen - used } else { 0 }
+        for k in from..to {
+            let part = left / (to - k)
+            t.width[shown[k]] = t.width[shown[k]] + part
+            left -= part
+        }
+        from = to
+    }
+    true
+}
+
 priv const SS_HEAD: [str; 9] = ["Netid", "State", "Recv-Q", "Send-Q", "Local Address:", "Port", "Peer Address:", "Port", "Process"]
 
-priv fn put_table(mut c: Ctx, all: Vec<Sock>, holders: Vec<Holder>, names: std.bytes.Bytes, kinds: bool, states: bool, header: bool, owners: bool) needs { Sys } {
+priv fn put_table(mut c: Ctx, all: Vec<Sock>, holders: Vec<Holder>, names: std.bytes.Bytes, kinds: bool, states: bool, header: bool, owners: bool, screen: u64) -> bool needs { Sys } {
     let t = Cells { text: std.bytes.Bytes.with_capacity(all.len() * 80 + 256), ends: Vec.with_capacity<u64>(all.len() * 9 + 9), width: [0, 0, 6, 6, 0, 0, 0, 0, 0], col: 0 }
     if header {
         for k in 0..9 {
@@ -406,20 +450,18 @@ priv fn put_table(mut c: Ctx, all: Vec<Sock>, holders: Vec<Holder>, names: std.b
         }
         t.end()
     }
+    if screen > 0 && !t.spread(screen, kinds, states, owners) { return false }
     let from: u64 = 0
     for k in 0..t.ends.len() {
         let col = k % 9
         let n = t.ends[k] - from
-        let pad = t.width[col] - n
-        // A blank between two columns, but none inside an address, before the owners, or for a column
-        // that isn't shown.
-        let shown = (col > 0 || kinds) && (col != 1 || states)
-        let gap = shown && col > 0 && col != 5 && col != 7 && col != 8 && (col > 1 || kinds) && (col > 2 || kinds || states)
-        if gap { c.out.push_byte(' ') }
+        let pad = if t.width[col] > n { t.width[col] - n } else { 0 }
+        if has_gap(col, kinds, states) { c.out.push_byte(' ') }
         if col == 4 || col == 6 { put_blanks(mut c.out, pad) }
         c.out.push_bytes(t.text.view_range(from, t.ends[k]))
         if col != 4 && col != 6 { put_blanks(mut c.out, pad) }
         if col == 8 { c.out.push_byte('\n'); c.room() }
         from = t.ends[k]
     }
+    true
 }

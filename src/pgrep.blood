@@ -34,7 +34,7 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
     if g.pattern is .Some(w) {
         // The original warns about names that can't be that long.
         if !g.full && w.len() > 15 { return c.pass(b"a pattern longer than a name") }
-        if locale is .None { for b in w.view_of() { if b > 126 { return c.pass(b"characters of a locale it doesn't know") } } }
+        if locale is .None { for b in w.view_of() { if b > 126 { return c.pass(b"characters it can't judge") } } }
         let .Some(p) = Pattern.new(w, utf8, g.fold, g.exact) else { return c.pass(b"this regular expression") }
         pattern = move p
         look = true
@@ -77,7 +77,7 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
             w.hand_in(mut b, if odd { 1 } else { 0 })
         }
     }
-    if odd { return c.pass(b"characters of a locale it doesn't know") }
+    if odd { return c.pass(b"characters it can't judge") }
     if (g.newest || g.oldest) && found.len() > 0 {
         // Of two that started together, the later one is the newest and the first the oldest.
         let best = found[0]
@@ -100,7 +100,7 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
             if Sys.sys_kill(pid.to_i32(), g.signal) == 0 {
                 sent += 1
                 if g.echo {
-                    clean_all(mut c.out, text.view_range(q.comm.0, q.comm.1), utf8)
+                    clean_all(mut c.out, text.view_range(q.comm.0, q.comm.1), utf8, false)
                     c.out.push_str(" killed (pid ")
                     c.out.push_u64(pid)
                     c.out.push_str(")\n")
@@ -126,8 +126,8 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
             text.clear()
             line.clear()
             if dir.load(pid, 0, if g.lines { NEED_ARGS } else { NEED_COMM }, mut text, mut q) {
-                if g.lines { let _ = dir.whole_line(q, false, text, utf8, mut line) } else { clean_all(mut line, text.view_range(q.comm.0, q.comm.1), utf8) }
-                if locale is .None && odd_in(text) { c.out.clear(); return c.pass(b"characters of a locale it doesn't know") }
+                if g.lines { let _ = dir.whole_line(q, false, text, utf8, mut line) } else { clean_all(mut line, text.view_range(q.comm.0, q.comm.1), utf8, false) }
+                if locale is .None && odd_in(text) { c.out.clear(); return c.pass(b"characters it can't judge") }
             }
             c.out.push_byte(' ')
             c.out.push_bytes(line)
@@ -154,8 +154,8 @@ priv fn Grep.look_at(g: Grep, mut dir: ProcDir, me: u64, pids: Vec<u64>, from: u
             line.clear()
             if g.full {
                 if !dir.whole_line(q, need & NEED_STAT != 0, text, utf8, mut line) { continue }
-            } else { clean_all(mut line, text.view_range(q.comm.0, q.comm.1), utf8) }
-            if unknown && odd_in(text) { return false }
+            } else { clean_all(mut line, text.view_range(q.comm.0, q.comm.1), utf8, false) }
+            if (unknown && odd_in(text)) || (utf8 && has_broken(text)) { return false }
             hit = pattern.matches(line, utf8)
         }
         if hit != g.not { found.push((pid, q.start)) }
@@ -174,14 +174,14 @@ priv fn ProcDir.whole_line(mut dir: ProcDir, q: Proc, has_stat: bool, text: std.
     let to = q.args.1
     while to > q.args.0 && text.view_of()[to - 1] == 0 { to -= 1 }
     if to > q.args.0 {
-        let _ = put_words(mut line, text.view_range(q.args.0, to), utf8, std.u64.MAX)
+        let _ = put_words(mut line, text.view_range(q.args.0, to), utf8, false, std.u64.MAX)
         return true
     }
     let t = std.bytes.Bytes.new()
     let r = no_proc()
     if dir.read(q.tgid, 0, b"/stat\0") != 0 || !parse_stat(dir.buf, mut t, mut r) { return false }
     line.push_byte('[')
-    clean_all(mut line, t, utf8)
+    clean_all(mut line, t, utf8, false)
     line.push_byte(']')
     if r.state == 'Z' { line.push_str(" <defunct>") }
     true

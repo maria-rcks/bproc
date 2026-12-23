@@ -9,7 +9,8 @@ import json, os, random, re, shlex, shutil, signal, subprocess, sys, time
 
 CROWD = [("node", ["node", "/srv/app/server.js"], 0), ("vite", ["node", "vite", "dev"], 1000), ("server", ["server", "--port", "3000"], 0), ("server2", ["server", "--port", "3001"], 1000),
          ("python3", ["python3", "-m", "http.server"], 0), ("next-server (v1", ["next-server (v15)"], 1000), ("sleep", ["sleep", "100"], 0), ("sleep", ["sleep", "1000"], 1000),
-         ("my.app", ["my.app"], 0), ("myxapp", ["myxapp"], 0), ("stubborn", ["stubborn"], 0), ("worker", ["worker", "--node", "-TERM", "-9", "-15", "-HUP", "-io", "-term", "-x"], 33)]
+         ("my.app", ["my.app"], 0), ("myxapp", ["myxapp"], 0), ("stubborn", ["stubborn"], 0), ("worker", ["worker", "--node", "-TERM", "-9", "-15", "-HUP", "-io", "-term", "-x"], 33),
+         ("app", ["app h\u2028llo \u0378"], 0), ("app", ["app h\u00e9llo"], 1000), ("app", ["app hello"], 0)]
 
 SAVE = os.environ.get("SAVE", "/tmp/bproc-differences")
 
@@ -28,7 +29,9 @@ def inner(words):
         pids.append(pid)
     for p, (name, argv, _) in zip(pids, CROWD):
         for _ in range(500):
-            if open(f"/proc/{p}/cmdline").read().startswith(argv[0]) and "python3 /" not in open(f"/proc/{p}/cmdline").read().replace("\0", " "): break
+            said = open(f"/proc/{p}/cmdline", "rb").read()
+            asleep = open(f"/proc/{p}/stat", "rb").read().rsplit(b")", 1)[1][:2] == b" S"
+            if asleep and said.startswith(argv[0].encode()) and b"python3 /" not in said.replace(b"\0", b" "): break
             time.sleep(.001)
     words = [w if not w.startswith("%") else str(pids[int(w[1:])]) for w in words]
     r = subprocess.run(words[1:], executable=words[0], capture_output=True, stdin=subprocess.DEVNULL, env={**os.environ, "BPROC_WHY": "1"})
@@ -58,7 +61,8 @@ def main():
     names(); r = random.Random(seed); folder = f"/tmp/kills-{seed}"; os.makedirs(folder, exist_ok=True)
     for t in ("pkill", "kill"):
         if not os.path.lexists(f"{folder}/{t}"): os.symlink(os.path.abspath(ours), f"{folder}/{t}")
-    pieces = ["node", "vite", "server", "server.js", "--port 300[01]", "3000", "^node", "dev$", "http.server", "python3 -m", "sleep", "sleep 100$", "sleep 10+", "my.app", r"my\.app", "zoo", "zoo-wait", "wait|x", "stub", "worker|vite", "a|b|c", "nosuch", "[n]ode", "^server --port 3000$", "app", "next", "v15", "(v15)", "-m", "n.*e", "", "1000", "^.$"]
+    pieces = ["node", "vite", "server", "server.js", "--port 300[01]", "3000", "^node", "dev$", "http.server", "python3 -m", "sleep", "sleep 100$", "sleep 10+", "my.app", r"my\.app", "zoo", "zoo-wait", "wait|x", "stub", "worker|vite", "a|b|c", "nosuch", "[n]ode", "^server --port 3000$", "app", "next", "v15", "(v15)", "-m", "n.*e", "", "1000", "^.$", "^app h.llo", r"^app h\?", r"^app h\?\?\?llo", "h\u00e9llo", "^app .{5}$", "\u2028", "\u0378"]
+    languages = [{}, {"LC_ALL": "C.UTF-8"}, {"LANG": "C.UTF-8", "LC_TIME": "xx_XX.UTF-8"}, {"LC_ALL": "en_US.UTF-8"}, {"LANG": "C.UTF-8", "LC_CTYPE": "C"}]
     signals = ["-9", "-KILL", "-TERM", "-15", "-SIGINT", "-HUP", "-USR1", "-0", "-STOP", "--signal=9", "--signal=HUP", "-term", "-kill", "-sigint", "-io", "-SIGIO", "-RTMIN", "-RTMIN+2", "-64", "-009", "-+9", "- 9", "-urg", "-usr1", "-CLD", "-99"]
     count = same = handed = 0; end = time.time() + seconds
     # Every pair and triple of the letters that are options of their own: is one of them a signal?
@@ -80,13 +84,15 @@ def main():
             if r.random() < .93: w += ["--", r.choice(pieces)]
         else:
             w = ["kill"] + r.choice([[], ["-9"], ["-KILL"], ["-TERM"], ["-s", "INT"], ["-0"], ["-HUP"]]) + r.sample(["%0", "%1", "%3", "%5", "%10", "999999", "%7", "--"], r.randint(1, 4))
+        for k in ("LC_ALL", "LANG", "LC_TIME", "LC_CTYPE"): os.environ.pop(k, None)
+        speak = r.choice(languages); os.environ.update(speak)
         a = outer(f"/usr/bin/{w[0]}", w); b = outer(f"{folder}/{w[0]}", w); count += 1
         if not b.startswith("nothing") and len(json.loads(b)) > 4: handed += 1; b = json.dumps(json.loads(b)[:4]) + "\n"
         if a == b and not a.startswith("nothing"): same += 1
         else:
-            print("DIFFERENT:", w, "\n  original", a.strip(), "\n  bproc   ", b.strip())
+            print("DIFFERENT:", speak, w, "\n  original", a.strip(), "\n  bproc   ", b.strip())
             os.makedirs(SAVE, exist_ok=True)
-            json.dump({"words": w, "original": a, "bproc": b, "seed": seed, "round": count}, open(f"{SAVE}/kills-{seed}-{count}.json", "w"))
+            json.dump({"words": w, "language": speak, "original": a, "bproc": b, "seed": seed, "round": count}, open(f"{SAVE}/kills-{seed}-{count}.json", "w"))
     print(f"{same} of {count} hit the same processes, {handed} of them by the original")
 
 inner(sys.argv[2:]) if sys.argv[1:2] == ["--inner"] else main()

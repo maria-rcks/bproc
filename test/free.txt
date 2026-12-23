@@ -311,3 +311,66 @@
 "@meminfo=MemTotal: 4000000 kB|MemFree: 1000000 kB|MemAvailable: 2500000 kB|Buffers: 10000 kB|Cached: 900000 kB|SwapCached: 0 kB|SwapTotal: 800000 kB|Shmem: 5000 kB|SReclaimable: 40000 kB|CommitLimit: 2800000 kB|Committed_AS: 600000 kB" free
 "@meminfo=MemTotal: 4000000 kB|MemFree: 1000000 kB|MemAvailable: 2500000 kB|Buffers: 10000 kB|Cached: 900000 kB|SwapCached: 0 kB|SwapTotal: 800000 kB|SwapFree: 700000 kB|SReclaimable: 40000 kB|CommitLimit: 2800000 kB|Committed_AS: 600000 kB" free
 "@meminfo=MemTotal: 4000000 kB|MemFree: 1000000 kB|MemAvailable: 2500000 kB|Buffers: 10000 kB|Cached: 900000 kB|SwapCached: 0 kB|SwapTotal: 800000 kB|SwapFree: 700000 kB|Shmem: 5000 kB|CommitLimit: 2800000 kB|Committed_AS: 600000 kB" free
+@meminfo=#2 LANG=C.utf8 free -h
+@meminfo=#1 LANG=C.utf8 free
+LANG=C.utf8 free --bogus
+@meminfo=#2 LANG=C.utf-8 free -h
+@meminfo=#1 LANG=C.utf-8 free
+LANG=C.utf-8 free --bogus
+@meminfo=#2 LANG=c.utf8 free -h
+@meminfo=#1 LANG=c.utf8 free
+LANG=c.utf8 free --bogus
+@meminfo=#2 LANG=C.UTF-8@x free -h
+@meminfo=#1 LANG=C.UTF-8@x free
+LANG=C.UTF-8@x free --bogus
+@meminfo=#2 LANG=en_US.UTF-8 free -h
+@meminfo=#1 LANG=en_US.UTF-8 free
+LANG=en_US.UTF-8 free --bogus
+@meminfo=#2 LANG=en_US free -h
+@meminfo=#1 LANG=en_US free
+LANG=en_US free --bogus
+@meminfo=#2 LANG=de_DE.UTF-8 free -h
+@meminfo=#1 LANG=de_DE.UTF-8 free
+LANG=de_DE.UTF-8 free --bogus
+@meminfo=#2 LANG=xx_XX.UTF-8 free -h
+@meminfo=#1 LANG=xx_XX.UTF-8 free
+LANG=xx_XX.UTF-8 free --bogus
+@meminfo=#2 LANG=C.UTF-8 LC_TIME=xx_XX.UTF-8 free -h
+@meminfo=#1 LANG=C.UTF-8 LC_TIME=xx_XX.UTF-8 free
+LANG=C.UTF-8 LC_TIME=xx_XX.UTF-8 free --bogus
+@meminfo=#2 LANG=C.UTF-8 LC_IDENTIFICATION=xx free -h
+@meminfo=#1 LANG=C.UTF-8 LC_IDENTIFICATION=xx free
+LANG=C.UTF-8 LC_IDENTIFICATION=xx free --bogus
+@meminfo=#2 LC_ALL=C.UTF-8 LC_TIME=xx free -h
+@meminfo=#1 LC_ALL=C.UTF-8 LC_TIME=xx free
+LC_ALL=C.UTF-8 LC_TIME=xx free --bogus
+@meminfo=#2 LANG=xx LC_CTYPE=C.UTF-8 free -h
+@meminfo=#1 LANG=xx LC_CTYPE=C.UTF-8 free
+LANG=xx LC_CTYPE=C.UTF-8 free --bogus
+@meminfo=#2 LANG=C.UTF-8 LC_NUMERIC=de_DE.UTF-8 free -h
+@meminfo=#1 LANG=C.UTF-8 LC_NUMERIC=de_DE.UTF-8 free
+LANG=C.UTF-8 LC_NUMERIC=de_DE.UTF-8 free --bogus
+@meminfo=#2 LANG=C.UTF-8 LC_TIME=de_DE.UTF-8 free -h
+@meminfo=#1 LANG=C.UTF-8 LC_TIME=de_DE.UTF-8 free
+LANG=C.UTF-8 LC_TIME=de_DE.UTF-8 free --bogus
+@meminfo=#2 LANG=C.UTF-8 LC_MESSAGES=de_DE.UTF-8 free -h
+@meminfo=#1 LANG=C.UTF-8 LC_MESSAGES=de_DE.UTF-8 free
+LANG=C.UTF-8 LC_MESSAGES=de_DE.UTF-8 free --bogus
+@meminfo=#2 LANG=C.UTF-8 LC_MESSAGES=C free -h
+@meminfo=#1 LANG=C.UTF-8 LC_MESSAGES=C free
+LANG=C.UTF-8 LC_MESSAGES=C free --bogus
+@meminfo=#2 LANG=C.UTF-8 LANGUAGE=de free -h
+@meminfo=#1 LANG=C.UTF-8 LANGUAGE=de free
+LANG=C.UTF-8 LANGUAGE=de free --bogus
+@meminfo=#2 LANG=en_US.UTF-8 LANGUAGE=de free -h
+@meminfo=#1 LANG=en_US.UTF-8 LANGUAGE=de free
+LANG=en_US.UTF-8 LANGUAGE=de free --bogus
+@meminfo=#2 LANG=C LANGUAGE=de free -h
+@meminfo=#1 LANG=C LANGUAGE=de free
+LANG=C LANGUAGE=de free --bogus
+@meminfo=#2 LANG=C.UTF-8 LOCPATH=/nosuch free -h
+@meminfo=#1 LANG=C.UTF-8 LOCPATH=/nosuch free
+LANG=C.UTF-8 LOCPATH=/nosuch free --bogus
+@meminfo=#2 LANG=en_US.UTF-8 LOCPATH=/nosuch free -h
+@meminfo=#1 LANG=en_US.UTF-8 LOCPATH=/nosuch free
+LANG=en_US.UTF-8 LOCPATH=/nosuch free --bogus

@@ -80,6 +80,38 @@ priv fn pretty(mut out: std.bytes.Bytes, up: u64) {
     out.push_byte('\n')
 }
 
+/// Whether a session of systemd is somebody's login, and not the manager behind it or a greeter.
+priv fn is_login(name: [u8]) -> bool needs { Sys } {
+    if name.len() == 0 { return false }
+    // Names are letters and digits; `c2.ref` only belongs to `c2`.
+    for b in name { if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')) { return false } }
+    let p = own(b"/run/systemd/sessions/")
+    p.push_bytes(name)
+    p.push_byte(0)
+    let b = std.bytes.Bytes.new()
+    if slurp(AT_CWD, p, mut b) != 0 { return false }
+    let d: [u8] = b.view_of()
+    let login = false
+    let at: u64 = 0
+    while at < d.len() {
+        let end = std.bytes.find_byte(d, at, d.len(), '\n')
+        let k = at
+        while k < end && d[k] is ' ' | '\t' { k += 1 }
+        let eq = std.bytes.find_byte(d, k, end, '=')
+        let e = eq
+        while e > k && d[e - 1] is ' ' | '\t' { e -= 1 }
+        if eq < end && same(d[k..e], b"CLASS") {
+            k = eq + 1
+            while k < end && d[k] is ' ' | '\t' { k += 1 }
+            if k < end && d[k] is '"' | '\'' { k += 1 }
+            // `user-early` and the like are logins too. The last line counts.
+            login = starts(d[k..end], b"user")
+        }
+        at = end + 1
+    }
+    login
+}
+
 /// Sessions known to systemd, or logins in `utmp` where it doesn't run.
 priv fn count_users(mut b: std.bytes.Bytes) -> u64 needs { Sys } {
     let n: u64 = 0
@@ -96,8 +128,7 @@ priv fn count_users(mut b: std.bytes.Bytes) -> u64 needs { Sys } {
             while at + 19 < d.len() {
                 let len = std.bytes.load_u16_le(d, at + 16).to_u64()
                 let end = std.bytes.find_byte(d, at + 19, at + len, 0)
-                // `c2` is a session and `c2.ref` something that belongs to it.
-                if std.bytes.find_byte(d, at + 19, end, '.') == end { n += 1 }
+                if is_login(d[at + 19..end]) { n += 1 }
                 at += len
             }
             continue()
