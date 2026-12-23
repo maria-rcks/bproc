@@ -72,7 +72,7 @@ for t in ps ss lsof pgrep kill free uptime; do python3 test/same.py ./bproc test
 | `test/fuzz.py ps`, random options | no difference in 16,874 |
 | `test/kills.py`: random `pkill` and `kill`, who dies of what | 3,430 of 3,431; in the other one the process died after the test had looked |
 | `test/crowd.sh`: 10,000 processes and 10,000 sockets | 70 of 70 |
-| `test/alone.sh`: a system without originals, and without `/proc` | 25 of 25 |
+| `test/alone.sh`: a system without originals and without `/proc`, with stripped and unreadable copies | 29 of 29, with musl and with blibc |
 
 Not tested: other architectures, SELinux, real hardware, kernels other than Linux 7.0, and locales other than C and C.UTF-8. A locale it doesn't know is handed over as soon as a character past ASCII turns up.
 
