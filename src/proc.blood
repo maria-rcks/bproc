@@ -194,9 +194,9 @@ pub const NO_ROW: u64 = 0xffff_ffff_ffff_ffff
 priv const UNREAD: i32 = -100000
 
 /// Has several helpers read what `need` asks for of all `pids`, which pays for a few dozen and more. `me` is
-/// this program. Then the caller sets `row` before each `load`, and in the end calls `rest`.
+/// this program. Then the caller sets `row` before each `load`, and in the end calls `rest`. `pids` stays as it is.
 pub fn ProcDir.read_ahead(mut p: ProcDir, pids: Vec<u64>, need: u32, me: u64) -> bool needs { Sys } {
-    let hands = pids.len() / 32
+    let hands = pids.len() / 20
     if p.fd < 0 || hands == 0 { return false }
     Sys.sys_read_all(p.fd, pids, pids.len(), need.to_i32(), me, (if hands > 7 { 7 } else { hands }).to_i32()) == 1
 }
@@ -238,11 +238,39 @@ pub fn ProcDir.open() -> ProcDir needs { Sys } {
     ProcDir { fd: Sys.sys_openat(AT_CWD, b"/proc\0", O_DIR, 0), path: std.bytes.Bytes.with_capacity(64), buf: std.bytes.Bytes.with_capacity(8192), starved: false }
 }
 
+/// When the system started, as `btime` in `/proc/stat` says. The kernel puts that file together from the counters
+/// of all processors and interrupts, so the clocks are asked instead: `btime` is the distance between two of them,
+/// in whole seconds. The file decides when that is close to the next second, or when something else lies over it.
+pub fn ProcDir.booted(mut p: ProcDir) -> Option<i64> needs { Sys } {
+    let dir = std.sys.zero_stat()
+    let file = std.sys.zero_stat()
+    if Sys.sys_statat(p.fd, b"\0", mut dir, 0x1000) == 0 && Sys.sys_statat(p.fd, b"stat\0", mut file, 0) == 0 && std.sys.stat_dev(dir) == std.sys.stat_dev(file) {
+        let a = nanos_of(0)
+        let b = nanos_of(7)
+        let c = nanos_of(0)
+        let least = a - b - 1000
+        let most = c - b + 1000
+        if least > 0 && least / 1000000000 == most / 1000000000 { return .Some(least / 1000000000) }
+    }
+    if slurp(p.fd, b"stat\0", mut p.buf) != 0 { return .None }
+    // It comes after a line per processor and a long one of interrupts.
+    let .Some(b) = value_of(p.buf, b"btime ") else { return .None }
+    .Some(b.to_i64())
+}
+
+priv fn nanos_of(clock: i32) -> i64 needs { Sys } {
+    let t = std.os.Timespec { sec: 0, nsec: 0 }
+    let _ = Sys.sys_clock(clock, mut t)
+    t.sec * 1000000000 + t.nsec
+}
+
 /// The numbered entries of the folder `fd`, as the kernel lists them.
 pub fn numbers_in(fd: i32, mut buf: std.bytes.Bytes, mut pids: Vec<u64>) needs { Sys } {
-    buf.resize(65536, 0)
+    // Most lists are short, and a large buffer costs its pages.
+    let room: u64 = 8192
+    buf.resize(room, 0)
     loop {
-        let n = Sys.sys_getdents(fd, mut buf.slice_mut(0, 65536))
+        let n = Sys.sys_getdents(fd, mut buf.slice_mut(0, room))
         if n <= 0 { break }
         let d = buf.view_range(0, n.to_u64())
         let at: u64 = 0
@@ -255,6 +283,7 @@ pub fn numbers_in(fd: i32, mut buf: std.bytes.Bytes, mut pids: Vec<u64>) needs {
             }
             at += len
         }
+        if room == 8192 && n > 4096 { room = 65536; buf.resize(room, 0) }
         continue()
     }
     buf.clear()

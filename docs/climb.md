@@ -17,8 +17,26 @@ The last two were measured on a busier machine than the rest, so compare only wi
 
 | **a correction:** also asking for sockets that are bound and no more, as `ss -a` does on newer kernels | `ss -tan`, few sockets | 3.0 to 3.1 | 4.0 to 4.2 | kept: the answer was wrong without it. The kernel walks one more table |
 
+## The second round, with Blood 0.0.22
+
+Two runs of 300 to 1,500 rounds in turns, on 16 cores. Compare within a line.
+
+| What | Row | Before | After | Best rival |
+|---|---|---|---|---|
+| fewer pages at the start: a heap of its own in the program's zeroed memory, what the runtime keeps per thread as ordinary data, the usual code in one place (`build/order.txt`), rare buffers from the kernel | `free -m` | 0.152, 0.184 | 0.124, 0.153 | toybox 0.143, 0.172 |
+| | `uptime` | 0.159, 0.196 | 0.133, 0.168 | toybox 0.153, 0.189 |
+| | `mount` | 0.223, 0.268 | 0.160, 0.198 | toybox 0.246, 0.296 |
+| | `kill -0` | 0.139, 0.172 | 0.115, 0.144 | toybox 0.136, 0.169 |
+| up to seven helpers in the same memory read the files, from 20 to 800 processes, while the program writes the rows (`build/hands.c`) | `ps aux`, 100 processes | 2.52, 2.23 | 1.43, 1.16 | BusyBox 1.97, 1.75 |
+| | `ps -ef`, 100 processes | 1.58, 1.34 | 0.95, 0.77 | BusyBox 1.72, 1.42 |
+
+A program that does nothing took 0.089 and 0.110 ms in the first four rows. Each page touched at the start costs 2 to 3 µs there: `free` went from 22 to 15, `kill -0` from 18 to 12.
+
+The helpers were first tried so that the program waited for all of them and then wrote the rows. That was quick only when nothing else ran in between: next to the original and toybox it was level with BusyBox. A timeline of one call showed 214 µs before the helpers started, 400 for reading and 218 for writing. Now they start right after the list of processes is known, the rows are written while they read, the time of the start comes from two clocks instead of `/proc/stat`, and a short list gets a short buffer.
+
+With 330 and 700 processes helpers were level with whole copies of the program or up to 12% faster. Copies take over at 800, where writing the rows is worth sharing too.
+
 ## What limits the lost rows
 
-- **`ss -tan` with few sockets.** Nearly all of the time is one system call, in which the kernel walks through its 131,072 lists of connections: 3 of about 4 ms. A program can't split it. toybox gets there through `/proc/net/tcp`, which is a little quicker when they are empty, but doesn't say to which device a socket is bound.
-- **`ps aux` on a quiet system.** Three files per process, where BusyBox reads two. The third, `status`, is needed for locked memory in `STAT`.
-- **`free`.** About as many system calls and page faults as toybox. What is left is the start of the process, and the two trade places from round to round, also with blibc.
+- **`ss -tan` with few sockets.** The kernel lists sockets that are bound and no more only while it walks through all of its tables, and it clears 200 bytes for each of 327,680 lists on the way: 7 ms with 32 GB of memory, against 2.4 ms for all of toybox's call. toybox and BusyBox read `/proc/net/tcp`, which leaves those sockets out. Whether there are any can't be told before: the count in `/proc/net/sockstat` covers all containers of the machine at once, and the one per container leaves out the kernel's own sockets.
+- **`ps aux` on a single core.** Three files per process, where BusyBox reads two and prints fewer columns. The third, `status`, is needed for the `L` in `STAT`. `Mlocked` in `/proc/meminfo` can't replace it: it misses memory that is locked but not touched yet, memory that a virtual machine or a device pins, and for a while also a few pages that were only just locked. Of the whole call 89% is the kernel's work, so there is little left to save in the program.

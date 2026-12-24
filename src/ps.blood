@@ -47,9 +47,12 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
     }
     let need = p.needs()
     p.has_stat = need & NEED_STAT != 0
-    if !p.facts() { return c.pass(b"/proc lacks something") }
     let keep = p.ask.sort.len() > 0 || p.ask.forest != 0
     let pids = p.candidates()
+    let me = Sys.sys_getpid().to_u64()
+    // The helpers begin while this program looks at the machine and prepares the columns.
+    let ahead = pids.len() < CROWD && p.dir.read_ahead(pids, need, me)
+    if !p.facts() { if ahead { p.dir.rest() }; return c.pass(b"/proc lacks something") }
     p.place()
     // The last column ends where a line of the screen does, on the second or third if it has to.
     if p.limit > 0 {
@@ -58,12 +61,10 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
         p.limit = p.limit * ((last.start + least - 1) / p.limit + 1)
     }
     p.header(mut c.out)
-    let me = Sys.sys_getpid().to_u64()
     let place: u64 = 0
     for k in 0..pids.len() { if pids[k] == me { place = k } }
-    let ahead = pids.len() < CROWD && p.dir.read_ahead(pids, need, me)
     let w = if ahead { Crew.alone(pids.len()) } else { Crew.start(pids.len(), place) }
-    let rows = std.bytes.Bytes.new()
+    let rows = std.bytes.Bytes.with_capacity(if keep { 0 } else { (w.from(w.me + 1) - w.from(w.me)) * 100 })
     let all: Vec<Proc> = []
     let text = std.bytes.Bytes.with_capacity(4096)
     let any = p.part(pids, w.from(w.me), w.from(w.me + 1), need, keep, ahead, mut rows, mut text, mut all)
@@ -257,10 +258,8 @@ priv fn Ps.facts(mut p: Ps) -> bool needs { Sys } {
     }
     for s in p.ask.sort { if s.kind == .Pmem { mem = true } }
     if time {
-        if slurp(p.dir.fd, b"stat\0", mut p.dir.buf) != 0 { return false }
-        // `btime` comes after a line per processor and a long one of interrupts.
-        let .Some(b) = value_of(p.dir.buf, b"btime ") else { return false }
-        p.boot = b.to_i64()
+        let .Some(b) = p.dir.booted() else { return false }
+        p.boot = b
         p.epoch = time_now()
         p.today = local_time(p.epoch)
     }
