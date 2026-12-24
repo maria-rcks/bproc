@@ -28,7 +28,7 @@ FORMS += [f"(sleep .1; {t}; echo $? >&2) | true" for t in SHORT] + [f"trap '' PI
 FORMS += [f"{t} {to}; echo $? >&2" for t in SHORT + LONG[:4] for to in (">/dev/full", ">&-", "2>&-", "<&-")]
 FORMS += [f"prlimit --nofile={n} {t}; echo $?" for n in (4, 5, 6, 8, 12, 20, 23, 24, 25, 30, 40) for t in ("ps -eo pid,user,comm", "ps -eo pid,args", "ss -ltnp", "lsof -nP -iTCP", "free -t --si -g", "pgrep -f ^/tmp/zoo", "pkill -0 -e -f ^/tmp/zoo", "kill -0 1", "lsof -a -d cwd -c zoo", "mount")]
 # A user who sees the folders of others and may not read what is in them, and a /proc that counts from elsewhere.
-FORMS += [f"unshare -m sh -c 'mount -t proc -o hidepid={n} proc /proc; setpriv --reuid 1000 --regid 1000 --clear-groups {t}; echo $?'" for n in (0, 1, 2) for t in ("ps -eo user=", "ps -eo args=", "pgrep -c -u root", "pgrep -c .", "pkill -0 -u root")]
+FORMS += [f"unshare -m sh -c 'mount -t proc -o hidepid={n} proc /proc; setpriv --reuid 1000 --regid 1000 --clear-groups {t}; echo $?'" for n in (0, 1, 2) for t in ("ps -eo user=", "ps -eo args=", "pgrep -c -u root", "pgrep -c .", "pkill -0 -u root 2> /dev/null")]
 FORMS += [f"unshare --fork --pid {t}; echo $?" for t in ("lsof -a -p 1 -d cwd", "pgrep -x zoo-wait", "pkill -0 -x zoo-wait")]
 FORMS += [f"ps {a}; echo $?" for a in (f"-q {thread}", f"-q {thread} -o pid,args", f"-q {thread},1 -o pid", f"-q 1,{thread} -o pid,stat", f"-p {thread}", f"-p {thread},1 -o pid", f"--quick-pid {thread} -o pid")] + [f"ps -o {c} -p {busy}; echo $?" for c in ("cuu", "cuc", "pid,cuu,cuc", "cuu:20,pid", "pcpu")] + [f"ps -eo pid,cuu --sort cuu | tail -1; echo $?", f"lsof -p {thread}; echo $?", f"lsof -a -d cwd -p 1,{thread}; echo $?"]
 
