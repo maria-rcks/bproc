@@ -83,7 +83,7 @@ pub fn ss(mut c: Ctx) -> bool needs { Sys, Kids } {
     if Sys.sys_ioctl(1, 0x5413, mut size) == 0 { return c.pass(b"output to a terminal") }
     let screen: u64 = 0
     if env_get("COLUMNS\0") is .Some(v) && v.len() > 0 {
-        let .Some(n) = all_u64(v) else { return c.pass(b"an odd number in COLUMNS") }
+        let .Some(n) = given_u64(v) else { return c.pass(b"an odd number in COLUMNS") }
         // `050` may count by eights there.
         if n > 9999 || v.view_of()[0] == '0' { return c.pass(b"an odd number in COLUMNS") }
         screen = n
@@ -192,7 +192,7 @@ priv fn Filter.one(mut f: Filter) -> Option<u64> {
         if f.at >= f.words.len() { return .None }
         let w: [u8] = f.words[f.at].view_of()
         if w.len() < 2 || w[0] != ':' { return .None }
-        let .Some(n) = all_u64(w[1..]) else { return .None }
+        let .Some(n) = given_u64(w[1..]) else { return .None }
         if n > 65535 || n == 0 { return .None }
         f.at += 1
         return f.push(.Port { mine: same(what, b"sport"), op, port: n.to_u32() })
@@ -206,14 +206,14 @@ priv fn Filter.one(mut f: Filter) -> Option<u64> {
         for n in 0..4 {
             if n > 0 { if k >= w.len() || w[k] != '.' { return .None }; k += 1 }
             let from = k
-            let v = take_u64(w, mut k)
-            if k == from || k > from + 3 || v > 255 { return .None }
+            let .Some(v) = take_given(w, mut k) else { return .None }
+            if v > 255 { return .None }
             ip[n] = v.to_u8()
         }
         let port: u32 = 0
         if k < w.len() {
             if w[k] != ':' { return .None }
-            let .Some(n) = all_u64(w[k + 1..]) else { return .None }
+            let .Some(n) = given_u64(w[k + 1..]) else { return .None }
             if n > 65535 || n == 0 { return .None }
             port = n.to_u32()
         }

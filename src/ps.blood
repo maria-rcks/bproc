@@ -174,9 +174,12 @@ priv fn ps_width(a: PsAsk) -> Option<u64> needs { Sys } {
         w = std.bytes.load_u16_le(size, 2).to_u64()
         // Without rows the original doesn't believe the columns either.
         if w > 0 && std.bytes.load_u16_le(size, 0) == 0 { return .None }
-        if w == 0 { w = 80 } else if w < 10 { return .None }
+        // Without columns it asks the other two streams.
+        if w < 10 { return .None }
     }
-    // It warns about a screen of one row, whichever of the three is one.
+    // It warns about a screen of one row, also when the environment says so.
+    if env_get("LINES\0") is .Some(v) { if given_u64(v) is .Some(n) && n > 1 {} else { return .None } }
+    // Whichever of the three is one.
     for fd in 0..3 {
         let one: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
         if Sys.sys_ioctl(fd.to_i32(), 0x5413, mut one) == 0 && std.bytes.load_u16_le(one, 0) == 1 { return .None }
@@ -184,7 +187,7 @@ priv fn ps_width(a: PsAsk) -> Option<u64> needs { Sys } {
     if env_get("COLUMNS\0") is .Some(v) {
         // The original reads more than plain numbers, such as `0x40`, `+50` and `050`, which is 40.
         if v.len() == 0 || v.view_of()[0] == '0' { return .None }
-        let .Some(n) = all_u64(v) else { return .None }
+        let .Some(n) = given_u64(v) else { return .None }
         // The original warns about a screen like that.
         if n < 10 || n > 9999 { return .None }
         w = n

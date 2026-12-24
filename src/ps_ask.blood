@@ -70,8 +70,8 @@ priv fn PsAsk.read(mut a: PsAsk, words: Vec<std.bytes.Bytes>, loose: bool, mut u
         i += 1
         if w.len() == 0 || same(w, b"-") || (listing && (!is_digit(w[0]) || closed)) { return false }
         if is_digit(w[0]) || (w[0] is '+' | '-' && w.len() > 1 && is_digit(w[1])) {
-            // A comma has no place in it.
-            if std.bytes.find_byte(w, 0, w.len(), ',') < w.len() { return false }
+            // Neither a comma nor a blank has a place in it.
+            for c in w[1..] { if !is_digit(c) { return false } }
             listing = true
             closed = !is_digit(w[0])
         }
@@ -198,7 +198,7 @@ priv fn PsAsk.gnu(mut a: PsAsk, words: Vec<std.bytes.Bytes>, w: [u8], mut i: u64
         if same(name, b"Group") { return a.list(.Rgid, rest, mut users, mut groups, false) }
         if same(name, b"tty") { return a.terminals(rest) }
         if same(name, b"format") { return a.format(rest) }
-        let .Some(n) = all_u64(rest) else { return false }
+        let .Some(n) = given_u64(rest) else { return false }
         if n == 0 || n > 100000 { return false }
         a.cols_given = n
         return true
@@ -225,9 +225,9 @@ priv fn PsAsk.list(mut a: PsAsk, by: Pick, v: [u8], mut users: Names, mut groups
     let user = by is .Euid | .Ruid
     let group = by is .Egid | .Rgid
     for item in items {
-        let n = all_u64(item)
+        let n = given_u64(item)
         if n is .Some(x) {
-            if x > 4294967294 || (!user && !group && x > 4194304) || (by == .Pid && x == 0) { return false }
+            if x > 4294967294 || (!user && !group && x > 4194304) || (!user && !group && x == 0) { return false }
             ids.push(x)
             continue
         }
@@ -287,7 +287,7 @@ priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
         let .Some(k) = word_at(word[0..colon]) else { return false }
         let given: u64 = 0
         if colon < word.len() {
-            let .Some(n) = all_u64(word[colon + 1..]) else { return false }
+            let .Some(n) = given_u64(word[colon + 1..]) else { return false }
             if n == 0 || n > 10000 || word_kind(k) is .SigBlk | .SigCgt | .SigIgn | .SigPnd | .Fname | .Pcpu | .Pmem | .C | .Cp { return false }
             given = n
         }

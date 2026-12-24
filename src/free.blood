@@ -55,13 +55,13 @@ pub fn free(mut c: Ctx) -> bool needs { Sys } {
                     let v = if k < letters.len() { own(letters.view_of()[k..]) } else { if i >= c.words.len() { return c.pass(b"options") }; i += 1; own(c.words[i - 1]) }
                     k = letters.len()
                     if b == 'c' {
-                        let .Some(n) = all_u64(v) else { return c.pass(b"options") }
+                        let .Some(n) = given_u64(v) else { return c.pass(b"options") }
                         if n == 0 || n > 1000000 { return c.pass(b"options") }
                         count = n
                     } else {
                         let v8: [u8] = v.view_of()
                         let dot = std.bytes.find_byte(v8, 0, v8.len(), '.')
-                        let .Some(sec) = all_u64(v8[0..dot]) else { return c.pass(b"options") }
+                        let .Some(sec) = given_u64(v8[0..dot]) else { return c.pass(b"options") }
                         let nsec: u64 = 0
                         if dot < v8.len() {
                             let tail = v8[dot + 1..]

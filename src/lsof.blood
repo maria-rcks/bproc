@@ -347,9 +347,8 @@ priv fn Lsof.address(mut a: Lsof, v: [u8]) -> bool {
         let ip: [u8; 4] = [0, 0, 0, 0]
         for n in 0..4 {
             if n > 0 { if k >= v.len() || v[k] != '.' { return false }; k += 1 }
-            let at = k
-            let y = take_u64(v, mut k)
-            if k == at || k > at + 3 || y > 255 { return false }
+            let .Some(y) = take_given(v, mut k) else { return false }
+            if y > 255 { return false }
             ip[n] = y.to_u8()
         }
         if !x.v4 { return false }
@@ -361,15 +360,13 @@ priv fn Lsof.address(mut a: Lsof, v: [u8]) -> bool {
         if v[k] != ':' { return false }
         k += 1
         loop {
-            let at = k
-            let lo = take_u64(v, mut k)
+            let .Some(lo) = take_given(v, mut k) else { return false }
             let hi = lo
-            if k == at { return false }
             if k < v.len() && v[k] == '-' {
                 k += 1
-                let at2 = k
-                hi = take_u64(v, mut k)
-                if k == at2 || hi <= lo { return false }
+                let .Some(top) = take_given(v, mut k) else { return false }
+                hi = top
+                if hi <= lo { return false }
             }
             if lo == 0 || hi > 65535 { return false }
             x.ports.push((lo.to_u32(), hi.to_u32()))
@@ -387,7 +384,7 @@ priv fn Lsof.processes(mut a: Lsof, v: [u8]) -> bool {
     let from: u64 = 0
     for k in 0..v.len() + 1 {
         if k < v.len() && v[k] != ',' { continue }
-        let .Some(n) = all_u64(v[from..k]) else { return false }
+        let .Some(n) = given_u64(v[from..k]) else { return false }
         if n == 0 || n > 4194304 { return false }
         a.pids.push(n)
         a.pids_found.push(false)
@@ -417,9 +414,11 @@ priv fn Lsof.place_list(mut a: Lsof, v: [u8]) -> bool {
         let w = v[from..k]
         if same(w, b"cwd") { a.places[0] = true } else if same(w, b"rtd") { a.places[1] = true } else if same(w, b"txt") { a.places[2] = true } else if same(w, b"mem") { a.maps = true } else {
             let dash = std.bytes.find_byte(w, 0, w.len(), '-')
-            let .Some(lo) = all_u64(w[0..dash]) else { return false }
+            let .Some(lo) = given_u64(w[0..dash]) else { return false }
             let hi = lo
-            if dash < w.len() { let .Some(h) = all_u64(w[dash + 1..]) else { return false }; if h <= lo { return false }; hi = h }
+            if dash < w.len() { let .Some(h) = given_u64(w[dash + 1..]) else { return false }; if h <= lo { return false }; hi = h }
+            // Past 31 bits the original sees another number.
+            if hi > 0x7fff_ffff { return false }
             a.numbers.push((lo, hi))
         }
         from = k + 1
@@ -440,7 +439,7 @@ priv fn Lsof.user_list(mut a: Lsof, v: [u8], mut logins: Names) -> bool needs { 
         if k < v.len() && v[k] != ',' { continue }
         let w = v[from..k]
         from = k + 1
-        let n = all_u64(w)
+        let n = given_u64(w)
         if n is .Some(x) { a.users.push(x); a.users_found.push(false); continue }
         let .Some(x) = logins.number(w) else { return false }
         a.users.push(x.to_u64())
@@ -451,7 +450,7 @@ priv fn Lsof.user_list(mut a: Lsof, v: [u8], mut logins: Names) -> bool needs { 
 
 priv fn Lsof.command(mut a: Lsof, v: [u8], width: bool) -> bool {
     if width {
-        let .Some(n) = all_u64(v) else { return false }
+        let .Some(n) = given_u64(v) else { return false }
         if n > 15 { return false }
         a.name_width = if n == 0 { 64 } else if n < 7 { 7 } else { n }
         return true

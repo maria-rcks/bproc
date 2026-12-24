@@ -58,6 +58,20 @@ pub fn all_u64(d: [u8]) -> Option<u64> {
     if at == d.len() { .Some(v) } else { .None }
 }
 
+/// A number in an argument. With a zero in front the originals count by eights, or take it for an error, so that is
+/// none here, and neither is one that doesn't fit where they keep it.
+pub fn given_u64(d: [u8]) -> Option<u64> {
+    if d.len() > 1 && d[0] == '0' { return .None }
+    if all_u64(d) is .Some(v) && v <= 4294967295 { .Some(v) } else { .None }
+}
+
+/// The same for a number inside a word, such as a port: moves past it.
+pub fn take_given(d: [u8], mut at: u64) -> Option<u64> {
+    let from = at
+    while at < d.len() && is_digit(d[at]) { at += 1 }
+    given_u64(d[from..at])
+}
+
 pub fn same(a: [u8], b: [u8]) -> bool { std.bytes.eq(a, b) }
 
 pub fn starts(a: [u8], b: [u8]) -> bool { a.len() >= b.len() && std.bytes.eq(a[0..b.len()], b) }

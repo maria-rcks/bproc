@@ -5,7 +5,7 @@ priv const SIGNALS: [str; 31] = ["HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "B
 
 /// The number of `TERM`, `SIGTERM` or `15`. Other spellings are the original's business.
 pub fn signal_of(name: [u8]) -> Option<i32> {
-    if all_u64(name) is .Some(n) { return if n < 32 && name.len() < 3 { .Some(n.to_i32()) } else { .None } }
+    if given_u64(name) is .Some(n) { return if n < 32 && name.len() < 3 { .Some(n.to_i32()) } else { .None } }
     let w = if starts(name, b"SIG") { name[3..] } else { name }
     for k in 0..SIGNALS.len() { if same(w, SIGNALS[k]) { return .Some(k.to_i32() + 1) } }
     .None
@@ -53,7 +53,7 @@ pub fn kill(mut c: Ctx) -> bool needs { Sys } {
     let pids: Vec<i32> = []
     for k in i..c.words.len() {
         let w: [u8] = c.words[k].view_of()
-        let n = all_u64(w) ?? 0
+        let n = given_u64(w) ?? 0
         // 0 and numbers past the largest one would mean something else to the kernel.
         if n == 0 || n > 4194304 || w[0] == '0' { return c.pass(b"not a plain process number") }
         pids.push(n.to_i32())

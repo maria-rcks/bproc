@@ -323,7 +323,7 @@ priv fn Grep.value(mut g: Grep, b: u8, v: std.bytes.Bytes, sends: bool, mut user
             g.states.push_byte(item[0])
             continue
         }
-        let n = all_u64(item)
+        let n = given_u64(item)
         if n is .None {
             let id: Option<u32> = if b is 'u' | 'U' { users.number(item) } else if b == 'G' { groups.number(item) } else { .None }
             let .Some(x) = id else { return false }

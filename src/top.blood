@@ -76,13 +76,13 @@ pub fn top(mut c: Ctx) -> bool needs { Sys, Kids } {
                 if t.len() == 0 || t[0] is ' ' | '=' { return c.pass(b"options") }
                 match b {
                     'n' => {
-                        let .Some(n) = all_u64(t) else { return c.pass(b"options") }
+                        let .Some(n) = given_u64(t) else { return c.pass(b"options") }
                         if n == 0 || n > 1000000000 { return c.pass(b"options") }
                         rounds = n
                     }
                     'd' => {
                         let dot = std.bytes.find_byte(t, 0, t.len(), '.')
-                        let .Some(sec) = all_u64(t[0..dot]) else { return c.pass(b"options") }
+                        let .Some(sec) = given_u64(t[0..dot]) else { return c.pass(b"options") }
                         let nsec: u64 = 0
                         if dot < t.len() {
                             let tail = t[dot + 1..]
@@ -111,7 +111,7 @@ pub fn top(mut c: Ctx) -> bool needs { Sys, Kids } {
                         let at: u64 = 0
                         while at < t.len() {
                             let e = std.bytes.find_byte(t, at, t.len(), ',')
-                            let .Some(n) = all_u64(t[at..e]) else { return c.pass(b"options") }
+                            let .Some(n) = given_u64(t[at..e]) else { return c.pass(b"options") }
                             if n == 0 || n > 4194304 || l.pids.len() >= 20 { return c.pass(b"options") }
                             let known = false
                             for x in l.pids { if x == n { known = true } }
@@ -124,7 +124,7 @@ pub fn top(mut c: Ctx) -> bool needs { Sys, Kids } {
                         if t[0] == '!' { l.not_user = true; t = t[1..] }
                         // The original reads this as octal.
                         if t.len() > 1 && t[0] == '0' { return c.pass(b"a number with a zero in front") }
-                        if all_u64(t) is .Some(n) { if n >= 0xffff_ffff { return c.pass(b"options") }; l.user = n.to_u32() } else {
+                        if given_u64(t) is .Some(n) { if n >= 0xffff_ffff { return c.pass(b"options") }; l.user = n.to_u32() } else {
                             let .Some(n) = names.number(t) else { return c.pass(b"a user that isn't in /etc/passwd") }
                             l.user = n
                         }
@@ -138,7 +138,7 @@ pub fn top(mut c: Ctx) -> bool needs { Sys, Kids } {
                 let v = std.bytes.Bytes.new()
                 if value is .Some(x) { v = x.clone(); value = .None } else if k < letters.len() { v = own(letters.view_of()[k..]); k = letters.len() } else if i < c.words.len() && is_digit(first_of(c.words[i])) { v = own(c.words[i]); i += 1 }
                 if v.len() == 0 { full = true; continue }
-                let .Some(n) = all_u64(v) else { return c.pass(b"options") }
+                let .Some(n) = given_u64(v) else { return c.pass(b"options") }
                 if n < 3 || n > 512 { return c.pass(b"options") }
                 l.width = n
                 env_width = false
