@@ -11,7 +11,7 @@ Fastest in 28 of 34 tests, tied in 3, behind in 3. Two of those are BusyBox's `p
 ## Build
 
 ```sh
-./build.sh                        # needs Blood 0.0.20, clang 16 or newer, lld and musl-tools
+./build.sh                        # needs Blood 0.0.22, clang 16 or newer, lld and musl-tools
 ./bproc ps aux
 ln -s "$PWD/bproc" ~/bin/ps       # or start it through a link with the tool's name
 ```
