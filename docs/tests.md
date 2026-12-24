@@ -20,6 +20,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 | `test/fuzz.py pgrep`, random patterns | no difference in 11,061 |
 | `test/fuzz.py ps`, random options | 4 kinds of difference in more than 240,000 calls, all fixed or handed over; none in the 15,275 since the last fix |
 | `test/fuzz.py numbers`: every option and variable that takes a number, with 25 to 38 spellings of it each: by eights and sixteens, with signs, blanks and letters, empty, and past 32 and 64 bits | no difference in 4,156. Only a plain number without a zero in front is answered here |
+| `test/crowd.sh`, its last part: nine calls with 12 limits on memory each (`ulimit -v`, 1.3 to 12 MB), among 600 and 3,000 processes | the right answer every time, or the original's with the same limit |
 | `test/kills.py`: real signals to made-up processes, 230 fixed calls and random ones, with signals in every place and spelling, in five languages and with command lines past 128 KiB | the same processes got the same signal in all 1,338 calls of the last run |
 | `test/chars.py`: every character there is, in command lines, as `ps` and `pgrep` print it, in C and C.UTF-8 | no difference in 1,112,063 characters |
 | `test/cut.py`: where a command line past 128 KiB is cut, in `pgrep` | 640 of 640 |

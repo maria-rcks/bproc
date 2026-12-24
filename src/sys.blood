@@ -6,7 +6,7 @@ pub shareable extern service Sys {
     fn sys_read(fd: i32, mut buf: [u8]) -> i64 = "read";
     fn sys_seek(fd: i32, off: i64, whence: i32) -> i64 = "lseek";
     fn sys_pread(fd: i32, mut buf: [u8], at: i64) -> i64 = "pread";
-    fn sys_write(fd: i32, buf: [u8]) -> i64 = "write";
+    fn sys_write(fd: i32, buf: [u8]) -> i64 = "bproc_write";
     fn sys_openat(dir: i32, @ptr path: [u8], flags: i32, ...mode: u32) -> i32 = "openat";
     fn sys_close(fd: i32) -> i32 = "close";
     fn sys_getdents(fd: i32, mut buf: [u8]) -> i64 = "getdents";
@@ -31,7 +31,7 @@ pub shareable extern service Sys {
     fn sys_take(@ptr mut dst: [u8], src: std.ffi.Ptr<u8>, n: u64) -> u64 = "memmove";
     /// With a count of zero this copies nothing and returns `dst`, the address C sees.
     fn sys_addr(@ptr mut dst: [u8], @ptr src: [u8], n: u64) -> u64 = "memmove";
-    fn sys_kill(pid: i32, sig: i32) -> i32 = "kill";
+    fn sys_kill(pid: i32, sig: i32) -> i32 = "bproc_kill";
     fn sys_getpid() -> i32 = "getpid";
     fn sys_geteuid() -> u32 = "geteuid";
     fn sys_getuid() -> u32 = "getuid";

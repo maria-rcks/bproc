@@ -6,14 +6,14 @@
 namespace bproc
 
 pub extern service Mounts {
-    fn old_mount(@ptr from: [u8], @ptr to: [u8], @ptr kind: Option<[u8]>, flags: u64, @ptr data: Option<[u8]>) -> i32 = "mount";
-    fn old_umount(@ptr to: [u8], flags: i32) -> i32 = "umount2";
-    fn new_open(nr: i64, ...@ptr kind: [u8], flags: u64) -> i64 = "syscall";
-    fn new_config(nr: i64, ...fd: i64, command: u64, @ptr key: Option<[u8]>, @ptr value: Option<[u8]>, extra: u64) -> i64 = "syscall";
-    fn new_mount(nr: i64, ...fd: i64, flags: u64, attributes: u64) -> i64 = "syscall";
-    fn new_move(nr: i64, ...from: i64, @ptr from_path: [u8], to: i64, @ptr to_path: [u8], flags: u64) -> i64 = "syscall";
-    fn new_tree(nr: i64, ...at: i64, @ptr path: [u8], flags: u64) -> i64 = "syscall";
-    fn new_attributes(nr: i64, ...fd: i64, @ptr path: [u8], flags: u64, @ptr what: [u64], size: u64) -> i64 = "syscall";
+    fn old_mount(@ptr from: [u8], @ptr to: [u8], @ptr kind: Option<[u8]>, flags: u64, @ptr data: Option<[u8]>) -> i32 = "bproc_mount";
+    fn old_umount(@ptr to: [u8], flags: i32) -> i32 = "bproc_umount";
+    fn new_open(nr: i64, ...@ptr kind: [u8], flags: u64) -> i64 = "bproc_syscall";
+    fn new_config(nr: i64, ...fd: i64, command: u64, @ptr key: Option<[u8]>, @ptr value: Option<[u8]>, extra: u64) -> i64 = "bproc_syscall";
+    fn new_mount(nr: i64, ...fd: i64, flags: u64, attributes: u64) -> i64 = "bproc_syscall";
+    fn new_move(nr: i64, ...from: i64, @ptr from_path: [u8], to: i64, @ptr to_path: [u8], flags: u64) -> i64 = "bproc_syscall";
+    fn new_tree(nr: i64, ...at: i64, @ptr path: [u8], flags: u64) -> i64 = "bproc_syscall";
+    fn new_attributes(nr: i64, ...fd: i64, @ptr path: [u8], flags: u64, @ptr what: [u64], size: u64) -> i64 = "bproc_syscall";
     fn cwd(mut buf: [u8]) -> u64 = "getcwd";
 }
 

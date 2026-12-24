@@ -258,6 +258,33 @@ void bproc_hand_over(const char *tool, char **argv, const char *self) {
   for (int i = find(tool, self, 0, path); i >= 0; i = find(tool, self, i + 1, path)) call3(59, path, argv, environ);
 }
 
+/* What an answer without memory for it comes to. Nothing here may ask for any. While nothing was printed and nothing
+   changed, the original can still do the whole call; `begun` says otherwise. */
+__attribute__((noreturn)) void bproc_without_memory(int begun) {
+  static const char why[] = ": to the original: memory ran out\n", no[] = ": out of memory\n";
+  /* The words stand before the environment, and their number before them. To keep the place from the start on would
+     cost every call a page. */
+  ul *aux = (ul *)environ, *sp = aux - 2, words = 0;
+  while (*sp != words) { sp--; words++; }
+  char **argv = (char **)(sp + 1);
+  while (*aux) aux++;
+  const char *self = "";
+  for (aux++; aux[0]; aux += 2) if (aux[0] == 31) self = (const char *)aux[1];
+  /* As in src/main.blood: what it was called, then the path that was run. */
+  const char *tool = sp[0] ? base(argv[0]) : "";
+  if (!is_tool(tool) && is_tool(base(self))) tool = base(self);
+  if (!is_tool(tool) && sp[0] > 1) tool = base(*++argv);
+  long n = 0;
+  while (tool[n]) n++;
+  if (!begun) {
+    if (bproc_env_has("BPROC_WHY=")) { call3(1, (void *)2, tool, (void *)n); call3(1, (void *)2, why, (void *)(sizeof why - 1)); }
+    bproc_hand_over(tool, argv, self);
+  }
+  call3(1, (void *)2, tool, (void *)n);
+  call3(1, (void *)2, no, (void *)(sizeof no - 1));
+  for (;;) call3(231, (void *)(begun ? 1L : 127L), 0, 0);
+}
+
 /* sp: argc, argv..., 0, envp..., 0, auxv... */
 __attribute__((used)) void kit_gate(ul *sp) {
   if (fast_enough()) return;

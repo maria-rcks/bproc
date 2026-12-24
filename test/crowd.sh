@@ -4,7 +4,7 @@
 # nobody may see that in the answer.
 set -u
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT; chmod 755 "$w"; bad=0; n=0
-for t in ps pgrep pkill ss lsof; do ln -s "$(realpath "$1")" "$w/$t"; done
+for t in ps pgrep pkill ss lsof top; do ln -s "$(realpath "$1")" "$w/$t"; done
 # Without the lines of this test, whose processes are others each time.
 others() { grep -vE "crowd.sh|crowd.py|$w| (bash|ps|grep|cut|cat|tail|head|sort|docker|sh|pgrep)( |\$)" | cut -c1-300; }
 same() { n=$((n+1)); for try in 1 2 3; do "$@" 2>&1 | others > "$w/a"; t=$1; shift; "$w/$t" "$@" 2>&1 | others > "$w/b"; set -- "$t" "$@"; cmp -s "$w/a" "$w/b" && return; done; bad=$((bad+1)); echo "DIFFERENT: $*"; diff "$w/a" "$w/b" | head -4; }
@@ -21,4 +21,11 @@ n=$((n+1)); s=$("$w/ps" -eo stat,nlwp,args | grep "$w/ps" | head -1); case $s in
 # Also for a parent that doesn't care about children.
 n=$((n+1)); for try in 1 2 3; do (trap '' CHLD; "$w/ps" -eo pid,args | others) > "$w/a"; "$w/ps" -eo pid,args | others > "$w/b"; cmp -s "$w/a" "$w/b" && break; done
 cmp -s "$w/a" "$w/b" || { bad=$((bad+1)); echo "different when children are ignored"; diff "$w/a" "$w/b" | head -4; }
+# Little memory: the right answer, or what the original does with as much.
+for c in "ps aux" "ps -eo pid,args" "ps axf" "pgrep -f id" "pgrep -af conf" "pkill -0 -c -f id" "ss -tan" "lsof -nP -i" "top -b -n1 -p 1"; do for v in 1300 1500 1800 2100 2500 3000 3500 4000 5000 6000 8000 12000; do
+  n=$((n+1)); set -- $c; t=$1; shift; for try in 1 2 3; do
+    "$t" "$@" 2>&1 | others | grep -v "^top\|^%Cpu\|^MiB" > "$w/a"; (ulimit -v $v; exec "$w/$t" "$@") > "$w/raw" 2>&1; s=$?; others < "$w/raw" | grep -v "^top\|^%Cpu\|^MiB" > "$w/b"; [ $s = 0 ] && cmp -s "$w/a" "$w/b" && break
+    (ulimit -v $v; exec -a "$w/$t" "$(command -v "$t")" "$@") > "$w/c" 2>&1; [ $s = $? ] && cmp -s "$w/raw" "$w/c" && break; false; done || { bad=$((bad+1)); echo "DIFFERENT with $v KB: $c: exit $s, $(head -c 200 "$w/raw")"; }; done; done
+# Nobody there to ask.
+n=$((n+1)); s=$(unshare -m sh -c "mount --bind $w/ps /usr/bin/ps; ulimit -v 1500; $w/ps -ef 2>&1; echo \$?" | paste -sd' '); [ "$s" = "ps: out of memory 127" ] || { bad=$((bad+1)); echo "alone without memory: $s"; }
 echo "$((n-bad)) of $n right"; [ $bad = 0 ]

@@ -5,9 +5,18 @@
    freed are kept by size and taken again. Those from 128 KiB on are the kernel's, and go back at once. */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
 #include <stdint.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/mount.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+void bproc_rest(void);
+_Noreturn void bproc_without_memory(int begun);
 
 #define HEADER 16
 #define LARGE ((size_t)1 << 17)
@@ -18,8 +27,10 @@
 struct head { size_t size, moved; };
 struct item { struct item *next; };
 
-static struct item *kept[64];
-static _Alignas(16) char first[40960];
+/* In this order: the lists lie in a page with other data then, and not in one of their own behind the blocks. */
+static struct { struct item *kept[64]; _Alignas(16) char first[40960]; } own;
+#define kept own.kept
+#define first own.first
 static char *at = first, *end = first + sizeof first;
 
 static struct head *head_of(void *p) { return (struct head *)((char *)p - HEADER); }
@@ -69,6 +80,37 @@ static void *take(size_t n, int *used) {
   at += size + HEADER;
   h->size = size;
   return h + 1;
+}
+
+/* What prints or changes something goes through here. After that the original can't take over any more.
+   These two stand with the data that every call writes to, or they would cost each one a page of their own. */
+static __attribute__((section(".data"))) int begun = 0, copy = 0;
+static int kids[16], kid_count;
+long bproc_write(int fd, const void *d, size_t n) { if (fd == 1 || fd == 2) begun = 1; return write(fd, d, n); }
+int bproc_kill(int pid, int sig) { begun = 1; return kill(pid, sig); }
+int bproc_mount(const char *a, const char *b, const char *kind, unsigned long flags, const void *data) { begun = 1; return mount(a, b, kind, flags, data); }
+int bproc_umount(const char *at, int flags) { begun = 1; return umount2(at, flags); }
+long bproc_syscall(long n, long a, long b, long c, long d, long e) { begun = 1; return syscall(n, a, b, c, d, e); }
+int bproc_fork(void) {
+  int pid = fork();
+  if (pid == 0) copy = 1;
+  if (pid > 0 && kid_count < 16) kids[kid_count++] = pid;
+  return pid;
+}
+
+/* The runtime calls this when it gets no memory. Its own version, which build.sh takes out, ends the program with a
+   status that means nothing to who asked. A copy of the program just ends: the first one sees that its part is
+   missing. That one lets its copies and helpers go, or they would show up as children of the original. */
+_Noreturn void __blood_trap_arena_out_of_memory(void *site) {
+  (void)site;
+  if (copy) _exit(1);
+  bproc_rest();
+  /* With nobody at the other end of their pipes the copies end by themselves. */
+  if (kid_count) for (int fd = 3; fd < 256; fd++) if (fcntl(fd, F_GETFD) == FD_CLOEXEC) close(fd);
+  for (int i = 0; i < kid_count; i++) while (waitpid(kids[i], 0, 0) < 0 && errno == EINTR) {}
+  /* Finding the original takes a little room. Nothing on the heap is needed any more. */
+  if (end != first + sizeof first) munmap(end - PIECE, PIECE);
+  bproc_without_memory(begun);
 }
 
 void *malloc(size_t n) { int used; return take(n, &used); }

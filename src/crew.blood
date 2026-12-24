@@ -7,7 +7,7 @@
 namespace bproc
 
 pub extern service Kids {
-    fn kid_fork() -> i32 = "fork";
+    fn kid_fork() -> i32 = "bproc_fork";
     fn kid_wait(pid: i32, status: u64, flags: i32) -> i32 = "waitpid";
     fn kid_pipe(@ptr mut ends: [i32], flags: i32) -> i32 = "pipe2";
     fn kid_cpus(pid: i32, size: u64, @ptr mut set: [u8]) -> i32 = "sched_getaffinity";
