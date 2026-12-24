@@ -9,6 +9,14 @@ static long call3(long n, const void *a, const void *b, const void *c) {
   return r;
 }
 
+/* Zeroed memory from the kernel, or 0. */
+static void *fresh(long size) {
+  register long flags __asm__("r10") = 0x22, fd __asm__("r8") = -1, at __asm__("r9") = 0;
+  long r;
+  __asm__ volatile("syscall" : "=a"(r) : "a"(9L), "D"(0L), "S"(size), "d"(3L), "r"(flags), "r"(fd), "r"(at) : "rcx", "r11", "memory");
+  return r < 0 && r > -4096 ? 0 : (void *)r;
+}
+
 static void cpuid(unsigned leaf, unsigned *b, unsigned *c) {
   unsigned a = leaf, d;
   *c = 0;
@@ -86,7 +94,7 @@ static const char *home(void) {
 /* Whether a script leads to a Blood tool: by the program in its first line, by a path to one, also from `$HOME`
    or `~`, or by a call `bproc NAME` behind any path. Comments don't count. */
 static int script_for_us(const char *h, long n) {
-  static char other[1024];
+  char other[1024];
   char word[512];
   long first = 2;
   while (first < n && h[first] != '\n') first++;
@@ -178,8 +186,11 @@ static int one_of_us(const char *h, long n) {
 
    A script that calls the tool by its name calls itself, with or without us. That is its own affair. */
 static int find(const char *tool, const char *self, int from, char *path) {
-  /* The mark is at the start. A script is read whole, up to this size. */
-  static char h[65536];
+  /* The mark is at the start. A script is read whole, up to this size. As a block of the kernel's and not as part
+     of the program's data, it costs the calls nothing that never come here. */
+  enum { WHOLE = 65536 };
+  char *h = fresh(WHOLE);
+  if (!h) return -1;
   struct file me = {0, 0}, at[PLACES];
   long size = 0;
   int mine = PLACES, all = 0;
@@ -202,7 +213,7 @@ static int find(const char *tool, const char *self, int from, char *path) {
     candidate(i, tool, path);
     long n = head_of(path, h, 1024);
     if (one_of_us(h, n)) continue;
-    if (n > 2 && h[0] == '#' && h[1] == '!' && script_for_us(h, head_of(path, h, sizeof h))) continue;
+    if (n > 2 && h[0] == '#' && h[1] == '!' && script_for_us(h, head_of(path, h, WHOLE))) continue;
     /* Two copies that hide what they are could start each other. So when this file is such a one, there is no
        way back to one before it. */
     if (hidden && i < mine && mine < PLACES && (n < 0 || holds(h, n, "UPX!", 4))) continue;
@@ -214,7 +225,7 @@ static int find(const char *tool, const char *self, int from, char *path) {
 /* Whether anything called `tool` is there that isn't surely one of us: also a script that names us, and a file
    that can't be read or run. What bproc only does on a system without an original is not for such a one. */
 int bproc_has_original(const char *tool, const char *self) {
-  static char h[1024];
+  char h[1024];
   char path[LONG];
   struct file me = {0, 0}, it;
   long size = 0;

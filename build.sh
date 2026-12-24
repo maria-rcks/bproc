@@ -15,13 +15,21 @@ sed -i '/^@llvm.global_ctors = /d' "$w"/ir/*.ll
 # it settled as BLOOD_RT_NOCACHE=1 would leave it (0x80000000 | 0x20000000), so blocks are malloc's.
 grep -q '^@__blood_rt_tls = .*{ i64 4294967296, ' "$w"/ir/*-rt.ll || { echo "the runtime's thread state moved; check build.sh" >&2; exit 1; }
 sed -i '/^@__blood_rt_tls = /s/{ i64 4294967296, /{ i64 6979321856, /' "$w"/ir/*-rt.ll
+# There are no threads here, so what the runtime keeps per thread is ordinary data. That saves the C library
+# from mapping a block for it at each start.
+sed -i 's/ thread_local(initialexec) / /; s/call ptr @llvm.threadlocal.address.p0(ptr \(@[A-Za-z0-9_.]*\))/getelementptr i8, ptr \1, i64 0/; /^declare ptr @llvm.threadlocal.address/d' "$w"/ir/*.ll
+! grep -q 'thread_local\|@llvm.threadlocal' "$w"/ir/*.ll || { echo "the runtime's thread state is written in a new way; check build.sh" >&2; exit 1; }
 mkdir "$w/o"
 ls "$w"/ir/*.ll | xargs -P "$(nproc)" -I{} sh -c 'clang -c '"$cflags"' -flto=full "$1" -o "$2/$(basename "$1").o"' _ {} "$w/o"
 # Runs first, and hands over to the original on a processor without AVX2.
 clang -c -O2 -march=x86-64 -mno-sse -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-jump-tables build/start.c -o "$w/o/start.o"
+clang -c -O2 -march=x86-64-v3 -fno-builtin -fno-stack-protector -fno-pic -flto=full build/heap.c -o "$w/o/heap.o"
+# What the usual calls run comes first and close together, as build/order.txt lists it: a start then needs few
+# pages of the program. The compiler ends names with a sum, so each is looked up. An old list only costs time.
+grep -hoE '^define[^@]*@"?[^"(]+' "$w"/ir/*.ll | sed 's/.*@"\?//' | awk 'NR == FNR { n = $0; sub(/\$[0-9a-f]+$/, "", n); full[n] = $0; next } { print ($0 in full ? full[$0] : $0) }' - build/order.txt > "$w/order"
 m=${MUSL:-/usr/lib/x86_64-linux-musl}
 clang -O2 -march=x86-64-v3 -flto=full -fuse-ld=lld -static -nostdlib -Wl,--gc-sections -Wl,-O2 -Wl,-s -Wl,--build-id=none \
-  -Wl,-z,norelro -Wl,-z,noseparate-code -Wl,-e,kit_start "$m/crt1.o" "$m/crti.o" "$w"/o/*.o "$m/libc.a" "$(clang --print-libgcc-file-name)" "$m/crtn.o" -o "$w/bproc"
+  -Wl,--symbol-ordering-file="$w/order" -Wl,--no-warn-symbol-ordering -Wl,-z,norelro -Wl,-z,noseparate-code -Wl,-e,kit_start "$m/crt1.o" "$w"/o/*.o "$m/libc.a" "$(clang --print-libgcc-file-name)" -o "$w/bproc"
 # Both lists of names have to be the same.
 [ "$(grep -o '" ps ss [^"]*"' build/start.c)" = "$(grep -o '" ps ss [^"]*"' src/main.blood)" ] || { echo "build/start.c and src/main.blood name different tools" >&2; exit 1; }
 # Our tools know themselves and each other by the note in build/start.c. Without it, two of them could start
