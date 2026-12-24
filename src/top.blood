@@ -675,7 +675,7 @@ priv fn Look.table(l: Look, mut out: std.bytes.Bytes, rows: Vec<Row>, text: std.
         out.push_bytes(t)
         out.push_byte('\n')
     }
-    if names.missed && foreign_names() { return false }
+    if names.unsure() { return false }
     true
 }
 

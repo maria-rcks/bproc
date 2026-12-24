@@ -937,3 +937,27 @@ ps x 1,130
 ps -eo pid,args --sort=args,pid
 LIBPROC_HIDE_KERNEL= ps -eo pid,args
 TZDIR=/tmp ps -eo pid,lstart
+ps -u zed -o pid,args
+ps -U zed -o pid,user
+ps -G zed -o pid,group
+ps -u zep -o pid,args
+ps -U zep -o pid,user
+ps -G zep -o pid,group
+ps -u zid -o pid,args
+ps -U zid -o pid,user
+ps -G zid -o pid,group
+ps -u zog -o pid,args
+ps -U zog -o pid,user
+ps -G zog -o pid,group
+ps -u zag -o pid,args
+ps -U zag -o pid,user
+ps -G zag -o pid,group
+ps -u zug -o pid,args
+ps -U zug -o pid,user
+ps -G zug -o pid,group
+ps -u zap -o pid,args
+ps -U zap -o pid,user
+ps -G zap -o pid,group
+ps -u zol -o pid,args
+ps -U zol -o pid,user
+ps -G zol -o pid,group

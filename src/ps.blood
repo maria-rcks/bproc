@@ -70,7 +70,7 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
     let any = p.part(pids, w.from(w.me), w.from(w.me + 1), need, keep, ahead, mut rows, mut text, mut all)
     if w.is_copy() {
         if keep { pack(mut rows, all, text) }
-        w.hand_in(mut rows, (if any { 1 } else { 0 }) | (if p.unsure { 2 } else { 0 }) | (if p.users.missed || p.groups.missed { 4 } else { 0 }))
+        w.hand_in(mut rows, (if any { 1 } else { 0 }) | (if p.unsure { 2 } else { 0 }) | (if p.users.missed || p.groups.missed { 4 } else { 0 }) | (if p.users.doubt || p.groups.doubt { 8 } else { 0 }))
     }
     if w.parts > 1 {
         // The other parts, in their order. Nothing is printed before all of them are there.
@@ -90,6 +90,7 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
                 if code & 1 != 0 { any = true }
                 if code & 2 != 0 { p.unsure = true }
                 if code & 4 != 0 { p.users.missed = true }
+                if code & 8 != 0 { p.users.doubt = true }
                 if keep { unpack(buf, mut all, mut text) } else { rows.push_bytes(buf) }
                 continue
             }
@@ -104,9 +105,7 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
         if p.ask.forest != 0 { p.tree(mut c.out, all, order, text) } else { for k in order { p.row(mut c.out, all[k], text, b"") } }
         if p.unsure { return ps_give_up(mut c, p) }
     }
-    if p.users.missed || p.groups.missed {
-        if !c.wrote && foreign_names() { c.out.clear(); return c.pass(b"a user from outside /etc/passwd") }
-    }
+    if !c.wrote && (p.users.unsure() || p.groups.unsure()) { c.out.clear(); return c.pass(b"a user from outside /etc/passwd, or a line there that isn't plain") }
     if !any && !p.dir.alive() { c.out.clear(); return c.pass(b"/proc can't be read") }
     c.status = if any { 0 } else { 1 }
     true

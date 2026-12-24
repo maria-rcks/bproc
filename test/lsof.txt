@@ -805,3 +805,5 @@ lsof -nP /tmp/zoo/fifo
 lsof -t /tmp/zoo/flocked
 LSOFDEVCACHE=/nope lsof -nP -i
 HOSTALIASES=/nope lsof -P -iTCP
+lsof -a -u zed -d cwd
+lsof -a -u zol -d cwd

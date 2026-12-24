@@ -244,7 +244,7 @@ pub fn Lsof.show(a: Lsof, mut c: Ctx, mut files: Vec<Open>, mut owners: Vec<Owne
     if a.terse {
         for o in owners { c.out.push_u64(o.pid); c.out.push_byte('\n') }
     } else if a.fields.len() > 0 { a.put_fields(mut c, files, owners, text, mut logins) } else if files.len() > 0 { a.put_lines(mut c, files, owners, text, mut logins) }
-    if logins.missed { c.out.clear(); return c.pass(b"a user without a name") }
+    if logins.missed || logins.doubt { c.out.clear(); return c.pass(b"a user without a name") }
     true
 }
 

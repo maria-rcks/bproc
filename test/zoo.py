@@ -225,6 +225,11 @@ def main():
         keep.append(socket.socket())
     child(bound)
     # Too long for `ps`, which hands over then, so most labs do without it.
+    # Lines that no C library takes for a user or a group, or that name one in a way of their own.
+    if "zed:" not in open("/etc/passwd").read():
+        open("/etc/passwd", "a").write("zed:x:1000\nzep:x:1000:\n zid:x:1000:1000::/:/bin/sh\nzog:x:1000:1000::/:/bin/sh:more\nzag:x: 1000:1000::/:/bin/sh\nzug:x:01000:1000::/:/bin/sh\n+zap:x:1000:1000::/:/bin/sh\nzen:x::\nzol:x:1000:1000::/:/bin/sh\nzol:x:33:33::/:/bin/sh\n")
+        open("/etc/group", "a").write("zed:x\nzep:x:1000\nzog:x:1000::\n+zap:x:1000:\nzol:x:1000:\n zid:x:1000:\n")
+    if "long" in sys.argv: child(none, sleep("x" * 100000, "y" * 31069 + " tail"), "/tmp/zoo-wait")
     if "long" in sys.argv: child(none, sleep("app", "y" * 70000, "z" * 70000, "NEEDLE"), "/tmp/zoo-wait")
     for n in ("(sd-pam)", "a(b)c", "a)b", "((x))"): child(lambda n=n: name(n.encode()))
     def rare():

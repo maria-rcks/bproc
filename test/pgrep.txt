@@ -1480,3 +1480,57 @@ LIBPROC_HIDE_KERNEL=1 pgrep -P 2
 TZDIR=/tmp pgrep zoo
 TZDIR=/tmp pkill -0 -e zoo
 TZDIR=/tmp pgrep -P 2
+pgrep -u zed
+pgrep -U zed -l
+pgrep -G zed
+pkill -0 -e -u zed
+pkill -0 -G zed zoo
+pgrep -u zep
+pgrep -U zep -l
+pgrep -G zep
+pkill -0 -e -u zep
+pkill -0 -G zep zoo
+pgrep -u zid
+pgrep -U zid -l
+pgrep -G zid
+pkill -0 -e -u zid
+pkill -0 -G zid zoo
+pgrep -u zog
+pgrep -U zog -l
+pgrep -G zog
+pkill -0 -e -u zog
+pkill -0 -G zog zoo
+pgrep -u zag
+pgrep -U zag -l
+pgrep -G zag
+pkill -0 -e -u zag
+pkill -0 -G zag zoo
+pgrep -u zug
+pgrep -U zug -l
+pgrep -G zug
+pkill -0 -e -u zug
+pkill -0 -G zug zoo
+pgrep -u zap
+pgrep -U zap -l
+pgrep -G zap
+pkill -0 -e -u zap
+pkill -0 -G zap zoo
+pgrep -u +zap
+pgrep -U +zap -l
+pgrep -G +zap
+pkill -0 -e -u +zap
+pkill -0 -G +zap zoo
+pgrep -u zen
+pgrep -U zen -l
+pgrep -G zen
+pkill -0 -e -u zen
+pkill -0 -G zen zoo
+pgrep -u zol
+pgrep -U zol -l
+pgrep -G zol
+pkill -0 -e -u zol
+pkill -0 -G zol zoo
+pgrep -U nosuch -l
+pgrep -G nosuch
+pkill -0 -e -u nosuch
+pkill -0 -G nosuch zoo

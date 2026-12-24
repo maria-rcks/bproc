@@ -109,7 +109,7 @@ priv fn unknown_name(name: [u8], group: bool) -> bool needs { Sys } {
     if name.len() == 0 || !is_letter(name[0]) { return false }
     for b in name { if !is_letter(b) && !is_digit(b) && b != '-' { return false } }
     let n = Names.new(group)
-    n.number(name) is .None && !foreign_names()
+    n.number(name) is .None && !n.doubt && !foreign_names()
 }
 
 /// Why a pattern can't be one, for the plainest faults only.
