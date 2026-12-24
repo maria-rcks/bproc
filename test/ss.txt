@@ -837,3 +837,7 @@ TCPDIAG_FILE=/nope ss -uan
 PROC_NET_TCP= ss -tan
 PROC_NET_TCP= ss -ltnp
 PROC_NET_TCP= ss -uan
+COLUMNS=050 ss -tan
+COLUMNS=0x40 ss -tan
+COLUMNS= ss -tan
+COLUMNS=+90 ss -ltn

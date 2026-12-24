@@ -961,3 +961,31 @@ ps -G zap -o pid,group
 ps -u zol -o pid,args
 ps -U zol -o pid,user
 ps -G zol -o pid,group
+COLUMNS=+50 ps -eo pid,args
+COLUMNS=+50 ps -ef
+COLUMNS=' 50' ps -eo pid,args
+COLUMNS=' 50' ps -ef
+COLUMNS=050 ps -eo pid,args
+COLUMNS=050 ps -ef
+COLUMNS=0x40 ps -eo pid,args
+COLUMNS=0x40 ps -ef
+COLUMNS='50 ' ps -eo pid,args
+COLUMNS='50 ' ps -ef
+COLUMNS=-5 ps -eo pid,args
+COLUMNS=-5 ps -ef
+COLUMNS= ps -eo pid,args
+COLUMNS= ps -ef
+COLUMNS=0 ps -eo pid,args
+COLUMNS=0 ps -ef
+COLUMNS=9 ps -eo pid,args
+COLUMNS=9 ps -ef
+COLUMNS=10000 ps -eo pid,args
+COLUMNS=10000 ps -ef
+COLUMNS=5e1 ps -eo pid,args
+COLUMNS=5e1 ps -ef
+COLUMNS=x ps -eo pid,args
+COLUMNS=x ps -ef
+COLUMNS=00 ps -eo pid,args
+COLUMNS=00 ps -ef
+COLUMNS=50 ps -eo pid,args
+COLUMNS=50 ps -ef

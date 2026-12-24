@@ -84,7 +84,8 @@ pub fn ss(mut c: Ctx) -> bool needs { Sys, Kids } {
     let screen: u64 = 0
     if env_get("COLUMNS\0") is .Some(v) && v.len() > 0 {
         let .Some(n) = all_u64(v) else { return c.pass(b"an odd number in COLUMNS") }
-        if n > 9999 { return c.pass(b"an odd number in COLUMNS") }
+        // `050` may count by eights there.
+        if n > 9999 || v.view_of()[0] == '0' { return c.pass(b"an odd number in COLUMNS") }
         screen = n
     }
 
