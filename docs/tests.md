@@ -31,7 +31,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 | `test/edges.py`: pipes nobody reads, a full disk, few open files, threads instead of processes | no difference in 279 calls, 154 of them answered here |
 | `test/handover.py`: the original as a program, a wrapper, packed or unreadable; copies, links and scripts of bproc in its place; wrappers that call themselves, compared with a system without bproc; calls inside each other up to 260 deep | 298 of 298, with musl and with blibc |
 | `test/old-cpu.sh`: a processor without AVX2, where the originals run | 10 of 10 |
-| `ps` and `pgrep` where no helper and no copy can be made: a user at `ulimit -u 1`, a full `pids` cgroup, `clone` and `memfd_create` refused by seccomp, the first and the last also with `ss -ltnp`, each with 90 and 1,000 processes | no difference, and nothing on standard error |
+| `ps` and `pgrep` where no helper and no copy can be made: a user at `ulimit -u 1`, a full `pids` cgroup, `clone` and `pipe2` refused by seccomp, the first and the last also with `ss -ltnp`, each with 90 and 1,000 processes | no difference, and nothing on standard error |
 | `ps` with helpers that are killed at work, 200 processes | complete in all 15 calls, in 4 to 19 ms |
 
 Whenever a call differs, the tests keep it with both outputs and what `/proc` said. With an ordinary user `lsof` hands over most lists.

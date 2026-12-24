@@ -105,7 +105,7 @@ blood$bproc_bproc.numbers_in
 blood$bproc_bproc.write_all
 fork
 lseek
-memfd_create
+pipe2
 sched_getaffinity
 waitpid
 blood$bproc_bproc.original

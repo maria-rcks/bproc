@@ -7,7 +7,7 @@ Package {
         symbols: [
             "read", "write", "open", "openat", "close", "getdents", "ioctl", "fcntl", "execv", "execve", "memmove", "_exit",
             "getenv", "getauxval", "strlen", "kill", "getpid", "getppid", "geteuid", "getuid", "getpgid", "getsid", "clock_gettime", "localtime_r",
-            "readlinkat", "fstatat", "stat", "access", "socket", "sendto", "recv", "bind", "syscall", "__errno_location", "nanosleep", "fork", "waitpid", "memfd_create", "sched_getaffinity", "lseek", "pread", "getrlimit", "bproc_has_original", "bproc_hand_over", "bproc_env_has", "bproc_read_all", "bproc_taken", "bproc_rest", "signal", "mount", "umount2", "getcwd", "getxattr",
+            "readlinkat", "fstatat", "stat", "access", "socket", "sendto", "recv", "bind", "syscall", "__errno_location", "nanosleep", "fork", "waitpid", "pipe2", "sched_getaffinity", "lseek", "pread", "getrlimit", "bproc_has_original", "bproc_hand_over", "bproc_env_has", "bproc_read_all", "bproc_taken", "bproc_rest", "signal", "mount", "umount2", "getcwd", "getxattr",
         ]
     }
 }
