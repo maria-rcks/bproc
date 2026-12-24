@@ -12,8 +12,9 @@ pub shareable extern service Sys {
     fn sys_getdents(fd: i32, mut buf: [u8]) -> i64 = "getdents";
     fn sys_ioctl(fd: i32, op: u64, ...@ptr mut arg: [u8]) -> i32 = "ioctl";
     fn sys_fd_flags(fd: i32, op: i32) -> i32 = "fcntl";
-    /// Both in build/start.c. The second returns only when there is no original.
+    /// Three in build/start.c. The last returns only when there is no original.
     fn sys_has_original(@ptr tool: [u8], @ptr own: [u8]) -> i32 = "bproc_has_original";
+    fn sys_env_has(@ptr beginnings: [u8]) -> i32 = "bproc_env_has";
     fn sys_hand_over(@ptr tool: [u8], @ptr argv: [u64], @ptr own: [u8]) = "bproc_hand_over";
     /// The three in build/hands.c, which reads the files of many processes at the same time.
     fn sys_read_all(dir: i32, @ptr pids: [u64], count: u64, need: i32, me: u64, hands: i32) -> i32 = "bproc_read_all";

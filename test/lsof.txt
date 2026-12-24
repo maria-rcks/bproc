@@ -803,3 +803,5 @@ lsof -nP /tmp/zoo/map-part
 lsof -nP /tmp/zoo-here
 lsof -nP /tmp/zoo/fifo
 lsof -t /tmp/zoo/flocked
+LSOFDEVCACHE=/nope lsof -nP -i
+HOSTALIASES=/nope lsof -P -iTCP

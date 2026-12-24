@@ -73,6 +73,19 @@ static int holds(const char *h, long n, const char *text, long size) {
   return 0;
 }
 
+/* Whether the environment has a variable whose name begins with one of `beginnings`, which stand between blanks. */
+int bproc_env_has(const char *beginnings) {
+  for (char **v = environ; v && *v; v++)
+    for (const char *p = beginnings; *p;) {
+      long n = 0, k = 0;
+      while (p[n] && p[n] != ' ') n++;
+      while (k < n && (*v)[k] == p[k]) k++;
+      if (n && k == n) return 1;
+      p += n + (p[n] == ' ');
+    }
+  return 0;
+}
+
 /* The first bytes of a file, or why not. */
 static long head_of(const char *path, char *h, long size) {
   long fd = call3(2, path, (void *)0x80000, 0), n;

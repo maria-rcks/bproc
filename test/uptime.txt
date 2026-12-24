@@ -198,3 +198,5 @@ TZ=UTC0 uptime
 TZ=CET-1CEST uptime
 TZ=Europe/Berlin uptime
 TZ=:Europe/Berlin uptime
+TZDIR=/tmp uptime
+LIBPROC_X=1 uptime

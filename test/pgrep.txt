@@ -1471,3 +1471,12 @@ pgrep -fi -- 'zoo-wait$'
 pkill -0 -e -- '^zoo-'
 pkill -0 -f -- '^zoo-'
 pgrep -fi -- '^zoo-'
+LIBPROC_HIDE_KERNEL= pgrep zoo
+LIBPROC_HIDE_KERNEL= pkill -0 -e zoo
+LIBPROC_HIDE_KERNEL= pgrep -P 2
+LIBPROC_HIDE_KERNEL=1 pgrep zoo
+LIBPROC_HIDE_KERNEL=1 pkill -0 -e zoo
+LIBPROC_HIDE_KERNEL=1 pgrep -P 2
+TZDIR=/tmp pgrep zoo
+TZDIR=/tmp pkill -0 -e zoo
+TZDIR=/tmp pgrep -P 2

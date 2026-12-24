@@ -819,3 +819,21 @@ ss -tan6 'src 127.0.0.1'
 ss -tan6 'not src 127.0.0.1'
 ss -tan6 'dst 0.0.0.0:22'
 ss -tan6 'src 0.0.0.0 or sport = :22'
+PROC_ROOT=/nope ss -tan
+PROC_ROOT=/nope ss -ltnp
+PROC_ROOT=/nope ss -uan
+PROC_NET_TCP=/etc/passwd ss -tan
+PROC_NET_TCP=/etc/passwd ss -ltnp
+PROC_NET_TCP=/etc/passwd ss -uan
+PROC_NET_UDP=/nope ss -tan
+PROC_NET_UDP=/nope ss -ltnp
+PROC_NET_UDP=/nope ss -uan
+PROC_NET_SOCKSTAT=/nope ss -tan
+PROC_NET_SOCKSTAT=/nope ss -ltnp
+PROC_NET_SOCKSTAT=/nope ss -uan
+TCPDIAG_FILE=/nope ss -tan
+TCPDIAG_FILE=/nope ss -ltnp
+TCPDIAG_FILE=/nope ss -uan
+PROC_NET_TCP= ss -tan
+PROC_NET_TCP= ss -ltnp
+PROC_NET_TCP= ss -uan

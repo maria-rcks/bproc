@@ -78,6 +78,8 @@ priv fn run(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     if env_get("POSIXLY_CORRECT\0") is .Some(_) { return c.pass(b"POSIXLY_CORRECT is set") }
     let t = c.tool.clone()
     let n: [u8] = t.view_of()
+    let settings = settings_of(n)
+    if settings.len() > 0 && Sys.sys_env_has(settings) != 0 { return c.pass(b"the environment has settings for the original") }
     if std.bytes.eq(n, b"ss") { return ss(mut c) }
     if std.bytes.eq(n, b"lsof") { return lsof(mut c) }
     if locale(false).foreign { return c.pass(b"another language than English") }
@@ -92,6 +94,17 @@ priv fn run(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     if std.bytes.eq(n, b"uptime") { return uptime(mut c) }
     if std.bytes.eq(n, b"top") { return top(mut c) }
     c.pass(b"this tool isn't written yet")
+}
+
+/// How the variables begin that the original of a tool, or a library it uses, takes as settings: which processes
+/// it hides, or which files it reads instead of those of the system. Found by watching each original ask for
+/// them, in its manual and among the words in its file. Whole families, because nobody knows all of their names.
+priv fn settings_of(tool: [u8]) -> str {
+    if same(tool, b"ss") { return "PROC_ TCPDIAG_ LIBBPF_\0" }
+    if same(tool, b"lsof") { return "LSOF RES_OPTIONS= RESOLV_ LOCALDOMAIN= HOSTALIASES=\0" }
+    if same(tool, b"mount") || same(tool, b"umount") { return "LIBMOUNT_ LIBBLKID_ BLKID_ LOOPDEV_ LIBSMARTCOLS_ ULPATH_ ULPROCFS_ ULSYSFS_\0" }
+    if same(tool, b"kill") { return "" }
+    "LIBPROC_ TZDIR=\0"
 }
 
 /// Whether TZ holds a rule such as `EST5EDT` and no name of a file. The C libraries read some differently.

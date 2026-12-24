@@ -935,3 +935,5 @@ ps +1,130
 ps -1,130
 ps x 1,130
 ps -eo pid,args --sort=args,pid
+LIBPROC_HIDE_KERNEL= ps -eo pid,args
+TZDIR=/tmp ps -eo pid,lstart
