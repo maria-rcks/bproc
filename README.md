@@ -5,8 +5,6 @@
 
 `ps`, `ss`, `lsof`, `free`, `kill`, `pgrep`, `pkill`, `uptime`, `top`, `mount` and `umount` for Linux, written in [Blood](https://blood-lang.org) as one small program. The same output as Debian 13's own; forms it doesn't know go to them.
 
-`lsof` can show a process that only waits for a file lock as its holder. Use the original for locks until that is fixed.
-
 ## How much faster
 
 <picture>
