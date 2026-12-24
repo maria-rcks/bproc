@@ -138,6 +138,8 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
             let .Some(end) = name_end(text, q.comm) else { return c.pass(b"a name with odd brackets") }
             owners.push(Owner { pid, uid: q.euid, name: (q.comm.0, end) })
         }
+        // Also when that was why a process was passed over above.
+        if dir.starved { return c.pass(b"too many open files") }
     }
     // Whatever was asked for and not found makes the call a failure, even with other lines printed. For a
     // process it's enough to be there, with or without a socket.
