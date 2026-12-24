@@ -3,7 +3,8 @@
    usage: turns ROUNDS < COMMANDS      one command per line: NAME<tab>word<tab>word...
    prints: NAME<tab>median us<tab>slowest us<tab>peak memory in KiB<tab>exit status
 
-   Output goes to /dev/null. The order moves on by one each round, so that no command always follows
+   Output goes to /dev/null. Each round has an order of its own, the same ones in every run: what ran just
+   before decides how warm the caches are and how deep the processors sleep, so no command may always follow
    the same one. */
 #define _GNU_SOURCE
 #include <fcntl.h>
@@ -26,8 +27,13 @@ int main(int argc, char **argv) {
   }
   posix_spawn_file_actions_t fa; posix_spawn_file_actions_init(&fa);
   for (int fd = 0; fd < 3; fd++) posix_spawn_file_actions_addopen(&fa, fd, "/dev/null", O_RDWR, 0);
+  int order[64]; unsigned long dice = 88172645463325252ul;
+  for (int i = 0; i < n; i++) order[i] = i;
   for (int r = 0; r < rounds; r++) for (int i = 0; i < n; i++) {
-    int c = (i + r) % n, st; pid_t p; struct timespec a, b; struct rusage u;
+    /* The next one is drawn from those that are left in this round (xorshift). */
+    dice ^= dice << 13; dice ^= dice >> 7; dice ^= dice << 17;
+    int from = i + (int)(dice % (unsigned long)(n - i)), c = order[from], st;
+    order[from] = order[i]; order[i] = c; pid_t p; struct timespec a, b; struct rusage u;
     clock_gettime(CLOCK_MONOTONIC, &a);
     if (posix_spawn(&p, cmd[c][1], &fa, 0, cmd[c] + 1, environ)) { code[c] = -1; t[c][r] = 0; continue; }
     wait4(p, &st, 0, &u); clock_gettime(CLOCK_MONOTONIC, &b);
