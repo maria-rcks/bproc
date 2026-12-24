@@ -79,10 +79,11 @@ pub fn ss(mut c: Ctx) -> bool needs { Sys, Kids } {
         root = f.either()
         if root is .None || f.at != f.words.len() || (v6 && f.by_host()) { return c.pass(b"this filter") }
     }
+    // On a terminal its own columns count. One that doesn't know them, such as a serial line, gets what a pipe gets.
     let size: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
-    if Sys.sys_ioctl(1, 0x5413, mut size) == 0 { return c.pass(b"output to a terminal") }
     let screen: u64 = 0
-    if env_get("COLUMNS\0") is .Some(v) && v.len() > 0 {
+    if Sys.sys_ioctl(1, 0x5413, mut size) == 0 { screen = std.bytes.load_u16_le(size, 2).to_u64() }
+    if screen == 0 && env_get("COLUMNS\0") is .Some(v) && v.len() > 0 {
         let .Some(n) = given_u64(v) else { return c.pass(b"an odd number in COLUMNS") }
         // `050` may count by eights there.
         if n > 9999 || v.view_of()[0] == '0' { return c.pass(b"an odd number in COLUMNS") }
