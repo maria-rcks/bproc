@@ -3,7 +3,7 @@
 
 usage: edges.py BPROC [-v], as root in a throwaway container with /tmp/zoo-wait
 """
-import hashlib, os, re, resource, subprocess, sys, threading, time
+import fcntl, hashlib, itertools, os, pty, re, resource, struct, subprocess, sys, termios, threading, time
 
 ours = os.path.abspath(sys.argv[1]); folder = "/tmp/edges"; os.makedirs(folder, exist_ok=True)
 TOOLS = ["ps", "ss", "lsof", "free", "kill", "pgrep", "pkill", "uptime", "mount", "umount"]
@@ -63,6 +63,31 @@ for form, spare in [(f, None) for f in FORMS] + [(f"{t}; echo $?", n) for n in (
         if kind == "different":
             for x, y in zip(a, b):
                 if x != y: print(f"   {x[-160:]!r}\n   {y[-160:]!r}")
+# `ps` on terminals of all sizes, also those that know neither rows nor columns, as a serial line: output, errors, input.
+def terminals(program, args, sizes):
+    ends, kept = [], []
+    for size in sizes:
+        if size is None: ends.append(subprocess.DEVNULL); continue
+        ours_, theirs = pty.openpty(); fcntl.ioctl(theirs, termios.TIOCSWINSZ, struct.pack("4H", *size, 0, 0)); ends.append(theirs); kept.append(ours_)
+    p = subprocess.Popen(["ps"] + args, executable=program, stdout=ends[0], stderr=ends[1], stdin=ends[2])
+    for e in ends:
+        if e != subprocess.DEVNULL: os.close(e)
+    said = []
+    for m in kept:
+        text = b""
+        while True:
+            try: d = os.read(m, 65536)
+            except OSError: break
+            if not d: break
+            text += d
+        os.close(m); said.append(text)
+    return p.wait(), said
+wide = subprocess.Popen(["sleep", "300"] + ["0.%04d" % k for k in range(60)]); time.sleep(.2)
+for sizes in itertools.product([(24, 80), (24, 0), (0, 0), (0, 70), (1, 80), (24, 5)], [None, (24, 90), (0, 0), (1, 90)], [None, (24, 100), (0, 100)]):
+    for args in (["-o", "pid,args", "-p", str(wide.pid)], ["w", str(wide.pid)]):
+        a, b = (terminals(q, args, sizes) for q in (real["ps"], os.path.join(folder, "ps"))); kind = "same" if a == b else "different"; count[kind] += 1
+        if a != b: print(f"different: ps {args} on terminals of {sizes}\n   {a!r:.300}\n   {b!r:.300}")
+wide.kill()
 for p in crowd: p.kill()
 os.kill(busy, 9)
 print(", ".join(f"{v} {k}" for k, v in count.items()))
