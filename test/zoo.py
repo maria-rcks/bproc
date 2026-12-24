@@ -153,6 +153,7 @@ def main():
     child(none, sleep("sleep", "99999"))
     child(none, sleep("node", "/srv/app/server.js", "--port", "3000"), "/tmp/zoo-wait")
     child(none, sleep("/usr/bin/python3", "-m", "http.server", "a b", "", "last"), "/tmp/zoo-wait")
+    child(none, sleep("wiped", "its", "words"), "/tmp/zoo-wait")
     child(none, sleep("long", "x" * 3000, "y" * 200, "end"), "/tmp/zoo-wait")
     child(none, sleep(b"odd\n\t\x01\x7f\xff", "é ü 漢字 🙂".encode(), b"\xc3\x28", b"\x1b[31mred"), "/tmp/zoo-wait")
     child(lambda: name(b"we ird)( R 1\n"))

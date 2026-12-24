@@ -934,3 +934,4 @@ ps 1 130 l
 ps +1,130
 ps -1,130
 ps x 1,130
+ps -eo pid,args --sort=args,pid

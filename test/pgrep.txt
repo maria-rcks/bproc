@@ -1313,3 +1313,7 @@ LC_ALL=C pgrep -fi -- '[^[:print:]]'
 LC_ALL=C pgrep -fi -- '^app .*[^[:space:]]$'
 LC_ALL=C pgrep -fi -- '[[:digit:]]{4}'
 LC_ALL=C pgrep -fi -- 'APP'
+pgrep -f '^\?$'
+pgrep -af '^\['
+pgrep -af zoo-wait
+pkill -0 -ef '^\?$'
