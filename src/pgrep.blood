@@ -133,6 +133,7 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
             if dir.load(pid, 0, if g.lines { NEED_ARGS } else { NEED_COMM }, mut text, mut q) {
                 if g.lines { let _ = dir.whole_line(q, false, text, utf8, mut line) } else { clean_all(mut line, text.view_range(q.comm.0, q.comm.1), utf8, false) }
                 if locale is .None && odd_in(text) { c.out.clear(); return c.pass(b"characters it can't judge") }
+                if g.lines && cut_at_blank(q, text) { c.out.clear(); return c.pass(b"a command line cut at a blank") }
             }
             c.out.push_byte(' ')
             c.out.push_bytes(line)
@@ -161,7 +162,7 @@ priv fn Grep.look_at(g: Grep, mut dir: ProcDir, me: u64, pids: Vec<u64>, from: u
                 if !dir.whole_line(q, need & NEED_STAT != 0, text, utf8, mut line) { continue }
             } else { clean_all(mut line, text.view_range(q.comm.0, q.comm.1), utf8, false) }
             // Cut off right behind a word, a line ends in ways of its own.
-            if g.full && q.args.1 - q.args.0 == 131071 && text.view_of()[q.args.1 - 1] is 0 | 9 | 10 | 32 { return false }
+            if g.full && cut_at_blank(q, text) { return false }
             if (unknown && odd_in(text)) || (utf8 && has_broken(text)) { return false }
             if utf8 && pattern.unsure(line) { return false }
             hit = pattern.matches(line, utf8)
@@ -170,6 +171,9 @@ priv fn Grep.look_at(g: Grep, mut dir: ProcDir, me: u64, pids: Vec<u64>, from: u
     }
     true
 }
+
+/// Whether the command line was cut off, at the 128 KiB the original has room for, right behind a blank.
+priv fn cut_at_blank(q: Proc, text: std.bytes.Bytes) -> bool { q.args.1 - q.args.0 == 131071 && text.view_of()[q.args.1 - 1] is 0 | 9 | 10 | 32 }
 
 /// Whether `d` holds anything but printable ASCII and the NUL between words.
 priv fn odd_in(d: std.bytes.Bytes) -> bool {

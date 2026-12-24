@@ -1534,3 +1534,8 @@ pgrep -U nosuch -l
 pgrep -G nosuch
 pkill -0 -e -u nosuch
 pkill -0 -G nosuch zoo
+pgrep -a yyyy
+pgrep -al yyyy
+pgrep -af yyyy
+pgrep -a -x zoo-wait
+pgrep -a .
