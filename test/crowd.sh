@@ -26,6 +26,9 @@ for c in "ps aux" "ps -eo pid,args" "ps axf" "pgrep -f id" "pgrep -af conf" "pki
   n=$((n+1)); set -- $c; t=$1; shift; for try in 1 2 3; do
     "$t" "$@" 2>&1 | others | grep -v "^top\|^%Cpu\|^MiB" > "$w/a"; (ulimit -v $v; exec "$w/$t" "$@") > "$w/raw" 2>&1; s=$?; others < "$w/raw" | grep -v "^top\|^%Cpu\|^MiB" > "$w/b"; [ $s = 0 ] && cmp -s "$w/a" "$w/b" && break
     (ulimit -v $v; exec -a "$w/$t" "$(command -v "$t")" "$@") > "$w/c" 2>&1; [ $s = $? ] && cmp -s "$w/raw" "$w/c" && break; false; done || { bad=$((bad+1)); echo "DIFFERENT with $v KB: $c: exit $s, $(head -c 200 "$w/raw")"; }; done; done
+# With a signal sent already it can't start over. It says so, and not with the status for "nobody".
+for v in $(seq 1600 40 4000); do n=$((n+1)); (ulimit -v $v; BPROC_WHY=1 exec "$w/pkill" -0 -e -f id) > "$w/raw" 2>&1; s=$?
+  if grep -q "to the original" "$w/raw"; then continue; elif grep -q "out of memory" "$w/raw"; then half=$((${half:-0}+1)); [ $s = 3 ]; else [ $s = 0 ]; fi || { bad=$((bad+1)); echo "pkill with $v KB: exit $s, $(tail -n1 "$w/raw")"; }; done; echo "${half:-0} times out of memory among the signals"
 # Nobody there to ask.
 n=$((n+1)); s=$(unshare -m sh -c "mount --bind $w/ps /usr/bin/ps; ulimit -v 1500; $w/ps -ef 2>&1; echo \$?" | paste -sd' '); [ "$s" = "ps: out of memory 127" ] || { bad=$((bad+1)); echo "alone without memory: $s"; }
 echo "$((n-bad)) of $n right"; [ $bad = 0 ]

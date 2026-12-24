@@ -282,7 +282,9 @@ __attribute__((noreturn)) void bproc_without_memory(int begun) {
   }
   call3(1, (void *)2, tool, (void *)n);
   call3(1, (void *)2, no, (void *)(sizeof no - 1));
-  for (;;) call3(231, (void *)(begun ? 1L : 127L), 0, 0);
+  /* 1 from `pgrep` and `pkill` would mean that nobody was found. */
+  long failed = tool[0] == 'p' && (tool[1] == 'g' || tool[1] == 'k') ? 3 : 1;
+  for (;;) call3(231, (void *)(begun ? failed : 127L), 0, 0);
 }
 
 /* sp: argc, argv..., 0, envp..., 0, auxv... */
