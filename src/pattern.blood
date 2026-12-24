@@ -33,6 +33,44 @@ pub fn Pattern.unsure(p: Pattern, line: [u8]) -> bool {
     false
 }
 
+priv fn is_word(b: u8) -> bool { (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') }
+
+/// Whether `d` is one of the few forms that `pkill` answers itself: letters, digits and `.`, each alone or with
+/// one `*` behind it, `^` at the beginning, `$` at the end, and brackets with nothing but letters, digits and
+/// ranges of them. A pattern that is read in another way than the original's sends signals to the wrong
+/// processes, so everything else is the original's, also what looks harmless.
+pub fn is_plain_form(d: [u8]) -> bool {
+    let at: u64 = 0
+    let end = d.len()
+    if end > 0 && d[0] == '^' { at = 1 }
+    if end > at && d[end - 1] == '$' { end -= 1 }
+    if at == end { return false }
+    while at < end {
+        if d[at] == '[' {
+            at += 1
+            if at < end && d[at] == '^' { at += 1 }
+            let items: u64 = 0
+            while at < end && d[at] != ']' {
+                if !is_word(d[at]) { return false }
+                if at + 1 < end && d[at + 1] == '-' {
+                    if at + 2 >= end || !is_word(d[at + 2]) || !one_kind(d[at].to_u32(), d[at + 2].to_u32()) { return false }
+                    at += 2
+                }
+                at += 1
+                items += 1
+            }
+            if at >= end || items == 0 { return false }
+        } else if !is_word(d[at]) && d[at] != '.' { return false }
+        at += 1
+        if at < end && d[at] == '*' { at += 1 }
+    }
+    true
+}
+
+/// Whether `a-b` is a range within the digits or one case of letters. Others follow the locale's order, and one
+/// that runs backwards is an error.
+priv fn one_kind(a: u32, b: u32) -> bool { a <= b && ((a >= '0' && b <= '9') || (a >= 'a' && b <= 'z') || (a >= 'A' && b <= 'Z')) }
+
 /// Compiles `text`. `fold` ignores case, `whole` asks for a match of the whole line.
 pub fn Pattern.new(text: [u8], utf8: bool, fold: bool, whole: bool) -> Option<Pattern> {
     let p = Pattern.empty()
@@ -217,6 +255,7 @@ priv fn Pattern.bracket(mut p: Pattern, mut r: Reading) -> bool {
         let c = r.chars[r.at]
         r.at += 1
         if c == ']' && !first { break }
+        let opening = first
         first = false
         if c == '[' && r.at < r.chars.len() && r.chars[r.at] is ':' | '.' | '=' {
             p.named = true
@@ -232,11 +271,12 @@ priv fn Pattern.bracket(mut p: Pattern, mut r: Reading) -> bool {
             continue()
         }
         let to = c
+        // `-` stands for itself only at the very beginning or the very end. Anywhere else, as behind a range or a
+        // class, it is an error or something that only the original knows.
+        if c == '-' && !opening && (r.at >= r.chars.len() || r.chars[r.at] != ']') { return false }
         if r.at + 1 < r.chars.len() && r.chars[r.at] == '-' && r.chars[r.at + 1] != ']' {
             to = r.chars[r.at + 1]
-            // Only ranges within the digits or one case of letters: others follow the locale's order.
-            let same_kind = (c >= '0' && to <= '9') || (c >= 'a' && to <= 'z') || (c >= 'A' && to <= 'Z')
-            if to < c || !same_kind { return false }
+            if !one_kind(c, to) { return false }
             r.at += 2
         }
         s.from.push(c)

@@ -32,6 +32,7 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
     let look = false
     let pattern = Pattern.empty()
     if g.pattern is .Some(w) {
+        if sends && !is_plain_form(w) { return c.pass(b"a pattern that only the original may read for a signal") }
         // The original warns about names that can't be that long.
         if !g.full && w.len() > 15 { return c.pass(b"a pattern longer than a name") }
         if locale is .None { for b in w.view_of() { if b > 126 { return c.pass(b"characters it can't judge") } } }
