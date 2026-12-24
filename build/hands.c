@@ -7,7 +7,6 @@
    A helper calls nothing of the C library, because it shares everything that keeps in memory with the program. */
 #define _GNU_SOURCE
 #include <errno.h>
-#include <linux/futex.h>
 #include <sched.h>
 #include <stdint.h>
 #include <sys/mman.h>
@@ -35,9 +34,9 @@ static struct {
   struct found *found;
   ul count, me, next, area;
   char *text, *at;
-  int dir, what, hands, gone;
-  /* The process that the program waits for, plus 1. */
-  ul awaited;
+  int dir, what, hands;
+  /* A process that the program reads itself although a helper has begun with it, plus 1. */
+  ul mine;
   int pid[HANDS];
 } w;
 
@@ -63,10 +62,7 @@ static long shorten(char *t, long n) {
   return to - t;
 }
 
-static void finish(ul k) {
-  __atomic_store_n(&w.found[k].ready, 1, __ATOMIC_SEQ_CST);
-  if (__atomic_load_n(&w.awaited, __ATOMIC_SEQ_CST) == k + 1) call(SYS_futex, (long)&w.found[k].ready, FUTEX_WAKE, 1, 0, 0, 0);
-}
+static void finish(ul k) { __atomic_store_n(&w.found[k].ready, 1, __ATOMIC_RELEASE); }
 
 /* Reads about the next few processes. `at` is where there is room. 0 when nobody is left. */
 static int work(char **at, char *end) {
@@ -114,8 +110,9 @@ static __attribute__((noreturn, used)) void helper(long hand) {
   for (;;) call(SYS_exit, 0, 0, 0, 0, 0, 0);
 }
 
-/* A process in the same memory, on a stack of its own. No signal tells of its end. */
-static long start(char *top, long hand) {
+/* Makes helper `hand`, a process in the same memory on a stack of its own. No signal tells of its end. */
+static long start(int hand) {
+  char *top = w.text - (ul)(hand - 1) * STACK - 16;
   register long mine __asm__("r12") = hand;
   long r;
   __asm__ volatile("syscall\n test %%rax, %%rax\n jnz 1f\n xor %%ebp, %%ebp\n mov %%r12, %%rdi\n call helper\n hlt\n1:"
@@ -144,38 +141,28 @@ int bproc_read_all(int dir, const ul *pids, ul count, int what, ul me, int hands
   w.text = m + index + (ul)hands * STACK;
   w.area = area;
   w.at = w.text;
-  for (int i = 0; i < hands; i++) {
-    long pid = start(m + index + (ul)(i + 1) * STACK - 16, i + 1);
+  while (w.hands < hands) {
+    long pid = start(w.hands + 1);
     if (pid < 0) break;
     w.pid[w.hands++] = (int)pid;
   }
   return 1;
 }
 
-/* Whether any helper is still there. */
-static int alive(void) {
-  int n = 0;
-  for (int i = 0; i < w.hands; i++) {
-    if (w.pid[i] && call(SYS_wait4, w.pid[i], 0, __WALL | WNOHANG, 0, 0, 0) != 0) w.pid[i] = 0;
-    n += w.pid[i] != 0;
-  }
-  return n;
-}
-
-/* Waits until process `k` was read, and works along as long as there is something to do. */
+/* Whether process `k` was read. Works along as long as there is something to do. After that it doesn't wait for a
+   helper that is slow, because its processor does something else, or that somebody killed: the program is
+   as quick in reading this one itself. */
 static int await(ul k) {
   int *ready = &w.found[k].ready;
+  if (w.mine == k + 1) return 0;
   while (!__atomic_load_n(ready, __ATOMIC_ACQUIRE)) {
     if (work(&w.at, w.text + w.area)) continue;
-    if (w.gone) return __atomic_load_n(ready, __ATOMIC_ACQUIRE);
-    for (int i = 0; i < 2000; i++) {
+    for (int i = 0; i < 200; i++) {
       if (__atomic_load_n(ready, __ATOMIC_ACQUIRE)) return 1;
       __builtin_ia32_pause();
     }
-    long soon[2] = {0, 50000000};
-    __atomic_store_n(&w.awaited, k + 1, __ATOMIC_SEQ_CST);
-    /* Somebody may have killed a helper before its work was done. What it left out, the program reads itself. */
-    if (call(SYS_futex, (long)ready, FUTEX_WAIT, 0, (long)soon, 0, 0) == -ETIMEDOUT && !alive()) w.gone = 1;
+    w.mine = k + 1;
+    return 0;
   }
   return 1;
 }
@@ -183,7 +170,7 @@ static int await(ul k) {
 /* Lets the helpers go, when they have ended. */
 void bproc_rest(void) {
   __atomic_store_n(&w.next, w.count, __ATOMIC_RELAXED);
-  for (int i = 0; i < w.hands; i++) while (w.pid[i] && call(SYS_wait4, w.pid[i], 0, __WALL, 0, 0, 0) == -EINTR) {}
+  for (int i = 0; i < w.hands; i++) while (call(SYS_wait4, w.pid[i], 0, __WALL, 0, 0, 0) == -EINTR) {}
   w.hands = 0;
 }
 

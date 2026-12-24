@@ -196,7 +196,7 @@ priv const UNREAD: i32 = -100000
 /// Has several helpers read what `need` asks for of all `pids`, which pays for a few dozen and more. `me` is
 /// this program. Then the caller sets `row` before each `load`, and in the end calls `rest`. `pids` stays as it is.
 pub fn ProcDir.read_ahead(mut p: ProcDir, pids: Vec<u64>, need: u32, me: u64) -> bool needs { Sys } {
-    let hands = pids.len() / 20
+    let hands = pids.len() / 30
     if p.fd < 0 || hands == 0 { return false }
     Sys.sys_read_all(p.fd, pids, pids.len(), need.to_i32(), me, (if hands > 7 { 7 } else { hands }).to_i32()) == 1
 }

@@ -27,12 +27,14 @@ Two runs of 300 to 1,500 rounds in turns, on 16 cores. Compare within a line.
 | | `uptime` | 0.159, 0.196 | 0.133, 0.168 | toybox 0.153, 0.189 |
 | | `mount` | 0.223, 0.268 | 0.160, 0.198 | toybox 0.246, 0.296 |
 | | `kill -0` | 0.139, 0.172 | 0.115, 0.144 | toybox 0.136, 0.169 |
-| up to seven helpers in the same memory read the files, from 20 to 800 processes, while the program writes the rows (`build/hands.c`) | `ps aux`, 100 processes | 2.52, 2.23 | 1.43, 1.16 | BusyBox 1.97, 1.75 |
+| up to seven helpers in the same memory read the files, from 30 to 800 processes, while the program writes the rows (`build/hands.c`) | `ps aux`, 100 processes | 2.52, 2.23 | 1.43, 1.16 | BusyBox 1.97, 1.75 |
 | | `ps -ef`, 100 processes | 1.58, 1.34 | 0.95, 0.77 | BusyBox 1.72, 1.42 |
 
 A program that does nothing took 0.089 and 0.110 ms in the first four rows. Each page touched at the start costs 2 to 3 µs there: `free` went from 22 to 15, `kill -0` from 18 to 12.
 
 The helpers were first tried so that the program waited for all of them and then wrote the rows. That was quick only when nothing else ran in between: next to the original and toybox it was level with BusyBox. A timeline of one call showed 214 µs before the helpers started, 400 for reading and 218 for writing. Now they start right after the list of processes is known, the rows are written while they read, the time of the start comes from two clocks instead of `/proc/stat`, and a short list gets a short buffer.
+
+How much helpers bring depends on how free the processors are. On a machine whose other guests took 42% of the busy time, a call took 1.47 ms with helpers, 2.3 without and 1.96 with BusyBox; at 57% it was 2.02, 2.8 and 2.15. Three helpers were as good as four to six in all states. Two other ways were tried there: helpers that make one another, which was slower by up to a fifth, and waiting for a slow helper, which was level at best. Now the program reads itself what a helper has not finished, so one that was killed does no harm either.
 
 With 330 and 700 processes helpers were level with whole copies of the program or up to 12% faster. Copies take over at 800, where writing the rows is worth sharing too.
 

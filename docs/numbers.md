@@ -90,7 +90,7 @@ Without other processors bproc reads everything itself, and its lead on a crowd 
 | procs 0.14.12 | 7.1 MB | 44 MB | 6.8 MB |
 | somo 1.4.0 | 3.9 MB | 6.5 MB | 3.2 MB |
 
-From 20 processes on, up to seven helpers in the same memory read the files for `ps`. With more than 800, and for the other tools with more than 200, bproc shares out the work among copies of itself, one per processor and at most 8. That is where most of its lead on a crowd comes from, and it costs more processor time in total. The table for a single core shows what is left without it.
+From 30 processes on, up to seven helpers in the same memory read the files for `ps`. With more than 800, and for the other tools with more than 200, bproc shares out the work among copies of itself, one per processor and at most 8. That is where most of its lead on a crowd comes from, and it costs more processor time in total. The table for a single core shows what is left without it.
 
 ## Left out
 
