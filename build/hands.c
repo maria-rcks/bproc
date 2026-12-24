@@ -35,7 +35,7 @@ static struct {
   struct found *found;
   ul count, me, next, area;
   char *text, *at;
-  int dir, what, hands;
+  int dir, what, hands, gone;
   /* The process that the program waits for, plus 1. */
   ul awaited;
   int pid[HANDS];
@@ -167,6 +167,7 @@ static int await(ul k) {
   int *ready = &w.found[k].ready;
   while (!__atomic_load_n(ready, __ATOMIC_ACQUIRE)) {
     if (work(&w.at, w.text + w.area)) continue;
+    if (w.gone) return __atomic_load_n(ready, __ATOMIC_ACQUIRE);
     for (int i = 0; i < 2000; i++) {
       if (__atomic_load_n(ready, __ATOMIC_ACQUIRE)) return 1;
       __builtin_ia32_pause();
@@ -174,7 +175,7 @@ static int await(ul k) {
     long soon[2] = {0, 50000000};
     __atomic_store_n(&w.awaited, k + 1, __ATOMIC_SEQ_CST);
     /* Somebody may have killed a helper before its work was done. What it left out, the program reads itself. */
-    if (call(SYS_futex, (long)ready, FUTEX_WAIT, 0, (long)soon, 0, 0) == -ETIMEDOUT && !alive()) return __atomic_load_n(ready, __ATOMIC_ACQUIRE);
+    if (call(SYS_futex, (long)ready, FUTEX_WAIT, 0, (long)soon, 0, 0) == -ETIMEDOUT && !alive()) w.gone = 1;
   }
   return 1;
 }
