@@ -9,10 +9,10 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/numbers-dark.svg">
-  <img src="docs/numbers-light.svg" alt="List 10,000 processes: bproc 34 ms, busybox 104 ms, toybox 222 ms, ps 227 ms, procs 589 ms. Who listens on port 3000?: bproc 0.9 ms, fuser 2.7 ms, ss 6.3 ms, lsfd 9.5 ms, lsof 11 ms. Search 10,000 command lines: bproc 22 ms, toybox 133 ms, pgrep 209 ms, uutils 318 ms. Look up one of 10,000 processes: bproc 0.5 ms, toybox 84 ms, ps 188 ms, uutils 269 ms. List 200 connections: toybox 1.0 ms, busybox 1.1 ms, bproc 3.4 ms, ss 7.1 ms. List 10,000 on one core: busybox 103 ms, bproc 144 ms, toybox 223 ms, ps 223 ms, procs 596 ms." width="760">
+  <img src="docs/numbers-light.svg" alt="List 10,000 processes: bproc 70 ms, busybox 217 ms, toybox 410 ms, ps 464 ms, procs 1.3 s. Who listens on port 3000?: bproc 3.6 ms, fuser 13 ms, ss 23 ms, lsof 25 ms, lsfd 39 ms. Search 10,000 command lines: bproc 42 ms, toybox 255 ms, pgrep 450 ms, uutils 746 ms. Look up one of 10,000 processes: bproc 0.8 ms, toybox 157 ms, ps 393 ms, uutils 641 ms. List 200 connections: toybox 6.8 ms, busybox 8.1 ms, bproc 13 ms, ss 25 ms. List 10,000 on one core: busybox 209 ms, bproc 271 ms, toybox 398 ms, ps 476 ms, procs 1.3 s." width="760">
 </picture>
 
-Fastest in 28 of 34 tests, tied in 3, behind in 3. Two of those are BusyBox's `ps aux`, which prints fewer columns. [All numbers](docs/numbers.md)
+Fastest in 29 of 34 tests, tied in 3, behind in 2. In both the rival shows less: BusyBox's `ps aux` on one core has fewer columns, and toybox's list of connections leaves out sockets that are only bound. [All numbers](docs/numbers.md)
 
 ## Build
 

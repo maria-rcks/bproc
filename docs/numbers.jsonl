@@ -1,302 +1,302 @@
-{"place": "small", "row": "ps aux", "who": "bproc", "us": 1496, "worst": 2959, "kib": 808, "exit": 0}
-{"place": "small", "row": "ps aux", "who": "original", "us": 3154, "worst": 17371, "kib": 4068, "exit": 0}
-{"place": "small", "row": "ps aux", "who": "busybox", "us": 980, "worst": 2381, "kib": 1392, "exit": 0}
-{"place": "small", "row": "ps aux", "who": "toybox", "us": 2002, "worst": 3205, "kib": 740, "exit": 0}
-{"place": "small", "row": "ps aux", "who": "uutils", "us": 725, "worst": 1452, "kib": 3808, "exit": 1}
-{"place": "small", "row": "ps aux", "who": "procs", "us": 105959, "worst": 112462, "kib": 7252, "exit": 0}
-{"place": "small", "row": "ps -ef", "who": "bproc", "us": 888, "worst": 1502, "kib": 808, "exit": 0}
-{"place": "small", "row": "ps -ef", "who": "original", "us": 2758, "worst": 4312, "kib": 4016, "exit": 0}
-{"place": "small", "row": "ps -ef", "who": "busybox", "us": 922, "worst": 1841, "kib": 1392, "exit": 0}
-{"place": "small", "row": "ps -ef", "who": "toybox", "us": 1510, "worst": 2372, "kib": 740, "exit": 0}
-{"place": "small", "row": "ps -ef", "who": "uutils", "us": 4020, "worst": 6224, "kib": 4844, "exit": 0}
-{"place": "small", "row": "ps -eo pid,args", "who": "bproc", "us": 517, "worst": 902, "kib": 808, "exit": 0}
-{"place": "small", "row": "ps -eo pid,args", "who": "original", "us": 2326, "worst": 3618, "kib": 3884, "exit": 0}
-{"place": "small", "row": "ps -eo pid,args", "who": "busybox", "us": 819, "worst": 1452, "kib": 1392, "exit": 0}
-{"place": "small", "row": "ps -eo pid,args", "who": "toybox", "us": 1159, "worst": 1587, "kib": 740, "exit": 0}
-{"place": "small", "row": "ps -eo pid,args", "who": "uutils", "us": 2443, "worst": 3593, "kib": 4708, "exit": 0}
-{"place": "small", "row": "ps -p", "who": "bproc", "us": 188, "worst": 435, "kib": 680, "exit": 0}
-{"place": "small", "row": "ps -p", "who": "original", "us": 2162, "worst": 3423, "kib": 3868, "exit": 0}
-{"place": "small", "row": "ps -p", "who": "toybox", "us": 849, "worst": 1413, "kib": 612, "exit": 0}
-{"place": "small", "row": "ps -p", "who": "uutils", "us": 3220, "worst": 4529, "kib": 4536, "exit": 0}
-{"place": "small", "row": "pgrep -f", "who": "bproc", "us": 653, "worst": 1077, "kib": 740, "exit": 1}
-{"place": "small", "row": "pgrep -f", "who": "original", "us": 2150, "worst": 3622, "kib": 3404, "exit": 1}
-{"place": "small", "row": "pgrep -f", "who": "toybox", "us": 1571, "worst": 2402, "kib": 740, "exit": 1}
-{"place": "small", "row": "pgrep -f", "who": "uutils", "us": 3433, "worst": 4968, "kib": 5012, "exit": 1}
-{"place": "small", "row": "pgrep -x", "who": "bproc", "us": 392, "worst": 852, "kib": 868, "exit": 0}
-{"place": "small", "row": "pgrep -x", "who": "original", "us": 2090, "worst": 3532, "kib": 3372, "exit": 0}
-{"place": "small", "row": "pgrep -x", "who": "toybox", "us": 1303, "worst": 1684, "kib": 868, "exit": 0}
-{"place": "small", "row": "pgrep -x", "who": "uutils", "us": 3251, "worst": 4979, "kib": 4956, "exit": 0}
-{"place": "small", "row": "ss -ltnp", "who": "bproc", "us": 966, "worst": 37069, "kib": 808, "exit": 0}
-{"place": "small", "row": "ss -ltnp", "who": "original", "us": 6348, "worst": 9631, "kib": 3928, "exit": 0}
-{"place": "small", "row": "ss -ltnp", "who": "toybox", "us": 2258, "worst": 3631, "kib": 740, "exit": 0}
-{"place": "small", "row": "ss -ltnp", "who": "somo", "us": 12943, "worst": 16806, "kib": 3960, "exit": 0}
-{"place": "small", "row": "ss -tan", "who": "bproc", "us": 3386, "worst": 5631, "kib": 808, "exit": 0}
-{"place": "small", "row": "ss -tan", "who": "original", "us": 7109, "worst": 9806, "kib": 3872, "exit": 0}
-{"place": "small", "row": "ss -tan", "who": "busybox", "us": 1093, "worst": 2038, "kib": 1392, "exit": 0}
-{"place": "small", "row": "ss -tan", "who": "toybox", "us": 1029, "worst": 1592, "kib": 740, "exit": 0}
-{"place": "small", "row": "lsof one port", "who": "bproc", "us": 915, "worst": 1642, "kib": 808, "exit": 0}
-{"place": "small", "row": "lsof one port", "who": "original", "us": 10750, "worst": 18431, "kib": 3856, "exit": 0}
-{"place": "small", "row": "lsof one port", "who": "fuser", "us": 2602, "worst": 5035, "kib": 2244, "exit": 0}
-{"place": "small", "row": "lsof one port", "who": "lsfd", "us": 9046, "worst": 18107, "kib": 3580, "exit": 0}
-{"place": "small", "row": "lsof one port", "who": "ss", "us": 6148, "worst": 9863, "kib": 3956, "exit": 0}
-{"place": "small", "row": "lsof -nP -i", "who": "bproc", "us": 3276, "worst": 6847, "kib": 808, "exit": 0}
-{"place": "small", "row": "lsof -nP -i", "who": "original", "us": 8842, "worst": 19041, "kib": 3764, "exit": 0}
-{"place": "small", "row": "lsof -nP -i", "who": "lsfd", "us": 8023, "worst": 12083, "kib": 3552, "exit": 0}
-{"place": "small", "row": "free -m", "who": "bproc", "us": 145, "worst": 300, "kib": 740, "exit": 0}
-{"place": "small", "row": "free -m", "who": "original", "us": 552, "worst": 838, "kib": 2832, "exit": 0}
-{"place": "small", "row": "free -m", "who": "busybox", "us": 221, "worst": 383, "kib": 1392, "exit": 0}
-{"place": "small", "row": "free -m", "who": "toybox", "us": 146, "worst": 380, "kib": 740, "exit": 0}
-{"place": "small", "row": "free -m", "who": "uutils", "us": 478, "worst": 769, "kib": 2940, "exit": 0}
-{"place": "small", "row": "uptime", "who": "bproc", "us": 133, "worst": 359, "kib": 612, "exit": 0}
-{"place": "small", "row": "uptime", "who": "original", "us": 526, "worst": 802, "kib": 3044, "exit": 0}
-{"place": "small", "row": "uptime", "who": "busybox", "us": 211, "worst": 353, "kib": 1264, "exit": 0}
-{"place": "small", "row": "uptime", "who": "toybox", "us": 147, "worst": 307, "kib": 612, "exit": 0}
-{"place": "small", "row": "mount", "who": "bproc", "us": 196, "worst": 412, "kib": 740, "exit": 0}
-{"place": "small", "row": "mount", "who": "original", "us": 629, "worst": 1173, "kib": 3060, "exit": 0}
-{"place": "small", "row": "mount", "who": "busybox", "us": 229, "worst": 400, "kib": 1264, "exit": 0}
-{"place": "small", "row": "mount", "who": "toybox", "us": 237, "worst": 412, "kib": 740, "exit": 0}
-{"place": "small", "row": "kill -0", "who": "bproc", "us": 107, "worst": 277, "kib": 612, "exit": 0}
-{"place": "small", "row": "kill -0", "who": "original", "us": 301, "worst": 504, "kib": 1880, "exit": 0}
-{"place": "small", "row": "kill -0", "who": "busybox", "us": 182, "worst": 786, "kib": 1392, "exit": 0}
-{"place": "small", "row": "kill -0", "who": "toybox", "us": 129, "worst": 252, "kib": 612, "exit": 0}
-{"place": "net", "row": "ss -ltnp", "who": "bproc", "us": 15817, "worst": 25552, "kib": 808, "exit": 0}
-{"place": "net", "row": "ss -ltnp", "who": "original", "us": 36930, "worst": 42271, "kib": 5436, "exit": 0}
-{"place": "net", "row": "ss -ltnp", "who": "toybox", "us": 142270, "worst": 148628, "kib": 820, "exit": 0}
-{"place": "net", "row": "ss -ltnp", "who": "somo", "us": 59914, "worst": 63511, "kib": 15468, "exit": 0}
-{"place": "net", "row": "ss -tan", "who": "bproc", "us": 8683, "worst": 13096, "kib": 2376, "exit": 0}
-{"place": "net", "row": "ss -tan", "who": "original", "us": 16304, "worst": 20665, "kib": 4072, "exit": 0}
-{"place": "net", "row": "ss -tan", "who": "busybox", "us": 28217, "worst": 29779, "kib": 1520, "exit": 0}
-{"place": "net", "row": "ss -tan", "who": "toybox", "us": 27567, "worst": 30372, "kib": 612, "exit": 0}
-{"place": "net", "row": "lsof one port", "who": "bproc", "us": 14772, "worst": 16821, "kib": 808, "exit": 0}
-{"place": "net", "row": "lsof one port", "who": "original", "us": 87414, "worst": 97991, "kib": 4796, "exit": 0}
-{"place": "net", "row": "lsof one port", "who": "fuser", "us": 39886, "worst": 44153, "kib": 2188, "exit": 0}
-{"place": "net", "row": "lsof one port", "who": "lsfd", "us": 142741, "worst": 167090, "kib": 10208, "exit": 0}
-{"place": "net", "row": "lsof one port", "who": "ss", "us": 39983, "worst": 46363, "kib": 5440, "exit": 0}
-{"place": "net", "row": "lsof -nP -i", "who": "bproc", "us": 38107, "worst": 41541, "kib": 4324, "exit": 0}
-{"place": "net", "row": "lsof -nP -i", "who": "original", "us": 99529, "worst": 107062, "kib": 8624, "exit": 0}
-{"place": "net", "row": "lsof -nP -i", "who": "lsfd", "us": 184274, "worst": 196991, "kib": 20680, "exit": 0}
-{"place": "crowd", "row": "ps aux", "who": "bproc", "us": 35872, "worst": 36951, "kib": 3388, "exit": 0}
-{"place": "crowd", "row": "ps aux", "who": "original", "us": 227797, "worst": 232057, "kib": 14668, "exit": 0}
-{"place": "crowd", "row": "ps aux", "who": "busybox", "us": 106708, "worst": 120189, "kib": 1392, "exit": 0}
-{"place": "crowd", "row": "ps aux", "who": "toybox", "us": 225759, "worst": 270480, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "ps aux", "who": "uutils", "us": 1114, "worst": 1456, "kib": 3736, "exit": 1}
-{"place": "crowd", "row": "ps aux", "who": "procs", "us": 589689, "worst": 627623, "kib": 44828, "exit": 0}
-{"place": "crowd", "row": "ps -ef", "who": "bproc", "us": 26513, "worst": 32226, "kib": 3140, "exit": 0}
-{"place": "crowd", "row": "ps -ef", "who": "original", "us": 224904, "worst": 245923, "kib": 14456, "exit": 0}
-{"place": "crowd", "row": "ps -ef", "who": "busybox", "us": 101685, "worst": 109237, "kib": 1392, "exit": 0}
-{"place": "crowd", "row": "ps -ef", "who": "toybox", "us": 169116, "worst": 174429, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "ps -ef", "who": "uutils", "us": 369704, "worst": 376034, "kib": 32936, "exit": 0}
-{"place": "crowd", "row": "ps -eo pid,args", "who": "bproc", "us": 17521, "worst": 19944, "kib": 2284, "exit": 0}
-{"place": "crowd", "row": "ps -eo pid,args", "who": "original", "us": 196015, "worst": 209771, "kib": 13340, "exit": 0}
-{"place": "crowd", "row": "ps -eo pid,args", "who": "busybox", "us": 93199, "worst": 96479, "kib": 1392, "exit": 0}
-{"place": "crowd", "row": "ps -eo pid,args", "who": "toybox", "us": 129264, "worst": 144281, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "ps -eo pid,args", "who": "uutils", "us": 200279, "worst": 232683, "kib": 32824, "exit": 0}
-{"place": "crowd", "row": "ps -p", "who": "bproc", "us": 488, "worst": 635, "kib": 680, "exit": 0}
-{"place": "crowd", "row": "ps -p", "who": "original", "us": 186699, "worst": 200580, "kib": 13340, "exit": 0}
-{"place": "crowd", "row": "ps -p", "who": "toybox", "us": 81926, "worst": 84332, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "ps -p", "who": "uutils", "us": 267155, "worst": 273334, "kib": 4452, "exit": 0}
-{"place": "crowd", "row": "pgrep -f", "who": "bproc", "us": 21246, "worst": 22761, "kib": 836, "exit": 0}
-{"place": "crowd", "row": "pgrep -f", "who": "original", "us": 208279, "worst": 217615, "kib": 3288, "exit": 0}
-{"place": "crowd", "row": "pgrep -f", "who": "toybox", "us": 131057, "worst": 135786, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "pgrep -f", "who": "uutils", "us": 312852, "worst": 323396, "kib": 32776, "exit": 0}
-{"place": "crowd", "row": "pgrep -x", "who": "bproc", "us": 15661, "worst": 17824, "kib": 808, "exit": 0}
-{"place": "crowd", "row": "pgrep -x", "who": "original", "us": 208891, "worst": 221150, "kib": 3468, "exit": 0}
-{"place": "crowd", "row": "pgrep -x", "who": "toybox", "us": 91021, "worst": 92815, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "pgrep -x", "who": "uutils", "us": 323187, "worst": 347186, "kib": 32896, "exit": 0}
-{"place": "crowd", "row": "ss -ltnp", "who": "bproc", "us": 21259, "worst": 73878, "kib": 808, "exit": 0}
-{"place": "crowd", "row": "ss -ltnp", "who": "original", "us": 115880, "worst": 146034, "kib": 4164, "exit": 0}
-{"place": "crowd", "row": "ss -ltnp", "who": "toybox", "us": 137022, "worst": 139670, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "ss -ltnp", "who": "somo", "us": 177303, "worst": 189233, "kib": 6640, "exit": 0}
-{"place": "crowd", "row": "lsof one port", "who": "bproc", "us": 22783, "worst": 27279, "kib": 808, "exit": 0}
-{"place": "crowd", "row": "lsof one port", "who": "original", "us": 227985, "worst": 263111, "kib": 5312, "exit": 0}
-{"place": "crowd", "row": "lsof one port", "who": "fuser", "us": 223942, "worst": 239801, "kib": 2188, "exit": 0}
-{"place": "crowd", "row": "lsof one port", "who": "lsfd", "us": 814317, "worst": 1260917, "kib": 62232, "exit": 0}
-{"place": "crowd", "row": "lsof one port", "who": "ss", "us": 131025, "worst": 136001, "kib": 4180, "exit": 0}
-{"place": "one", "row": "ps aux", "who": "bproc", "us": 147083, "worst": 162313, "kib": 3464, "exit": 0}
-{"place": "one", "row": "ps aux", "who": "original", "us": 227473, "worst": 259105, "kib": 14804, "exit": 0}
-{"place": "one", "row": "ps aux", "who": "busybox", "us": 103651, "worst": 119138, "kib": 1392, "exit": 0}
-{"place": "one", "row": "ps aux", "who": "toybox", "us": 227096, "worst": 272461, "kib": 612, "exit": 0}
-{"place": "one", "row": "ps aux", "who": "uutils", "us": 957, "worst": 1042, "kib": 3668, "exit": 1}
-{"place": "one", "row": "ps aux", "who": "procs", "us": 610089, "worst": 638826, "kib": 44864, "exit": 0}
-{"place": "one", "row": "ps -ef", "who": "bproc", "us": 97700, "worst": 99131, "kib": 3084, "exit": 0}
-{"place": "one", "row": "ps -ef", "who": "original", "us": 213178, "worst": 241369, "kib": 14404, "exit": 0}
-{"place": "one", "row": "ps -ef", "who": "busybox", "us": 98425, "worst": 99041, "kib": 1392, "exit": 0}
-{"place": "one", "row": "ps -ef", "who": "toybox", "us": 157839, "worst": 161218, "kib": 612, "exit": 0}
-{"place": "one", "row": "ps -ef", "who": "uutils", "us": 348634, "worst": 381426, "kib": 32932, "exit": 0}
-{"place": "one", "row": "ps -eo pid,args", "who": "bproc", "us": 56103, "worst": 61005, "kib": 2308, "exit": 0}
-{"place": "one", "row": "ps -eo pid,args", "who": "original", "us": 199336, "worst": 206272, "kib": 13260, "exit": 0}
-{"place": "one", "row": "ps -eo pid,args", "who": "busybox", "us": 93322, "worst": 97075, "kib": 1392, "exit": 0}
-{"place": "one", "row": "ps -eo pid,args", "who": "toybox", "us": 129098, "worst": 133633, "kib": 612, "exit": 0}
-{"place": "one", "row": "ps -eo pid,args", "who": "uutils", "us": 200336, "worst": 207097, "kib": 32808, "exit": 0}
-{"place": "one", "row": "ps -p", "who": "bproc", "us": 364, "worst": 481, "kib": 680, "exit": 0}
-{"place": "one", "row": "ps -p", "who": "original", "us": 186322, "worst": 206140, "kib": 13328, "exit": 0}
-{"place": "one", "row": "ps -p", "who": "toybox", "us": 82168, "worst": 88817, "kib": 612, "exit": 0}
-{"place": "one", "row": "ps -p", "who": "uutils", "us": 268832, "worst": 289916, "kib": 4452, "exit": 0}
-{"place": "one", "row": "pgrep -f", "who": "bproc", "us": 82854, "worst": 87590, "kib": 808, "exit": 0}
-{"place": "one", "row": "pgrep -f", "who": "original", "us": 209380, "worst": 214386, "kib": 3388, "exit": 0}
-{"place": "one", "row": "pgrep -f", "who": "toybox", "us": 134782, "worst": 137020, "kib": 612, "exit": 0}
-{"place": "one", "row": "pgrep -f", "who": "uutils", "us": 323176, "worst": 338249, "kib": 32856, "exit": 0}
-{"place": "one", "row": "pgrep -x", "who": "bproc", "us": 39349, "worst": 40609, "kib": 808, "exit": 0}
-{"place": "one", "row": "pgrep -x", "who": "original", "us": 209775, "worst": 222262, "kib": 3468, "exit": 0}
-{"place": "one", "row": "pgrep -x", "who": "toybox", "us": 90074, "worst": 90514, "kib": 612, "exit": 0}
-{"place": "one", "row": "pgrep -x", "who": "uutils", "us": 318547, "worst": 326148, "kib": 32960, "exit": 0}
-{"place": "one", "row": "ss -ltnp", "who": "bproc", "us": 74907, "worst": 75329, "kib": 808, "exit": 0}
-{"place": "one", "row": "ss -ltnp", "who": "original", "us": 116848, "worst": 119380, "kib": 4152, "exit": 0}
-{"place": "one", "row": "ss -ltnp", "who": "toybox", "us": 134798, "worst": 137803, "kib": 612, "exit": 0}
-{"place": "one", "row": "ss -ltnp", "who": "somo", "us": 177464, "worst": 179108, "kib": 6592, "exit": 0}
-{"place": "one", "row": "lsof one port", "who": "bproc", "us": 76425, "worst": 80062, "kib": 808, "exit": 0}
-{"place": "one", "row": "lsof one port", "who": "original", "us": 220919, "worst": 230478, "kib": 5356, "exit": 0}
-{"place": "one", "row": "lsof one port", "who": "fuser", "us": 209134, "worst": 221898, "kib": 2188, "exit": 0}
-{"place": "one", "row": "lsof one port", "who": "lsfd", "us": 763693, "worst": 797124, "kib": 62240, "exit": 0}
-{"place": "one", "row": "lsof one port", "who": "ss", "us": 119514, "worst": 123160, "kib": 4168, "exit": 0}
-{"place": "small", "row": "ps aux", "who": "bproc", "us": 1608, "worst": 3196, "kib": 808, "exit": 0}
-{"place": "small", "row": "ps aux", "who": "original", "us": 3491, "worst": 5864, "kib": 4052, "exit": 0}
-{"place": "small", "row": "ps aux", "who": "busybox", "us": 1107, "worst": 2614, "kib": 1392, "exit": 0}
-{"place": "small", "row": "ps aux", "who": "toybox", "us": 2151, "worst": 4077, "kib": 740, "exit": 0}
-{"place": "small", "row": "ps aux", "who": "uutils", "us": 759, "worst": 1501, "kib": 3804, "exit": 1}
-{"place": "small", "row": "ps aux", "who": "procs", "us": 106492, "worst": 110152, "kib": 7276, "exit": 0}
-{"place": "small", "row": "ps -ef", "who": "bproc", "us": 901, "worst": 1361, "kib": 808, "exit": 0}
-{"place": "small", "row": "ps -ef", "who": "original", "us": 2719, "worst": 5632, "kib": 4016, "exit": 0}
-{"place": "small", "row": "ps -ef", "who": "busybox", "us": 920, "worst": 1454, "kib": 1392, "exit": 0}
-{"place": "small", "row": "ps -ef", "who": "toybox", "us": 1514, "worst": 2535, "kib": 740, "exit": 0}
-{"place": "small", "row": "ps -ef", "who": "uutils", "us": 4061, "worst": 8056, "kib": 4848, "exit": 0}
-{"place": "small", "row": "ps -eo pid,args", "who": "bproc", "us": 529, "worst": 1058, "kib": 808, "exit": 0}
-{"place": "small", "row": "ps -eo pid,args", "who": "original", "us": 2418, "worst": 4541, "kib": 3868, "exit": 0}
-{"place": "small", "row": "ps -eo pid,args", "who": "busybox", "us": 867, "worst": 1860, "kib": 1392, "exit": 0}
-{"place": "small", "row": "ps -eo pid,args", "who": "toybox", "us": 1182, "worst": 2224, "kib": 740, "exit": 0}
-{"place": "small", "row": "ps -eo pid,args", "who": "uutils", "us": 2541, "worst": 4138, "kib": 4652, "exit": 0}
-{"place": "small", "row": "ps -p", "who": "bproc", "us": 234, "worst": 510, "kib": 740, "exit": 0}
-{"place": "small", "row": "ps -p", "who": "original", "us": 2462, "worst": 13899, "kib": 3884, "exit": 0}
-{"place": "small", "row": "ps -p", "who": "toybox", "us": 936, "worst": 2093, "kib": 740, "exit": 0}
-{"place": "small", "row": "ps -p", "who": "uutils", "us": 3505, "worst": 21194, "kib": 4536, "exit": 0}
-{"place": "small", "row": "pgrep -f", "who": "bproc", "us": 701, "worst": 1118, "kib": 740, "exit": 1}
-{"place": "small", "row": "pgrep -f", "who": "original", "us": 2273, "worst": 3509, "kib": 3420, "exit": 1}
-{"place": "small", "row": "pgrep -f", "who": "toybox", "us": 1709, "worst": 2957, "kib": 740, "exit": 1}
-{"place": "small", "row": "pgrep -f", "who": "uutils", "us": 3570, "worst": 5097, "kib": 5060, "exit": 1}
-{"place": "small", "row": "pgrep -x", "who": "bproc", "us": 441, "worst": 595, "kib": 680, "exit": 0}
-{"place": "small", "row": "pgrep -x", "who": "original", "us": 2217, "worst": 3683, "kib": 3384, "exit": 0}
-{"place": "small", "row": "pgrep -x", "who": "toybox", "us": 1389, "worst": 1921, "kib": 612, "exit": 0}
-{"place": "small", "row": "pgrep -x", "who": "uutils", "us": 3401, "worst": 4549, "kib": 4928, "exit": 0}
-{"place": "small", "row": "ss -ltnp", "who": "bproc", "us": 991, "worst": 2004, "kib": 808, "exit": 0}
-{"place": "small", "row": "ss -ltnp", "who": "original", "us": 6516, "worst": 10309, "kib": 3932, "exit": 0}
-{"place": "small", "row": "ss -ltnp", "who": "toybox", "us": 2206, "worst": 6648, "kib": 740, "exit": 0}
-{"place": "small", "row": "ss -ltnp", "who": "somo", "us": 13032, "worst": 17758, "kib": 3928, "exit": 0}
-{"place": "small", "row": "ss -tan", "who": "bproc", "us": 3385, "worst": 5137, "kib": 808, "exit": 0}
-{"place": "small", "row": "ss -tan", "who": "original", "us": 7101, "worst": 9942, "kib": 3840, "exit": 0}
-{"place": "small", "row": "ss -tan", "who": "busybox", "us": 1089, "worst": 1770, "kib": 1392, "exit": 0}
-{"place": "small", "row": "ss -tan", "who": "toybox", "us": 1030, "worst": 1711, "kib": 612, "exit": 0}
-{"place": "small", "row": "lsof one port", "who": "bproc", "us": 935, "worst": 3378, "kib": 808, "exit": 0}
-{"place": "small", "row": "lsof one port", "who": "original", "us": 10812, "worst": 17255, "kib": 3828, "exit": 0}
-{"place": "small", "row": "lsof one port", "who": "fuser", "us": 2740, "worst": 13838, "kib": 2276, "exit": 0}
-{"place": "small", "row": "lsof one port", "who": "lsfd", "us": 9991, "worst": 16395, "kib": 3552, "exit": 0}
-{"place": "small", "row": "lsof one port", "who": "ss", "us": 6526, "worst": 9901, "kib": 3948, "exit": 0}
-{"place": "small", "row": "lsof -nP -i", "who": "bproc", "us": 3343, "worst": 6089, "kib": 808, "exit": 0}
-{"place": "small", "row": "lsof -nP -i", "who": "original", "us": 9042, "worst": 22217, "kib": 3764, "exit": 0}
-{"place": "small", "row": "lsof -nP -i", "who": "lsfd", "us": 8334, "worst": 17637, "kib": 3568, "exit": 0}
-{"place": "small", "row": "free -m", "who": "bproc", "us": 139, "worst": 344, "kib": 612, "exit": 0}
-{"place": "small", "row": "free -m", "who": "original", "us": 521, "worst": 1001, "kib": 2832, "exit": 0}
-{"place": "small", "row": "free -m", "who": "busybox", "us": 207, "worst": 491, "kib": 1392, "exit": 0}
-{"place": "small", "row": "free -m", "who": "toybox", "us": 139, "worst": 432, "kib": 612, "exit": 0}
-{"place": "small", "row": "free -m", "who": "uutils", "us": 456, "worst": 1746, "kib": 2936, "exit": 0}
-{"place": "small", "row": "uptime", "who": "bproc", "us": 124, "worst": 328, "kib": 740, "exit": 0}
-{"place": "small", "row": "uptime", "who": "original", "us": 499, "worst": 1134, "kib": 3048, "exit": 0}
-{"place": "small", "row": "uptime", "who": "busybox", "us": 194, "worst": 411, "kib": 1264, "exit": 0}
-{"place": "small", "row": "uptime", "who": "toybox", "us": 137, "worst": 341, "kib": 740, "exit": 0}
-{"place": "small", "row": "mount", "who": "bproc", "us": 177, "worst": 439, "kib": 612, "exit": 0}
-{"place": "small", "row": "mount", "who": "original", "us": 590, "worst": 1269, "kib": 3060, "exit": 0}
-{"place": "small", "row": "mount", "who": "busybox", "us": 208, "worst": 572, "kib": 1264, "exit": 0}
-{"place": "small", "row": "mount", "who": "toybox", "us": 214, "worst": 656, "kib": 612, "exit": 0}
-{"place": "small", "row": "kill -0", "who": "bproc", "us": 101, "worst": 274, "kib": 612, "exit": 0}
-{"place": "small", "row": "kill -0", "who": "original", "us": 295, "worst": 388, "kib": 1912, "exit": 0}
-{"place": "small", "row": "kill -0", "who": "busybox", "us": 168, "worst": 324, "kib": 1392, "exit": 0}
-{"place": "small", "row": "kill -0", "who": "toybox", "us": 124, "worst": 222, "kib": 612, "exit": 0}
-{"place": "net", "row": "ss -ltnp", "who": "bproc", "us": 15769, "worst": 18305, "kib": 808, "exit": 0}
-{"place": "net", "row": "ss -ltnp", "who": "original", "us": 39703, "worst": 41489, "kib": 5448, "exit": 0}
-{"place": "net", "row": "ss -ltnp", "who": "toybox", "us": 145913, "worst": 149078, "kib": 820, "exit": 0}
-{"place": "net", "row": "ss -ltnp", "who": "somo", "us": 61974, "worst": 68409, "kib": 15412, "exit": 0}
-{"place": "net", "row": "ss -tan", "who": "bproc", "us": 10620, "worst": 12878, "kib": 2376, "exit": 0}
-{"place": "net", "row": "ss -tan", "who": "original", "us": 18218, "worst": 23537, "kib": 4184, "exit": 0}
-{"place": "net", "row": "ss -tan", "who": "busybox", "us": 29059, "worst": 30588, "kib": 1520, "exit": 0}
-{"place": "net", "row": "ss -tan", "who": "toybox", "us": 28920, "worst": 30622, "kib": 612, "exit": 0}
-{"place": "net", "row": "lsof one port", "who": "bproc", "us": 14227, "worst": 16921, "kib": 808, "exit": 0}
-{"place": "net", "row": "lsof one port", "who": "original", "us": 83447, "worst": 93715, "kib": 4800, "exit": 0}
-{"place": "net", "row": "lsof one port", "who": "fuser", "us": 40021, "worst": 45502, "kib": 2244, "exit": 0}
-{"place": "net", "row": "lsof one port", "who": "lsfd", "us": 137833, "worst": 142759, "kib": 10164, "exit": 0}
-{"place": "net", "row": "lsof one port", "who": "ss", "us": 39267, "worst": 39962, "kib": 5456, "exit": 0}
-{"place": "net", "row": "lsof -nP -i", "who": "bproc", "us": 39253, "worst": 43083, "kib": 4324, "exit": 0}
-{"place": "net", "row": "lsof -nP -i", "who": "original", "us": 99475, "worst": 111175, "kib": 8588, "exit": 0}
-{"place": "net", "row": "lsof -nP -i", "who": "lsfd", "us": 182226, "worst": 192669, "kib": 20700, "exit": 0}
-{"place": "crowd", "row": "ps aux", "who": "bproc", "us": 32865, "worst": 33486, "kib": 3396, "exit": 0}
-{"place": "crowd", "row": "ps aux", "who": "original", "us": 225576, "worst": 231475, "kib": 14720, "exit": 0}
-{"place": "crowd", "row": "ps aux", "who": "busybox", "us": 100655, "worst": 119079, "kib": 1392, "exit": 0}
-{"place": "crowd", "row": "ps aux", "who": "toybox", "us": 217761, "worst": 238337, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "ps aux", "who": "uutils", "us": 1242, "worst": 1462, "kib": 3744, "exit": 1}
-{"place": "crowd", "row": "ps aux", "who": "procs", "us": 587457, "worst": 607421, "kib": 44852, "exit": 0}
-{"place": "crowd", "row": "ps -ef", "who": "bproc", "us": 25321, "worst": 26637, "kib": 3136, "exit": 0}
-{"place": "crowd", "row": "ps -ef", "who": "original", "us": 217479, "worst": 222359, "kib": 14448, "exit": 0}
-{"place": "crowd", "row": "ps -ef", "who": "busybox", "us": 98196, "worst": 108852, "kib": 1392, "exit": 0}
-{"place": "crowd", "row": "ps -ef", "who": "toybox", "us": 160173, "worst": 168839, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "ps -ef", "who": "uutils", "us": 350727, "worst": 384660, "kib": 32916, "exit": 0}
-{"place": "crowd", "row": "ps -eo pid,args", "who": "bproc", "us": 17528, "worst": 19584, "kib": 2284, "exit": 0}
-{"place": "crowd", "row": "ps -eo pid,args", "who": "original", "us": 198334, "worst": 209851, "kib": 13340, "exit": 0}
-{"place": "crowd", "row": "ps -eo pid,args", "who": "busybox", "us": 96743, "worst": 97097, "kib": 1392, "exit": 0}
-{"place": "crowd", "row": "ps -eo pid,args", "who": "toybox", "us": 129377, "worst": 134218, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "ps -eo pid,args", "who": "uutils", "us": 204383, "worst": 206579, "kib": 32872, "exit": 0}
-{"place": "crowd", "row": "ps -p", "who": "bproc", "us": 474, "worst": 590, "kib": 680, "exit": 0}
-{"place": "crowd", "row": "ps -p", "who": "original", "us": 189580, "worst": 191358, "kib": 13260, "exit": 0}
-{"place": "crowd", "row": "ps -p", "who": "toybox", "us": 85640, "worst": 96118, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "ps -p", "who": "uutils", "us": 271685, "worst": 277281, "kib": 4536, "exit": 0}
-{"place": "crowd", "row": "pgrep -f", "who": "bproc", "us": 22229, "worst": 23386, "kib": 808, "exit": 0}
-{"place": "crowd", "row": "pgrep -f", "who": "original", "us": 209949, "worst": 218700, "kib": 3388, "exit": 0}
-{"place": "crowd", "row": "pgrep -f", "who": "toybox", "us": 134822, "worst": 145721, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "pgrep -f", "who": "uutils", "us": 323904, "worst": 344964, "kib": 32856, "exit": 0}
-{"place": "crowd", "row": "pgrep -x", "who": "bproc", "us": 14081, "worst": 14738, "kib": 808, "exit": 0}
-{"place": "crowd", "row": "pgrep -x", "who": "original", "us": 207320, "worst": 216306, "kib": 3468, "exit": 0}
-{"place": "crowd", "row": "pgrep -x", "who": "toybox", "us": 92388, "worst": 94133, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "pgrep -x", "who": "uutils", "us": 316158, "worst": 322498, "kib": 32908, "exit": 0}
-{"place": "crowd", "row": "ss -ltnp", "who": "bproc", "us": 23798, "worst": 25915, "kib": 808, "exit": 0}
-{"place": "crowd", "row": "ss -ltnp", "who": "original", "us": 121062, "worst": 132008, "kib": 4152, "exit": 0}
-{"place": "crowd", "row": "ss -ltnp", "who": "toybox", "us": 139404, "worst": 154276, "kib": 612, "exit": 0}
-{"place": "crowd", "row": "ss -ltnp", "who": "somo", "us": 190735, "worst": 205351, "kib": 6640, "exit": 0}
-{"place": "crowd", "row": "lsof one port", "who": "bproc", "us": 21079, "worst": 23371, "kib": 808, "exit": 0}
-{"place": "crowd", "row": "lsof one port", "who": "original", "us": 220593, "worst": 230195, "kib": 5248, "exit": 0}
-{"place": "crowd", "row": "lsof one port", "who": "fuser", "us": 208600, "worst": 224749, "kib": 2184, "exit": 0}
-{"place": "crowd", "row": "lsof one port", "who": "lsfd", "us": 754308, "worst": 1084002, "kib": 62260, "exit": 0}
-{"place": "crowd", "row": "lsof one port", "who": "ss", "us": 117260, "worst": 120223, "kib": 4152, "exit": 0}
-{"place": "one", "row": "ps aux", "who": "bproc", "us": 141406, "worst": 150785, "kib": 3464, "exit": 0}
-{"place": "one", "row": "ps aux", "who": "original", "us": 218824, "worst": 224387, "kib": 14700, "exit": 0}
-{"place": "one", "row": "ps aux", "who": "busybox", "us": 102710, "worst": 107687, "kib": 1392, "exit": 0}
-{"place": "one", "row": "ps aux", "who": "toybox", "us": 218246, "worst": 222272, "kib": 612, "exit": 0}
-{"place": "one", "row": "ps aux", "who": "uutils", "us": 934, "worst": 1480, "kib": 3720, "exit": 1}
-{"place": "one", "row": "ps aux", "who": "procs", "us": 582873, "worst": 590215, "kib": 44784, "exit": 0}
-{"place": "one", "row": "ps -ef", "who": "bproc", "us": 107090, "worst": 115921, "kib": 3172, "exit": 0}
-{"place": "one", "row": "ps -ef", "who": "original", "us": 227306, "worst": 245117, "kib": 14448, "exit": 0}
-{"place": "one", "row": "ps -ef", "who": "busybox", "us": 108382, "worst": 120817, "kib": 1392, "exit": 0}
-{"place": "one", "row": "ps -ef", "who": "toybox", "us": 163992, "worst": 170941, "kib": 612, "exit": 0}
-{"place": "one", "row": "ps -ef", "who": "uutils", "us": 366433, "worst": 418620, "kib": 32956, "exit": 0}
-{"place": "one", "row": "ps -eo pid,args", "who": "bproc", "us": 55357, "worst": 58820, "kib": 2308, "exit": 0}
-{"place": "one", "row": "ps -eo pid,args", "who": "original", "us": 191945, "worst": 206557, "kib": 13296, "exit": 0}
-{"place": "one", "row": "ps -eo pid,args", "who": "busybox", "us": 94398, "worst": 96135, "kib": 1392, "exit": 0}
-{"place": "one", "row": "ps -eo pid,args", "who": "toybox", "us": 130019, "worst": 138628, "kib": 612, "exit": 0}
-{"place": "one", "row": "ps -eo pid,args", "who": "uutils", "us": 201430, "worst": 216747, "kib": 32756, "exit": 0}
-{"place": "one", "row": "ps -p", "who": "bproc", "us": 373, "worst": 456, "kib": 680, "exit": 0}
-{"place": "one", "row": "ps -p", "who": "original", "us": 187420, "worst": 191151, "kib": 13304, "exit": 0}
-{"place": "one", "row": "ps -p", "who": "toybox", "us": 83382, "worst": 85581, "kib": 612, "exit": 0}
-{"place": "one", "row": "ps -p", "who": "uutils", "us": 272665, "worst": 283093, "kib": 4472, "exit": 0}
-{"place": "one", "row": "pgrep -f", "who": "bproc", "us": 80835, "worst": 82274, "kib": 808, "exit": 0}
-{"place": "one", "row": "pgrep -f", "who": "original", "us": 206551, "worst": 229019, "kib": 3240, "exit": 0}
-{"place": "one", "row": "pgrep -f", "who": "toybox", "us": 131594, "worst": 144449, "kib": 612, "exit": 0}
-{"place": "one", "row": "pgrep -f", "who": "uutils", "us": 320164, "worst": 335553, "kib": 32856, "exit": 0}
-{"place": "one", "row": "pgrep -x", "who": "bproc", "us": 40341, "worst": 45515, "kib": 808, "exit": 0}
-{"place": "one", "row": "pgrep -x", "who": "original", "us": 213721, "worst": 238549, "kib": 3468, "exit": 0}
-{"place": "one", "row": "pgrep -x", "who": "toybox", "us": 91778, "worst": 95812, "kib": 612, "exit": 0}
-{"place": "one", "row": "pgrep -x", "who": "uutils", "us": 323659, "worst": 337702, "kib": 32960, "exit": 0}
-{"place": "one", "row": "ss -ltnp", "who": "bproc", "us": 78471, "worst": 123809, "kib": 808, "exit": 0}
-{"place": "one", "row": "ss -ltnp", "who": "original", "us": 120161, "worst": 145736, "kib": 4144, "exit": 0}
-{"place": "one", "row": "ss -ltnp", "who": "toybox", "us": 137173, "worst": 154018, "kib": 612, "exit": 0}
-{"place": "one", "row": "ss -ltnp", "who": "somo", "us": 184007, "worst": 195799, "kib": 6620, "exit": 0}
-{"place": "one", "row": "lsof one port", "who": "bproc", "us": 74884, "worst": 79096, "kib": 808, "exit": 0}
-{"place": "one", "row": "lsof one port", "who": "original", "us": 218611, "worst": 227965, "kib": 5364, "exit": 0}
-{"place": "one", "row": "lsof one port", "who": "fuser", "us": 205285, "worst": 212897, "kib": 2184, "exit": 0}
-{"place": "one", "row": "lsof one port", "who": "lsfd", "us": 757532, "worst": 780328, "kib": 62300, "exit": 0}
-{"place": "one", "row": "lsof one port", "who": "ss", "us": 116563, "worst": 122671, "kib": 4168, "exit": 0}
+{"place": "small", "row": "ps aux", "who": "bproc", "us": 2348, "worst": 46276, "kib": 1032, "exit": 0}
+{"place": "small", "row": "ps aux", "who": "original", "us": 9971, "worst": 25289, "kib": 4052, "exit": 0}
+{"place": "small", "row": "ps aux", "who": "busybox", "us": 3743, "worst": 8389, "kib": 924, "exit": 0}
+{"place": "small", "row": "ps aux", "who": "toybox", "us": 6295, "worst": 10554, "kib": 756, "exit": 0}
+{"place": "small", "row": "ps aux", "who": "uutils", "us": 1391, "worst": 4194, "kib": 2560, "exit": 1}
+{"place": "small", "row": "ps aux", "who": "procs", "us": 124284, "worst": 138534, "kib": 5332, "exit": 0}
+{"place": "small", "row": "ps -ef", "who": "bproc", "us": 1943, "worst": 5311, "kib": 1032, "exit": 0}
+{"place": "small", "row": "ps -ef", "who": "original", "us": 9378, "worst": 18546, "kib": 4016, "exit": 0}
+{"place": "small", "row": "ps -ef", "who": "busybox", "us": 3584, "worst": 6112, "kib": 924, "exit": 0}
+{"place": "small", "row": "ps -ef", "who": "toybox", "us": 4516, "worst": 8164, "kib": 756, "exit": 0}
+{"place": "small", "row": "ps -ef", "who": "uutils", "us": 22439, "worst": 39669, "kib": 3200, "exit": 0}
+{"place": "small", "row": "ps -eo pid,args", "who": "bproc", "us": 1471, "worst": 4583, "kib": 1032, "exit": 0}
+{"place": "small", "row": "ps -eo pid,args", "who": "original", "us": 8158, "worst": 18496, "kib": 3884, "exit": 0}
+{"place": "small", "row": "ps -eo pid,args", "who": "busybox", "us": 3159, "worst": 6898, "kib": 924, "exit": 0}
+{"place": "small", "row": "ps -eo pid,args", "who": "toybox", "us": 3835, "worst": 7369, "kib": 756, "exit": 0}
+{"place": "small", "row": "ps -eo pid,args", "who": "uutils", "us": 11034, "worst": 27256, "kib": 3228, "exit": 0}
+{"place": "small", "row": "ps -p", "who": "bproc", "us": 700, "worst": 1181, "kib": 904, "exit": 0}
+{"place": "small", "row": "ps -p", "who": "original", "us": 7960, "worst": 12867, "kib": 3868, "exit": 0}
+{"place": "small", "row": "ps -p", "who": "toybox", "us": 2957, "worst": 5711, "kib": 756, "exit": 0}
+{"place": "small", "row": "ps -p", "who": "uutils", "us": 15893, "worst": 27945, "kib": 3200, "exit": 0}
+{"place": "small", "row": "pgrep -f", "who": "bproc", "us": 2533, "worst": 4020, "kib": 868, "exit": 1}
+{"place": "small", "row": "pgrep -f", "who": "original", "us": 9911, "worst": 15473, "kib": 3388, "exit": 1}
+{"place": "small", "row": "pgrep -f", "who": "toybox", "us": 6762, "worst": 9355, "kib": 756, "exit": 1}
+{"place": "small", "row": "pgrep -f", "who": "uutils", "us": 19442, "worst": 27475, "kib": 3564, "exit": 1}
+{"place": "small", "row": "pgrep -x", "who": "bproc", "us": 1746, "worst": 2959, "kib": 868, "exit": 0}
+{"place": "small", "row": "pgrep -x", "who": "original", "us": 8633, "worst": 14777, "kib": 3384, "exit": 0}
+{"place": "small", "row": "pgrep -x", "who": "toybox", "us": 4568, "worst": 7685, "kib": 756, "exit": 0}
+{"place": "small", "row": "pgrep -x", "who": "uutils", "us": 16695, "worst": 28509, "kib": 3588, "exit": 0}
+{"place": "small", "row": "ss -ltnp", "who": "bproc", "us": 3430, "worst": 5448, "kib": 996, "exit": 0}
+{"place": "small", "row": "ss -ltnp", "who": "original", "us": 21907, "worst": 37594, "kib": 3944, "exit": 0}
+{"place": "small", "row": "ss -ltnp", "who": "toybox", "us": 10090, "worst": 16184, "kib": 756, "exit": 0}
+{"place": "small", "row": "ss -ltnp", "who": "somo", "us": 53398, "worst": 114514, "kib": 2416, "exit": 0}
+{"place": "small", "row": "ss -tan", "who": "bproc", "us": 15355, "worst": 23944, "kib": 804, "exit": 0}
+{"place": "small", "row": "ss -tan", "who": "original", "us": 30131, "worst": 44062, "kib": 3872, "exit": 0}
+{"place": "small", "row": "ss -tan", "who": "busybox", "us": 9646, "worst": 12757, "kib": 944, "exit": 0}
+{"place": "small", "row": "ss -tan", "who": "toybox", "us": 7787, "worst": 11497, "kib": 756, "exit": 0}
+{"place": "small", "row": "lsof one port", "who": "bproc", "us": 3697, "worst": 5979, "kib": 996, "exit": 0}
+{"place": "small", "row": "lsof one port", "who": "original", "us": 24781, "worst": 41336, "kib": 3832, "exit": 0}
+{"place": "small", "row": "lsof one port", "who": "fuser", "us": 13108, "worst": 20537, "kib": 2244, "exit": 0}
+{"place": "small", "row": "lsof one port", "who": "lsfd", "us": 39796, "worst": 64165, "kib": 3580, "exit": 0}
+{"place": "small", "row": "lsof one port", "who": "ss", "us": 24850, "worst": 42944, "kib": 3932, "exit": 0}
+{"place": "small", "row": "lsof -nP -i", "who": "bproc", "us": 12144, "worst": 20164, "kib": 1088, "exit": 0}
+{"place": "small", "row": "lsof -nP -i", "who": "original", "us": 27766, "worst": 49824, "kib": 3772, "exit": 0}
+{"place": "small", "row": "lsof -nP -i", "who": "lsfd", "us": 34557, "worst": 117548, "kib": 3548, "exit": 0}
+{"place": "small", "row": "free -m", "who": "bproc", "us": 578, "worst": 1196, "kib": 588, "exit": 0}
+{"place": "small", "row": "free -m", "who": "original", "us": 2153, "worst": 3534, "kib": 2832, "exit": 0}
+{"place": "small", "row": "free -m", "who": "busybox", "us": 632, "worst": 1141, "kib": 924, "exit": 0}
+{"place": "small", "row": "free -m", "who": "toybox", "us": 638, "worst": 2136, "kib": 588, "exit": 0}
+{"place": "small", "row": "free -m", "who": "uutils", "us": 1279, "worst": 4380, "kib": 1092, "exit": 0}
+{"place": "small", "row": "uptime", "who": "bproc", "us": 622, "worst": 1077, "kib": 908, "exit": 0}
+{"place": "small", "row": "uptime", "who": "original", "us": 2102, "worst": 3482, "kib": 2996, "exit": 0}
+{"place": "small", "row": "uptime", "who": "busybox", "us": 640, "worst": 1802, "kib": 924, "exit": 0}
+{"place": "small", "row": "uptime", "who": "toybox", "us": 691, "worst": 1158, "kib": 640, "exit": 0}
+{"place": "small", "row": "mount", "who": "bproc", "us": 718, "worst": 1102, "kib": 588, "exit": 0}
+{"place": "small", "row": "mount", "who": "original", "us": 2455, "worst": 3883, "kib": 3084, "exit": 0}
+{"place": "small", "row": "mount", "who": "busybox", "us": 741, "worst": 1257, "kib": 924, "exit": 0}
+{"place": "small", "row": "mount", "who": "toybox", "us": 1004, "worst": 1666, "kib": 588, "exit": 0}
+{"place": "small", "row": "kill -0", "who": "bproc", "us": 464, "worst": 812, "kib": 588, "exit": 0}
+{"place": "small", "row": "kill -0", "who": "original", "us": 1155, "worst": 2023, "kib": 1880, "exit": 0}
+{"place": "small", "row": "kill -0", "who": "busybox", "us": 489, "worst": 799, "kib": 924, "exit": 0}
+{"place": "small", "row": "kill -0", "who": "toybox", "us": 570, "worst": 1149, "kib": 588, "exit": 0}
+{"place": "net", "row": "ss -ltnp", "who": "bproc", "us": 34776, "worst": 57438, "kib": 888, "exit": 0}
+{"place": "net", "row": "ss -ltnp", "who": "original", "us": 105230, "worst": 108802, "kib": 5444, "exit": 0}
+{"place": "net", "row": "ss -ltnp", "who": "toybox", "us": 233683, "worst": 240854, "kib": 1140, "exit": 0}
+{"place": "net", "row": "ss -ltnp", "who": "somo", "us": 178559, "worst": 188728, "kib": 13824, "exit": 0}
+{"place": "net", "row": "ss -tan", "who": "bproc", "us": 32466, "worst": 35120, "kib": 2368, "exit": 0}
+{"place": "net", "row": "ss -tan", "who": "original", "us": 54041, "worst": 63900, "kib": 4068, "exit": 0}
+{"place": "net", "row": "ss -tan", "who": "busybox", "us": 80372, "worst": 118905, "kib": 944, "exit": 0}
+{"place": "net", "row": "ss -tan", "who": "toybox", "us": 56388, "worst": 69775, "kib": 756, "exit": 0}
+{"place": "net", "row": "lsof one port", "who": "bproc", "us": 32972, "worst": 48449, "kib": 900, "exit": 0}
+{"place": "net", "row": "lsof one port", "who": "original", "us": 212659, "worst": 261235, "kib": 4856, "exit": 0}
+{"place": "net", "row": "lsof one port", "who": "fuser", "us": 84209, "worst": 120704, "kib": 2244, "exit": 0}
+{"place": "net", "row": "lsof one port", "who": "lsfd", "us": 377789, "worst": 408382, "kib": 10204, "exit": 0}
+{"place": "net", "row": "lsof one port", "who": "ss", "us": 105138, "worst": 122648, "kib": 5452, "exit": 0}
+{"place": "net", "row": "lsof -nP -i", "who": "bproc", "us": 72006, "worst": 86049, "kib": 5004, "exit": 0}
+{"place": "net", "row": "lsof -nP -i", "who": "original", "us": 217275, "worst": 255671, "kib": 8580, "exit": 0}
+{"place": "net", "row": "lsof -nP -i", "who": "lsfd", "us": 425698, "worst": 467916, "kib": 20704, "exit": 0}
+{"place": "crowd", "row": "ps aux", "who": "bproc", "us": 71960, "worst": 75778, "kib": 3876, "exit": 0}
+{"place": "crowd", "row": "ps aux", "who": "original", "us": 467990, "worst": 505299, "kib": 14712, "exit": 0}
+{"place": "crowd", "row": "ps aux", "who": "busybox", "us": 206488, "worst": 222684, "kib": 872, "exit": 0}
+{"place": "crowd", "row": "ps aux", "who": "toybox", "us": 412934, "worst": 456869, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "ps aux", "who": "uutils", "us": 1295, "worst": 1897, "kib": 2556, "exit": 1}
+{"place": "crowd", "row": "ps aux", "who": "procs", "us": 1261677, "worst": 1365513, "kib": 41432, "exit": 0}
+{"place": "crowd", "row": "ps -ef", "who": "bproc", "us": 51579, "worst": 64849, "kib": 3612, "exit": 0}
+{"place": "crowd", "row": "ps -ef", "who": "original", "us": 473712, "worst": 489228, "kib": 14456, "exit": 0}
+{"place": "crowd", "row": "ps -ef", "who": "busybox", "us": 227120, "worst": 238594, "kib": 916, "exit": 0}
+{"place": "crowd", "row": "ps -ef", "who": "toybox", "us": 285687, "worst": 289492, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "ps -ef", "who": "uutils", "us": 894228, "worst": 993569, "kib": 34556, "exit": 0}
+{"place": "crowd", "row": "ps -eo pid,args", "who": "bproc", "us": 32216, "worst": 38918, "kib": 2684, "exit": 0}
+{"place": "crowd", "row": "ps -eo pid,args", "who": "original", "us": 424735, "worst": 466915, "kib": 13304, "exit": 0}
+{"place": "crowd", "row": "ps -eo pid,args", "who": "busybox", "us": 180916, "worst": 197503, "kib": 916, "exit": 0}
+{"place": "crowd", "row": "ps -eo pid,args", "who": "toybox", "us": 240630, "worst": 257041, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "ps -eo pid,args", "who": "uutils", "us": 534822, "worst": 546728, "kib": 34544, "exit": 0}
+{"place": "crowd", "row": "ps -p", "who": "bproc", "us": 822, "worst": 1045, "kib": 904, "exit": 0}
+{"place": "crowd", "row": "ps -p", "who": "original", "us": 386101, "worst": 395084, "kib": 13260, "exit": 0}
+{"place": "crowd", "row": "ps -p", "who": "toybox", "us": 146006, "worst": 152759, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "ps -p", "who": "uutils", "us": 612125, "worst": 637373, "kib": 3200, "exit": 0}
+{"place": "crowd", "row": "pgrep -f", "who": "bproc", "us": 42231, "worst": 47441, "kib": 1208, "exit": 0}
+{"place": "crowd", "row": "pgrep -f", "who": "original", "us": 459619, "worst": 468760, "kib": 3240, "exit": 0}
+{"place": "crowd", "row": "pgrep -f", "who": "toybox", "us": 258152, "worst": 283828, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "pgrep -f", "who": "uutils", "us": 743382, "worst": 772650, "kib": 34892, "exit": 0}
+{"place": "crowd", "row": "pgrep -x", "who": "bproc", "us": 28030, "worst": 29412, "kib": 1208, "exit": 0}
+{"place": "crowd", "row": "pgrep -x", "who": "original", "us": 457346, "worst": 473323, "kib": 3432, "exit": 0}
+{"place": "crowd", "row": "pgrep -x", "who": "toybox", "us": 164494, "worst": 183008, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "pgrep -x", "who": "uutils", "us": 752079, "worst": 820215, "kib": 34820, "exit": 0}
+{"place": "crowd", "row": "ss -ltnp", "who": "bproc", "us": 46492, "worst": 65403, "kib": 1144, "exit": 0}
+{"place": "crowd", "row": "ss -ltnp", "who": "original", "us": 257890, "worst": 280750, "kib": 4168, "exit": 0}
+{"place": "crowd", "row": "ss -ltnp", "who": "toybox", "us": 269572, "worst": 303603, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "ss -ltnp", "who": "somo", "us": 461317, "worst": 479135, "kib": 5008, "exit": 0}
+{"place": "crowd", "row": "lsof one port", "who": "bproc", "us": 44134, "worst": 49450, "kib": 1156, "exit": 0}
+{"place": "crowd", "row": "lsof one port", "who": "original", "us": 468493, "worst": 484927, "kib": 5268, "exit": 0}
+{"place": "crowd", "row": "lsof one port", "who": "fuser", "us": 420796, "worst": 507705, "kib": 2188, "exit": 0}
+{"place": "crowd", "row": "lsof one port", "who": "lsfd", "us": 1792358, "worst": 2634573, "kib": 62320, "exit": 0}
+{"place": "crowd", "row": "lsof one port", "who": "ss", "us": 247892, "worst": 271694, "kib": 4164, "exit": 0}
+{"place": "one", "row": "ps aux", "who": "bproc", "us": 247681, "worst": 257197, "kib": 3776, "exit": 0}
+{"place": "one", "row": "ps aux", "who": "original", "us": 427664, "worst": 477080, "kib": 14672, "exit": 0}
+{"place": "one", "row": "ps aux", "who": "busybox", "us": 195772, "worst": 203599, "kib": 920, "exit": 0}
+{"place": "one", "row": "ps aux", "who": "toybox", "us": 376647, "worst": 382392, "kib": 756, "exit": 0}
+{"place": "one", "row": "ps aux", "who": "uutils", "us": 965, "worst": 1037, "kib": 2560, "exit": 1}
+{"place": "one", "row": "ps aux", "who": "procs", "us": 1226197, "worst": 1253886, "kib": 41432, "exit": 0}
+{"place": "one", "row": "ps -ef", "who": "bproc", "us": 191493, "worst": 208164, "kib": 3512, "exit": 0}
+{"place": "one", "row": "ps -ef", "who": "original", "us": 449571, "worst": 512397, "kib": 14504, "exit": 0}
+{"place": "one", "row": "ps -ef", "who": "busybox", "us": 202295, "worst": 235063, "kib": 924, "exit": 0}
+{"place": "one", "row": "ps -ef", "who": "toybox", "us": 281191, "worst": 304497, "kib": 756, "exit": 0}
+{"place": "one", "row": "ps -ef", "who": "uutils", "us": 911276, "worst": 1192782, "kib": 34552, "exit": 0}
+{"place": "one", "row": "ps -eo pid,args", "who": "bproc", "us": 91540, "worst": 93552, "kib": 2568, "exit": 0}
+{"place": "one", "row": "ps -eo pid,args", "who": "original", "us": 401407, "worst": 420631, "kib": 13280, "exit": 0}
+{"place": "one", "row": "ps -eo pid,args", "who": "busybox", "us": 176967, "worst": 293438, "kib": 924, "exit": 0}
+{"place": "one", "row": "ps -eo pid,args", "who": "toybox", "us": 234178, "worst": 251170, "kib": 756, "exit": 0}
+{"place": "one", "row": "ps -eo pid,args", "who": "uutils", "us": 511633, "worst": 539702, "kib": 34556, "exit": 0}
+{"place": "one", "row": "ps -p", "who": "bproc", "us": 464, "worst": 481, "kib": 904, "exit": 0}
+{"place": "one", "row": "ps -p", "who": "original", "us": 366420, "worst": 374222, "kib": 13260, "exit": 0}
+{"place": "one", "row": "ps -p", "who": "toybox", "us": 139101, "worst": 149079, "kib": 756, "exit": 0}
+{"place": "one", "row": "ps -p", "who": "uutils", "us": 576524, "worst": 603702, "kib": 3200, "exit": 0}
+{"place": "one", "row": "pgrep -f", "who": "bproc", "us": 111554, "worst": 116785, "kib": 1124, "exit": 0}
+{"place": "one", "row": "pgrep -f", "who": "original", "us": 417937, "worst": 464634, "kib": 3292, "exit": 0}
+{"place": "one", "row": "pgrep -f", "who": "toybox", "us": 231246, "worst": 235312, "kib": 756, "exit": 0}
+{"place": "one", "row": "pgrep -f", "who": "uutils", "us": 694874, "worst": 708082, "kib": 34892, "exit": 0}
+{"place": "one", "row": "pgrep -x", "who": "bproc", "us": 66443, "worst": 69472, "kib": 1124, "exit": 0}
+{"place": "one", "row": "pgrep -x", "who": "original", "us": 426792, "worst": 452278, "kib": 3476, "exit": 0}
+{"place": "one", "row": "pgrep -x", "who": "toybox", "us": 155188, "worst": 166017, "kib": 756, "exit": 0}
+{"place": "one", "row": "pgrep -x", "who": "uutils", "us": 708914, "worst": 746498, "kib": 34820, "exit": 0}
+{"place": "one", "row": "ss -ltnp", "who": "bproc", "us": 129873, "worst": 133196, "kib": 1144, "exit": 0}
+{"place": "one", "row": "ss -ltnp", "who": "original", "us": 224898, "worst": 239622, "kib": 4176, "exit": 0}
+{"place": "one", "row": "ss -ltnp", "who": "toybox", "us": 259416, "worst": 261979, "kib": 756, "exit": 0}
+{"place": "one", "row": "ss -ltnp", "who": "somo", "us": 404565, "worst": 412857, "kib": 5000, "exit": 0}
+{"place": "one", "row": "lsof one port", "who": "bproc", "us": 141330, "worst": 146972, "kib": 1156, "exit": 0}
+{"place": "one", "row": "lsof one port", "who": "original", "us": 478896, "worst": 510571, "kib": 5356, "exit": 0}
+{"place": "one", "row": "lsof one port", "who": "fuser", "us": 427542, "worst": 468074, "kib": 2244, "exit": 0}
+{"place": "one", "row": "lsof one port", "who": "lsfd", "us": 1878315, "worst": 2092741, "kib": 62420, "exit": 0}
+{"place": "one", "row": "lsof one port", "who": "ss", "us": 245887, "worst": 263041, "kib": 4164, "exit": 0}
+{"place": "small", "row": "ps aux", "who": "bproc", "us": 2364, "worst": 121384, "kib": 1032, "exit": 0}
+{"place": "small", "row": "ps aux", "who": "original", "us": 10162, "worst": 42461, "kib": 4052, "exit": 0}
+{"place": "small", "row": "ps aux", "who": "busybox", "us": 3805, "worst": 6974, "kib": 924, "exit": 0}
+{"place": "small", "row": "ps aux", "who": "toybox", "us": 6655, "worst": 12451, "kib": 756, "exit": 0}
+{"place": "small", "row": "ps aux", "who": "uutils", "us": 1405, "worst": 41436, "kib": 2560, "exit": 1}
+{"place": "small", "row": "ps aux", "who": "procs", "us": 125208, "worst": 145372, "kib": 5348, "exit": 0}
+{"place": "small", "row": "ps -ef", "who": "bproc", "us": 1888, "worst": 55390, "kib": 1032, "exit": 0}
+{"place": "small", "row": "ps -ef", "who": "original", "us": 9700, "worst": 53142, "kib": 4016, "exit": 0}
+{"place": "small", "row": "ps -ef", "who": "busybox", "us": 3532, "worst": 54967, "kib": 924, "exit": 0}
+{"place": "small", "row": "ps -ef", "who": "toybox", "us": 4664, "worst": 46144, "kib": 756, "exit": 0}
+{"place": "small", "row": "ps -ef", "who": "uutils", "us": 22581, "worst": 41919, "kib": 3212, "exit": 0}
+{"place": "small", "row": "ps -eo pid,args", "who": "bproc", "us": 1476, "worst": 2307, "kib": 1032, "exit": 0}
+{"place": "small", "row": "ps -eo pid,args", "who": "original", "us": 7954, "worst": 14718, "kib": 3868, "exit": 0}
+{"place": "small", "row": "ps -eo pid,args", "who": "busybox", "us": 2991, "worst": 5459, "kib": 924, "exit": 0}
+{"place": "small", "row": "ps -eo pid,args", "who": "toybox", "us": 3850, "worst": 7352, "kib": 756, "exit": 0}
+{"place": "small", "row": "ps -eo pid,args", "who": "uutils", "us": 10765, "worst": 19574, "kib": 3208, "exit": 0}
+{"place": "small", "row": "ps -p", "who": "bproc", "us": 715, "worst": 1422, "kib": 904, "exit": 0}
+{"place": "small", "row": "ps -p", "who": "original", "us": 8062, "worst": 29552, "kib": 3868, "exit": 0}
+{"place": "small", "row": "ps -p", "who": "toybox", "us": 2846, "worst": 5961, "kib": 756, "exit": 0}
+{"place": "small", "row": "ps -p", "who": "uutils", "us": 15620, "worst": 70441, "kib": 3200, "exit": 0}
+{"place": "small", "row": "pgrep -f", "who": "bproc", "us": 2336, "worst": 4337, "kib": 868, "exit": 1}
+{"place": "small", "row": "pgrep -f", "who": "original", "us": 8439, "worst": 12623, "kib": 3388, "exit": 1}
+{"place": "small", "row": "pgrep -f", "who": "toybox", "us": 5694, "worst": 10871, "kib": 756, "exit": 1}
+{"place": "small", "row": "pgrep -f", "who": "uutils", "us": 14961, "worst": 26406, "kib": 3568, "exit": 1}
+{"place": "small", "row": "pgrep -x", "who": "bproc", "us": 1662, "worst": 2642, "kib": 868, "exit": 0}
+{"place": "small", "row": "pgrep -x", "who": "original", "us": 8211, "worst": 11871, "kib": 3384, "exit": 0}
+{"place": "small", "row": "pgrep -x", "who": "toybox", "us": 4412, "worst": 7770, "kib": 756, "exit": 0}
+{"place": "small", "row": "pgrep -x", "who": "uutils", "us": 16024, "worst": 25784, "kib": 3588, "exit": 0}
+{"place": "small", "row": "ss -ltnp", "who": "bproc", "us": 3333, "worst": 183157, "kib": 996, "exit": 0}
+{"place": "small", "row": "ss -ltnp", "who": "original", "us": 21690, "worst": 39673, "kib": 3920, "exit": 0}
+{"place": "small", "row": "ss -ltnp", "who": "toybox", "us": 9709, "worst": 19177, "kib": 756, "exit": 0}
+{"place": "small", "row": "ss -ltnp", "who": "somo", "us": 51414, "worst": 91450, "kib": 2416, "exit": 0}
+{"place": "small", "row": "ss -tan", "who": "bproc", "us": 10043, "worst": 20232, "kib": 804, "exit": 0}
+{"place": "small", "row": "ss -tan", "who": "original", "us": 20792, "worst": 35925, "kib": 3840, "exit": 0}
+{"place": "small", "row": "ss -tan", "who": "busybox", "us": 6461, "worst": 11362, "kib": 944, "exit": 0}
+{"place": "small", "row": "ss -tan", "who": "toybox", "us": 5805, "worst": 10492, "kib": 756, "exit": 0}
+{"place": "small", "row": "lsof one port", "who": "bproc", "us": 3533, "worst": 5885, "kib": 968, "exit": 0}
+{"place": "small", "row": "lsof one port", "who": "original", "us": 24766, "worst": 40040, "kib": 3832, "exit": 0}
+{"place": "small", "row": "lsof one port", "who": "fuser", "us": 12753, "worst": 21058, "kib": 2244, "exit": 0}
+{"place": "small", "row": "lsof one port", "who": "lsfd", "us": 37756, "worst": 60231, "kib": 3584, "exit": 0}
+{"place": "small", "row": "lsof one port", "who": "ss", "us": 22115, "worst": 36714, "kib": 3920, "exit": 0}
+{"place": "small", "row": "lsof -nP -i", "who": "bproc", "us": 11794, "worst": 21389, "kib": 1108, "exit": 0}
+{"place": "small", "row": "lsof -nP -i", "who": "original", "us": 25210, "worst": 37451, "kib": 3796, "exit": 0}
+{"place": "small", "row": "lsof -nP -i", "who": "lsfd", "us": 32369, "worst": 52169, "kib": 3552, "exit": 0}
+{"place": "small", "row": "free -m", "who": "bproc", "us": 546, "worst": 910, "kib": 588, "exit": 0}
+{"place": "small", "row": "free -m", "who": "original", "us": 1997, "worst": 2879, "kib": 2848, "exit": 0}
+{"place": "small", "row": "free -m", "who": "busybox", "us": 678, "worst": 1411, "kib": 924, "exit": 0}
+{"place": "small", "row": "free -m", "who": "toybox", "us": 638, "worst": 1392, "kib": 588, "exit": 0}
+{"place": "small", "row": "free -m", "who": "uutils", "us": 1220, "worst": 1998, "kib": 1104, "exit": 0}
+{"place": "small", "row": "uptime", "who": "bproc", "us": 626, "worst": 1028, "kib": 908, "exit": 0}
+{"place": "small", "row": "uptime", "who": "original", "us": 2094, "worst": 3084, "kib": 2996, "exit": 0}
+{"place": "small", "row": "uptime", "who": "busybox", "us": 653, "worst": 1133, "kib": 924, "exit": 0}
+{"place": "small", "row": "uptime", "who": "toybox", "us": 709, "worst": 1391, "kib": 640, "exit": 0}
+{"place": "small", "row": "mount", "who": "bproc", "us": 693, "worst": 1118, "kib": 588, "exit": 0}
+{"place": "small", "row": "mount", "who": "original", "us": 2201, "worst": 8505, "kib": 3060, "exit": 0}
+{"place": "small", "row": "mount", "who": "busybox", "us": 723, "worst": 1190, "kib": 924, "exit": 0}
+{"place": "small", "row": "mount", "who": "toybox", "us": 1000, "worst": 1615, "kib": 588, "exit": 0}
+{"place": "small", "row": "kill -0", "who": "bproc", "us": 406, "worst": 923, "kib": 588, "exit": 0}
+{"place": "small", "row": "kill -0", "who": "original", "us": 1022, "worst": 1777, "kib": 1880, "exit": 0}
+{"place": "small", "row": "kill -0", "who": "busybox", "us": 419, "worst": 852, "kib": 924, "exit": 0}
+{"place": "small", "row": "kill -0", "who": "toybox", "us": 510, "worst": 1205, "kib": 588, "exit": 0}
+{"place": "net", "row": "ss -ltnp", "who": "bproc", "us": 30466, "worst": 52462, "kib": 944, "exit": 0}
+{"place": "net", "row": "ss -ltnp", "who": "original", "us": 98226, "worst": 113085, "kib": 5448, "exit": 0}
+{"place": "net", "row": "ss -ltnp", "who": "toybox", "us": 235340, "worst": 257453, "kib": 1140, "exit": 0}
+{"place": "net", "row": "ss -ltnp", "who": "somo", "us": 189070, "worst": 229469, "kib": 13844, "exit": 0}
+{"place": "net", "row": "ss -tan", "who": "bproc", "us": 23301, "worst": 36165, "kib": 2368, "exit": 0}
+{"place": "net", "row": "ss -tan", "who": "original", "us": 47749, "worst": 65610, "kib": 4156, "exit": 0}
+{"place": "net", "row": "ss -tan", "who": "busybox", "us": 70341, "worst": 108161, "kib": 912, "exit": 0}
+{"place": "net", "row": "ss -tan", "who": "toybox", "us": 51899, "worst": 67335, "kib": 756, "exit": 0}
+{"place": "net", "row": "lsof one port", "who": "bproc", "us": 30914, "worst": 32511, "kib": 988, "exit": 0}
+{"place": "net", "row": "lsof one port", "who": "original", "us": 213091, "worst": 230697, "kib": 4800, "exit": 0}
+{"place": "net", "row": "lsof one port", "who": "fuser", "us": 93684, "worst": 109833, "kib": 2188, "exit": 0}
+{"place": "net", "row": "lsof one port", "who": "lsfd", "us": 394776, "worst": 465666, "kib": 10204, "exit": 0}
+{"place": "net", "row": "lsof one port", "who": "ss", "us": 99786, "worst": 121592, "kib": 5444, "exit": 0}
+{"place": "net", "row": "lsof -nP -i", "who": "bproc", "us": 80553, "worst": 95177, "kib": 4988, "exit": 0}
+{"place": "net", "row": "lsof -nP -i", "who": "original", "us": 236476, "worst": 252929, "kib": 8624, "exit": 0}
+{"place": "net", "row": "lsof -nP -i", "who": "lsfd", "us": 453292, "worst": 566485, "kib": 20680, "exit": 0}
+{"place": "crowd", "row": "ps aux", "who": "bproc", "us": 67719, "worst": 74190, "kib": 3872, "exit": 0}
+{"place": "crowd", "row": "ps aux", "who": "original", "us": 459844, "worst": 503468, "kib": 14724, "exit": 0}
+{"place": "crowd", "row": "ps aux", "who": "busybox", "us": 227238, "worst": 239417, "kib": 912, "exit": 0}
+{"place": "crowd", "row": "ps aux", "who": "toybox", "us": 406592, "worst": 453224, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "ps aux", "who": "uutils", "us": 1381, "worst": 1930, "kib": 2556, "exit": 1}
+{"place": "crowd", "row": "ps aux", "who": "procs", "us": 1326892, "worst": 1342898, "kib": 41420, "exit": 0}
+{"place": "crowd", "row": "ps -ef", "who": "bproc", "us": 44919, "worst": 46258, "kib": 3612, "exit": 0}
+{"place": "crowd", "row": "ps -ef", "who": "original", "us": 513003, "worst": 540165, "kib": 14448, "exit": 0}
+{"place": "crowd", "row": "ps -ef", "who": "busybox", "us": 231686, "worst": 266742, "kib": 924, "exit": 0}
+{"place": "crowd", "row": "ps -ef", "who": "toybox", "us": 324895, "worst": 360970, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "ps -ef", "who": "uutils", "us": 979039, "worst": 1076953, "kib": 34524, "exit": 0}
+{"place": "crowd", "row": "ps -eo pid,args", "who": "bproc", "us": 31072, "worst": 35918, "kib": 2664, "exit": 0}
+{"place": "crowd", "row": "ps -eo pid,args", "who": "original", "us": 478920, "worst": 565069, "kib": 13212, "exit": 0}
+{"place": "crowd", "row": "ps -eo pid,args", "who": "busybox", "us": 212275, "worst": 240869, "kib": 924, "exit": 0}
+{"place": "crowd", "row": "ps -eo pid,args", "who": "toybox", "us": 292216, "worst": 324873, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "ps -eo pid,args", "who": "uutils", "us": 588904, "worst": 651740, "kib": 34556, "exit": 0}
+{"place": "crowd", "row": "ps -p", "who": "bproc", "us": 816, "worst": 1026, "kib": 904, "exit": 0}
+{"place": "crowd", "row": "ps -p", "who": "original", "us": 400849, "worst": 473310, "kib": 13296, "exit": 0}
+{"place": "crowd", "row": "ps -p", "who": "toybox", "us": 167477, "worst": 183422, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "ps -p", "who": "uutils", "us": 670744, "worst": 764090, "kib": 3200, "exit": 0}
+{"place": "crowd", "row": "pgrep -f", "who": "bproc", "us": 42664, "worst": 44050, "kib": 1208, "exit": 0}
+{"place": "crowd", "row": "pgrep -f", "who": "original", "us": 440110, "worst": 458577, "kib": 3404, "exit": 0}
+{"place": "crowd", "row": "pgrep -f", "who": "toybox", "us": 251965, "worst": 263819, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "pgrep -f", "who": "uutils", "us": 749120, "worst": 772481, "kib": 34868, "exit": 0}
+{"place": "crowd", "row": "pgrep -x", "who": "bproc", "us": 29988, "worst": 32641, "kib": 1208, "exit": 0}
+{"place": "crowd", "row": "pgrep -x", "who": "original", "us": 455164, "worst": 465740, "kib": 3460, "exit": 0}
+{"place": "crowd", "row": "pgrep -x", "who": "toybox", "us": 167257, "worst": 200123, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "pgrep -x", "who": "uutils", "us": 743604, "worst": 761493, "kib": 34820, "exit": 0}
+{"place": "crowd", "row": "ss -ltnp", "who": "bproc", "us": 43354, "worst": 46513, "kib": 1144, "exit": 0}
+{"place": "crowd", "row": "ss -ltnp", "who": "original", "us": 251268, "worst": 260585, "kib": 4156, "exit": 0}
+{"place": "crowd", "row": "ss -ltnp", "who": "toybox", "us": 273678, "worst": 279567, "kib": 756, "exit": 0}
+{"place": "crowd", "row": "ss -ltnp", "who": "somo", "us": 447462, "worst": 483540, "kib": 5004, "exit": 0}
+{"place": "crowd", "row": "lsof one port", "who": "bproc", "us": 44578, "worst": 52525, "kib": 1156, "exit": 0}
+{"place": "crowd", "row": "lsof one port", "who": "original", "us": 486991, "worst": 527294, "kib": 5240, "exit": 0}
+{"place": "crowd", "row": "lsof one port", "who": "fuser", "us": 417574, "worst": 475259, "kib": 2244, "exit": 0}
+{"place": "crowd", "row": "lsof one port", "who": "lsfd", "us": 1959818, "worst": 2548725, "kib": 62428, "exit": 0}
+{"place": "crowd", "row": "lsof one port", "who": "ss", "us": 249889, "worst": 280203, "kib": 4200, "exit": 0}
+{"place": "one", "row": "ps aux", "who": "bproc", "us": 293924, "worst": 305826, "kib": 3772, "exit": 0}
+{"place": "one", "row": "ps aux", "who": "original", "us": 524947, "worst": 579853, "kib": 14712, "exit": 0}
+{"place": "one", "row": "ps aux", "who": "busybox", "us": 221633, "worst": 249347, "kib": 924, "exit": 0}
+{"place": "one", "row": "ps aux", "who": "toybox", "us": 419880, "worst": 454224, "kib": 756, "exit": 0}
+{"place": "one", "row": "ps aux", "who": "uutils", "us": 968, "worst": 1138, "kib": 2560, "exit": 1}
+{"place": "one", "row": "ps aux", "who": "procs", "us": 1436318, "worst": 1639595, "kib": 41400, "exit": 0}
+{"place": "one", "row": "ps -ef", "who": "bproc", "us": 182887, "worst": 198365, "kib": 3516, "exit": 0}
+{"place": "one", "row": "ps -ef", "who": "original", "us": 480972, "worst": 524987, "kib": 14428, "exit": 0}
+{"place": "one", "row": "ps -ef", "who": "busybox", "us": 207101, "worst": 225600, "kib": 924, "exit": 0}
+{"place": "one", "row": "ps -ef", "who": "toybox", "us": 291277, "worst": 317337, "kib": 756, "exit": 0}
+{"place": "one", "row": "ps -ef", "who": "uutils", "us": 960184, "worst": 1128444, "kib": 34552, "exit": 0}
+{"place": "one", "row": "ps -eo pid,args", "who": "bproc", "us": 98822, "worst": 113755, "kib": 2568, "exit": 0}
+{"place": "one", "row": "ps -eo pid,args", "who": "original", "us": 429865, "worst": 442467, "kib": 13296, "exit": 0}
+{"place": "one", "row": "ps -eo pid,args", "who": "busybox", "us": 191471, "worst": 212689, "kib": 920, "exit": 0}
+{"place": "one", "row": "ps -eo pid,args", "who": "toybox", "us": 255162, "worst": 282502, "kib": 756, "exit": 0}
+{"place": "one", "row": "ps -eo pid,args", "who": "uutils", "us": 567830, "worst": 603510, "kib": 34552, "exit": 0}
+{"place": "one", "row": "ps -p", "who": "bproc", "us": 530, "worst": 611, "kib": 904, "exit": 0}
+{"place": "one", "row": "ps -p", "who": "original", "us": 398691, "worst": 464626, "kib": 13340, "exit": 0}
+{"place": "one", "row": "ps -p", "who": "toybox", "us": 154339, "worst": 199289, "kib": 756, "exit": 0}
+{"place": "one", "row": "ps -p", "who": "uutils", "us": 653552, "worst": 756427, "kib": 3200, "exit": 0}
+{"place": "one", "row": "pgrep -f", "who": "bproc", "us": 132375, "worst": 154108, "kib": 1124, "exit": 0}
+{"place": "one", "row": "pgrep -f", "who": "original", "us": 462437, "worst": 524421, "kib": 3288, "exit": 0}
+{"place": "one", "row": "pgrep -f", "who": "toybox", "us": 271313, "worst": 291841, "kib": 756, "exit": 0}
+{"place": "one", "row": "pgrep -f", "who": "uutils", "us": 763179, "worst": 856856, "kib": 34884, "exit": 0}
+{"place": "one", "row": "pgrep -x", "who": "bproc", "us": 68149, "worst": 73645, "kib": 1124, "exit": 0}
+{"place": "one", "row": "pgrep -x", "who": "original", "us": 433241, "worst": 462830, "kib": 3468, "exit": 0}
+{"place": "one", "row": "pgrep -x", "who": "toybox", "us": 161786, "worst": 173450, "kib": 756, "exit": 0}
+{"place": "one", "row": "pgrep -x", "who": "uutils", "us": 740909, "worst": 802213, "kib": 34820, "exit": 0}
+{"place": "one", "row": "ss -ltnp", "who": "bproc", "us": 134645, "worst": 143987, "kib": 1188, "exit": 0}
+{"place": "one", "row": "ss -ltnp", "who": "original", "us": 243553, "worst": 295575, "kib": 4140, "exit": 0}
+{"place": "one", "row": "ss -ltnp", "who": "toybox", "us": 281542, "worst": 345112, "kib": 756, "exit": 0}
+{"place": "one", "row": "ss -ltnp", "who": "somo", "us": 414532, "worst": 476902, "kib": 5016, "exit": 0}
+{"place": "one", "row": "lsof one port", "who": "bproc", "us": 136283, "worst": 141709, "kib": 1156, "exit": 0}
+{"place": "one", "row": "lsof one port", "who": "original", "us": 476403, "worst": 500995, "kib": 5368, "exit": 0}
+{"place": "one", "row": "lsof one port", "who": "fuser", "us": 413752, "worst": 441913, "kib": 2184, "exit": 0}
+{"place": "one", "row": "lsof one port", "who": "lsfd", "us": 1812442, "worst": 2104421, "kib": 62384, "exit": 0}
+{"place": "one", "row": "lsof one port", "who": "ss", "us": 243650, "worst": 264647, "kib": 4168, "exit": 0}

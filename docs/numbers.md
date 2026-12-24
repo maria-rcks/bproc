@@ -1,8 +1,8 @@
 # Numbers
 
-Median time of a whole call in milliseconds, from start to end, output to `/dev/null`. The programs ran in turn: 150 rounds on the quiet system, 11 with 10,000 sockets, 7 with 10,000 processes. All of that was done twice, one after the other, and the tables show the mean of both. Measured on December 23, 2026 on a virtual machine with 8 cores of an AMD EPYC and Linux 7.0, in containers with Debian 13.
+Median time of a whole call in milliseconds, from start to end, output to `/dev/null`. Each round has an order of its own, so that no program always runs after the same one: 150 rounds on the quiet system, 11 with 10,000 sockets, 7 with 10,000 processes. All of that was done twice, one after the other, and the tables show the mean of both. Measured on December 24, 2026 on a virtual machine with 16 cores of an AMD EPYC and Linux 7.0, in containers with Debian 13. This machine is slower than the one of the tables before, so compare within a row. Up to December 23 the order only moved on by one each round, so bproc always ran right after `procs`, which sleeps for 100 ms and leaves the processors cold.
 
-**Won, tied and lost.** bproc is compared with the best of all others in its row. A row is won or lost only when both measurements agree and the gap is wider than what bproc or that rival moved between them, and at least 3%. In the middle row they moved by 6% on the quiet system, 9% with 10,000 processes, 3% on a single core and 7% with 10,000 sockets, and at worst by 22%. Bold is the winner, or both in a tie.
+**Won, tied and lost.** bproc is compared with the best of all others in its row. A row is won or lost only when both measurements agree and the gap is wider than what bproc or that rival moved between them, and at least 3%. In the middle row they moved by 5% on the quiet system, 8% with 10,000 processes, also on a single core, and 12% with 10,000 sockets, and at worst by 42%. That was `ss -tan`, on a machine with other guests. Bold is the winner, or both in a tie.
 
 Raw results are in [numbers.jsonl](numbers.jsonl). `bench/all.sh RIVALS` repeats all of it, and `bench/page.py` makes these tables, the picture and the count in the README from it.
 
@@ -11,20 +11,20 @@ Raw results are in [numbers.jsonl](numbers.jsonl). `bench/all.sh RIVALS` repeats
 <!-- small -->
 | | bproc | original | busybox | toybox | uutils | procs | somo | fuser | ss | lsfd |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `ps aux` | 1.55 | 3.32 | **1.04** | 2.08 | refuses | 106.23 |  |  |  |  |
-| `ps -ef` | **0.89** | 2.74 | **0.92** | 1.51 | 4.04 |  |  |  |  |  |
-| `ps -eo pid,args` | **0.52** | 2.37 | 0.84 | 1.17 | 2.49 |  |  |  |  |  |
-| `ps -p` | **0.21** | 2.31 |  | 0.89 | 3.36 |  |  |  |  |  |
-| `pgrep -f` | **0.68** | 2.21 |  | 1.64 | 3.50 |  |  |  |  |  |
-| `pgrep -x` | **0.42** | 2.15 |  | 1.35 | 3.33 |  |  |  |  |  |
-| `ss -ltnp` | **0.98** | 6.43 |  | 2.23 |  |  | 12.99 |  |  |  |
-| `ss -tan` | 3.39 | 7.11 | 1.09 | **1.03** |  |  |  |  |  |  |
-| `lsof one port` | **0.93** | 10.78 |  |  |  |  |  | 2.67 | 6.34 | 9.52 |
-| `lsof -nP -i` | **3.31** | 8.94 |  |  |  |  |  |  |  | 8.18 |
-| `free -m` | **0.14** | 0.54 | 0.21 | **0.14** | 0.47 |  |  |  |  |  |
-| `uptime` | **0.13** | 0.51 | 0.20 | 0.14 |  |  |  |  |  |  |
-| `mount` | **0.19** | 0.61 | 0.22 | 0.23 |  |  |  |  |  |  |
-| `kill -0` | **0.10** | 0.30 | 0.17 | 0.13 |  |  |  |  |  |  |
+| `ps aux` | **2.36** | 10.07 | 3.77 | 6.47 | refuses | 124.75 |  |  |  |  |
+| `ps -ef` | **1.92** | 9.54 | 3.56 | 4.59 | 22.51 |  |  |  |  |  |
+| `ps -eo pid,args` | **1.47** | 8.06 | 3.08 | 3.84 | 10.90 |  |  |  |  |  |
+| `ps -p` | **0.71** | 8.01 |  | 2.90 | 15.76 |  |  |  |  |  |
+| `pgrep -f` | **2.43** | 9.18 |  | 6.23 | 17.20 |  |  |  |  |  |
+| `pgrep -x` | **1.70** | 8.42 |  | 4.49 | 16.36 |  |  |  |  |  |
+| `ss -ltnp` | **3.38** | 21.80 |  | 9.90 |  |  | 52.41 |  |  |  |
+| `ss -tan` | 12.70 | 25.46 | 8.05 | **6.80** |  |  |  |  |  |  |
+| `lsof one port` | **3.62** | 24.77 |  |  |  |  |  | 12.93 | 23.48 | 38.78 |
+| `lsof -nP -i` | **11.97** | 26.49 |  |  |  |  |  |  |  | 33.46 |
+| `free -m` | **0.56** | 2.08 | 0.66 | 0.64 | 1.25 |  |  |  |  |  |
+| `uptime` | **0.62** | 2.10 | **0.65** | 0.70 |  |  |  |  |  |  |
+| `mount` | **0.71** | 2.33 | **0.73** | 1.00 |  |  |  |  |  |  |
+| `kill -0` | **0.43** | 1.09 | **0.45** | 0.54 |  |  |  |  |  |  |
 <!-- end -->
 
 ## 10,000 processes
@@ -32,14 +32,14 @@ Raw results are in [numbers.jsonl](numbers.jsonl). `bench/all.sh RIVALS` repeats
 <!-- crowd -->
 | | bproc | original | busybox | toybox | uutils | procs | somo | fuser | ss | lsfd |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `ps aux` | **34.37** | 226.69 | 103.68 | 221.76 | refuses | 588.57 |  |  |  |  |
-| `ps -ef` | **25.92** | 221.19 | 99.94 | 164.64 | 360.22 |  |  |  |  |  |
-| `ps -eo pid,args` | **17.52** | 197.17 | 94.97 | 129.32 | 202.33 |  |  |  |  |  |
-| `ps -p` | **0.48** | 188.14 |  | 83.78 | 269.42 |  |  |  |  |  |
-| `pgrep -f` | **21.74** | 209.11 |  | 132.94 | 318.38 |  |  |  |  |  |
-| `pgrep -x` | **14.87** | 208.11 |  | 91.70 | 319.67 |  |  |  |  |  |
-| `ss -ltnp` | **22.53** | 118.47 |  | 138.21 |  |  | 184.02 |  |  |  |
-| `lsof one port` | **21.93** | 224.29 |  |  |  |  |  | 216.27 | 124.14 | 784.31 |
+| `ps aux` | **69.84** | 463.92 | 216.86 | 409.76 | refuses | 1294.28 |  |  |  |  |
+| `ps -ef` | **48.25** | 493.36 | 229.40 | 305.29 | 936.63 |  |  |  |  |  |
+| `ps -eo pid,args` | **31.64** | 451.83 | 196.60 | 266.42 | 561.86 |  |  |  |  |  |
+| `ps -p` | **0.82** | 393.48 |  | 156.74 | 641.43 |  |  |  |  |  |
+| `pgrep -f` | **42.45** | 449.86 |  | 255.06 | 746.25 |  |  |  |  |  |
+| `pgrep -x` | **29.01** | 456.25 |  | 165.88 | 747.84 |  |  |  |  |  |
+| `ss -ltnp` | **44.92** | 254.58 |  | 271.62 |  |  | 454.39 |  |  |  |
+| `lsof one port` | **44.36** | 477.74 |  |  |  |  |  | 419.19 | 248.89 | 1876.09 |
 <!-- end -->
 
 ## 10,000 processes on a single core
@@ -49,14 +49,14 @@ Without other processors bproc reads everything itself, and its lead on a crowd 
 <!-- one -->
 | | bproc | original | busybox | toybox | uutils | procs | somo | fuser | ss | lsfd |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `ps aux` | 144.24 | 223.15 | **103.18** | 222.67 | refuses | 596.48 |  |  |  |  |
-| `ps -ef` | **102.39** | 220.24 | **103.40** | 160.92 | 357.53 |  |  |  |  |  |
-| `ps -eo pid,args` | **55.73** | 195.64 | 93.86 | 129.56 | 200.88 |  |  |  |  |  |
-| `ps -p` | **0.37** | 186.87 |  | 82.78 | 270.75 |  |  |  |  |  |
-| `pgrep -f` | **81.84** | 207.97 |  | 133.19 | 321.67 |  |  |  |  |  |
-| `pgrep -x` | **39.84** | 211.75 |  | 90.93 | 321.10 |  |  |  |  |  |
-| `ss -ltnp` | **76.69** | 118.50 |  | 135.99 |  |  | 180.74 |  |  |  |
-| `lsof one port` | **75.65** | 219.76 |  |  |  |  |  | 207.21 | 118.04 | 760.61 |
+| `ps aux` | 270.80 | 476.31 | **208.70** | 398.26 | refuses | 1331.26 |  |  |  |  |
+| `ps -ef` | **187.19** | 465.27 | 204.70 | 286.23 | 935.73 |  |  |  |  |  |
+| `ps -eo pid,args` | **95.18** | 415.64 | 184.22 | 244.67 | 539.73 |  |  |  |  |  |
+| `ps -p` | **0.50** | 382.56 |  | 146.72 | 615.04 |  |  |  |  |  |
+| `pgrep -f` | **121.96** | 440.19 |  | 251.28 | 729.03 |  |  |  |  |  |
+| `pgrep -x` | **67.30** | 430.02 |  | 158.49 | 724.91 |  |  |  |  |  |
+| `ss -ltnp` | **132.26** | 234.23 |  | 270.48 |  |  | 409.55 |  |  |  |
+| `lsof one port` | **138.81** | 477.65 |  |  |  |  |  | 420.65 | 244.77 | 1845.38 |
 <!-- end -->
 
 ## 10,000 sockets
@@ -64,29 +64,29 @@ Without other processors bproc reads everything itself, and its lead on a crowd 
 <!-- net -->
 | | bproc | original | busybox | toybox | somo | fuser | ss | lsfd |
 |---|---|---|---|---|---|---|---|---|
-| `ss -ltnp` | **15.79** | 38.32 |  | 144.09 | 60.94 |  |  |  |
-| `ss -tan` | **9.65** | 17.26 | 28.64 | 28.24 |  |  |  |  |
-| `lsof one port` | **14.50** | 85.43 |  |  |  | 39.95 | 39.62 | 140.29 |
-| `lsof -nP -i` | **38.68** | 99.50 |  |  |  |  |  | 183.25 |
+| `ss -ltnp` | **32.62** | 101.73 |  | 234.51 | 183.81 |  |  |  |
+| `ss -tan` | **27.88** | 50.90 | 75.36 | 54.14 |  |  |  |  |
+| `lsof one port` | **31.94** | 212.88 |  |  |  | 88.95 | 102.46 | 386.28 |
+| `lsof -nP -i` | **76.28** | 226.88 |  |  |  |  |  | 439.50 |
 <!-- end -->
 
 ## What the rows compare
 
 - `lsof one port` is `lsof -nP -iTCP:3000 -sTCP:LISTEN`. The others in that row answer the same question in their own way: `fuser 3000/tcp`, `ss -ltnp sport = :3000` and `lsfd` with a filter.
 - BusyBox has fewer columns: its `ps aux` here is user, pid, vsz, rss, tty, stat and args, without processor time, start or shares. So it reads two files per process where bproc and the original need `status` as well, for the `L` in `STAT`.
-- A call that shows less isn't the same work, so these two losses say little about speed. They count as losses all the same.
-- toybox and BusyBox read `/proc/net`, which has neither the backlog of a listening socket nor the device a socket is bound to. `ss` and bproc show both.
+- A call that shows less isn't the same work, so this loss says little about speed, and neither does `ss -tan`, see the next point. They count as losses all the same.
+- toybox and BusyBox read `/proc/net`, which has neither the backlog of a listening socket, nor the device a socket is bound to, nor sockets that are bound and no more. `ss` and bproc show all of that.
 - `procs` and `somo` print tables of their own, and `procs` measures processor use for 100 ms on purpose.
 
 ## Memory and size
 
 | | peak memory, 100 processes | 10,000 processes | size on disk |
 |---|---|---|---|
-| bproc | 0.8 MB | 3.3 MB, in each of up to 8 copies | 0.70 MB for all tools |
+| bproc | 1.0 MB | 3.9 MB, in each of up to 8 copies | 0.92 MB for all tools |
 | originals | 4.0 MB | 14.4 MB (`ps`) | 0.85 MB for these ten, plus their libraries |
-| BusyBox 1.37.0 | 1.4 MB | 1.4 MB | 2.0 MB for all its tools |
+| BusyBox 1.38.0 | 0.9 MB | 0.9 MB | 1.0 MB for all its tools |
 | toybox 0.8.15 | 0.8 MB | 0.6 MB | 0.8 MB for all its tools |
-| uutils procps f5a0147 | 4.9 MB | 32 MB | 3.1 MB for `ps` alone |
+| uutils procps 6c0579b | 4.9 MB | 32 MB | 3.1 MB for `ps` alone |
 | procs 0.14.12 | 7.1 MB | 44 MB | 6.8 MB |
 | somo 1.4.0 | 3.9 MB | 6.5 MB | 3.2 MB |
 
