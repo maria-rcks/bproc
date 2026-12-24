@@ -667,11 +667,11 @@ priv fn Look.table(l: Look, mut out: std.bytes.Bytes, rows: Vec<Row>, text: std.
             if !l.command(q, text, mut v) { return false }
             if v.len() > room { v.truncate(room - 1); v.push_byte('+') }
             t.push_bytes(v)
-        } else {
-            let e = if n > 0 { ends[n - 1] } else { 0 }
-            while e > 0 && t.view_of()[e - 1] == ' ' { e -= 1 }
-            t.truncate(e)
-        }
+        } else { t.truncate(if n > 0 { ends[n - 1] } else { 0 }) }
+        // No row ends in a blank, whatever the process is called.
+        let e = t.len()
+        while e > 0 && t.view_of()[e - 1] == ' ' { e -= 1 }
+        t.truncate(e)
         out.push_bytes(t)
         out.push_byte('\n')
     }
