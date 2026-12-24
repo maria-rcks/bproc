@@ -229,7 +229,8 @@ priv fn Ps.needs(p: Ps) -> u32 {
     if a.lists.len() > 0 && a.only_pids() { n = n | NEED_STATUS }
     if n & NEED_STATUS != 0 { n = n & ~NEED_OWNER }
     if n & NEED_STAT != 0 { n = n & ~NEED_COMM }
-    if n == 0 { n = NEED_OWNER }
+    // The folder alone can be seen also where nothing in it may be read, and then the original skips it.
+    if n & ~NEED_OWNER == 0 { n = n | NEED_COMM }
     n
 }
 

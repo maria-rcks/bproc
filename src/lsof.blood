@@ -64,6 +64,7 @@ pub fn lsof(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     let a = Lsof { addresses: [], pids: [], pids_found: [], users: [], users_found: [], commands: [], commands_found: [], places: [false, false, false], maps: false, numbers: [], named: [], all_of: false, terse: false, numeric_hosts: false, numeric_ports: false, states: 0, states_found: 0, fields: std.bytes.Bytes.new(), name_width: 9 }
     let logins = Names.new(false)
     if !a.read(c.words, mut logins) { return c.pass(b"options, or files other than sockets") }
+    if !ProcDir.open().own_numbers() { return c.pass(b"/proc of another process space") }
     let net = a.addresses.len() > 0
     let some_fd = a.places[0] || a.places[1] || a.places[2] || a.maps || a.numbers.len() > 0
     let kinds: u64 = (if net { 1u64 } else { 0 }) + (if some_fd { 1 } else { 0 }) + (if a.pids.len() > 0 { 1 } else { 0 }) + (if a.users.len() > 0 { 1 } else { 0 }) + (if a.commands.len() > 0 { 1 } else { 0 }) + (if a.named.len() > 0 { 1 } else { 0 })

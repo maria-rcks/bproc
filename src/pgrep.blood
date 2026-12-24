@@ -42,6 +42,7 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
 
     let dir = ProcDir.open()
     if dir.fd < 0 { return c.pass(b"/proc can't be read") }
+    if !dir.own_numbers() { return c.pass(b"/proc of another process space") }
     let need: u32 = 0
     if look { need = need | (if g.full { NEED_ARGS } else { NEED_COMM }) }
     for l in g.lists {
@@ -54,6 +55,8 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
     if g.newest || g.oldest || g.states.len() > 0 { need = need | NEED_STAT }
     if need & NEED_STAT != 0 { need = need & ~NEED_COMM }
     if need & NEED_STATUS != 0 { need = need & ~NEED_OWNER }
+    // See `Ps.needs`.
+    if need & ~NEED_OWNER == 0 { need = need | NEED_COMM }
     // Taken before there are copies, which have numbers of their own.
     let me = Sys.sys_getpid().to_u64()
     let pids = dir.pids()

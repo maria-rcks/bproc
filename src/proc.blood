@@ -295,6 +295,14 @@ pub fn ProcDir.pids(mut p: ProcDir) -> Vec<u64> needs { Sys } {
     v
 }
 
+/// Whether `/proc` counts processes as this program is counted. It doesn't after a step into another process
+/// space without a `/proc` of its own.
+pub fn ProcDir.own_numbers(p: ProcDir) -> bool needs { Sys } {
+    let link: [u8; 24] = [0; 24]
+    let n = Sys.sys_readlinkat(p.fd, b"self\0", mut link)
+    n > 0 && all_u64(link[0..n.to_u64()]) == .Some(Sys.sys_getpid().to_u64())
+}
+
 /// Whether `/proc` is really there. A folder with nothing in it would look like a system without
 /// processes, and "nothing found" would be a wrong answer.
 pub fn ProcDir.alive(p: ProcDir) -> bool needs { Sys } {
@@ -365,7 +373,9 @@ pub fn ProcDir.load(mut p: ProcDir, pid: u64, tid: u64, need: u32, mut text: std
     }
     if need & NEED_ARGS != 0 {
         // A process that ended meanwhile has none, like one of the kernel's own.
-        let _ = p.read(pid, tid, b"/cmdline\0")
+        let code = p.read(pid, tid, b"/cmdline\0")
+        // With `hidepid` a folder can be seen and nothing in it read. Nobody lists such a process.
+        if code is 1 | 13 { return false }
         let from = text.len()
         // The original has room for 128 KiB, the end included.
         text.push_bytes(p.buf.view_range(0, if p.buf.len() > 131071 { 131071 } else { p.buf.len() }))
