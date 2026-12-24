@@ -173,11 +173,23 @@ priv fn ps_width(a: PsAsk) -> Option<u64> needs { Sys } {
     let w: u64 = 0
     let size: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
     if Sys.sys_ioctl(1, 0x5413, mut size) == 0 {
-        // The first of output, errors and input that knows both its rows and its columns. A serial line knows
-        // neither, and then it is 80.
+        // The first of output, errors and input that knows both its rows and its columns, then the terminal that
+        // controls this session. A serial line knows neither, and then it is 80.
         for fd in [1i32, 2, 0] {
             let one: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
             if w == 0 && Sys.sys_ioctl(fd, 0x5413, mut one) == 0 && std.bytes.load_u16_le(one, 0) > 0 { w = std.bytes.load_u16_le(one, 2).to_u64() }
+        }
+        if w == 0 {
+            let fd = Sys.sys_openat(AT_CWD, b"/dev/tty\0", O_READ, 0)
+            if fd >= 0 {
+                let one: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+                let known = Sys.sys_ioctl(fd, 0x5413, mut one) == 0
+                let _ = Sys.sys_close(fd)
+                let rows = std.bytes.load_u16_le(one, 0)
+                // One row brings a warning, as below.
+                if known && rows == 1 { return .None }
+                if known && rows > 0 { w = std.bytes.load_u16_le(one, 2).to_u64() }
+            }
         }
         if w == 0 { w = 80 }
         if w < 10 { return .None }

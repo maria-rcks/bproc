@@ -63,13 +63,20 @@ for form, spare in [(f, None) for f in FORMS] + [(f"{t}; echo $?", n) for n in (
         if kind == "different":
             for x, y in zip(a, b):
                 if x != y: print(f"   {x[-160:]!r}\n   {y[-160:]!r}")
-# `ps` on terminals of all sizes, also those that know neither rows nor columns, as a serial line: output, errors, input.
-def terminals(program, args, sizes):
+# `ps` and `ss` on terminals of all sizes, also those that know neither rows nor columns, as a serial line: output, errors, input.
+def terminals(program, args, sizes, controls=None, **env):
+    """`controls` is the size of the terminal that controls the session, which may be none of the three."""
     ends, kept = [], []
+    # Its far end stays open until the program is done, or the session would be hung up.
+    far, near = pty.openpty()
+    fcntl.ioctl(near, termios.TIOCSWINSZ, struct.pack("4H", *(controls or (0, 0)), 0, 0))
+    def session():
+        os.setsid()
+        if controls: fcntl.ioctl(near, termios.TIOCSCTTY, 0)
     for size in sizes:
         if size is None: ends.append(subprocess.DEVNULL); continue
         ours_, theirs = pty.openpty(); fcntl.ioctl(theirs, termios.TIOCSWINSZ, struct.pack("4H", *size, 0, 0)); ends.append(theirs); kept.append(ours_)
-    p = subprocess.Popen(["ps"] + args, executable=program, stdout=ends[0], stderr=ends[1], stdin=ends[2])
+    p = subprocess.Popen([os.path.basename(program)] + args, executable=program, env={**os.environ, **env}, stdout=ends[0], stderr=ends[1], stdin=ends[2], preexec_fn=session)
     for e in ends:
         if e != subprocess.DEVNULL: os.close(e)
     said = []
@@ -81,13 +88,27 @@ def terminals(program, args, sizes):
             if not d: break
             text += d
         os.close(m); said.append(text)
-    return p.wait(), said
+    code = p.wait(); os.close(near); os.close(far)
+    return code, said
 wide = subprocess.Popen(["sleep", "300"] + ["0.%04d" % k for k in range(60)]); time.sleep(.2)
 for sizes in itertools.product([(24, 80), (24, 0), (0, 0), (0, 70), (1, 80), (24, 5)], [None, (24, 90), (0, 0), (1, 90)], [None, (24, 100), (0, 100)]):
     for args in (["-o", "pid,args", "-p", str(wide.pid)], ["w", str(wide.pid)]):
         a, b = (terminals(q, args, sizes) for q in (real["ps"], os.path.join(folder, "ps"))); kind = "same" if a == b else "different"; count[kind] += 1
         if a != b: print(f"different: ps {args} on terminals of {sizes}\n   {a!r:.300}\n   {b!r:.300}")
+for controls in [None, (24, 40), (24, 200), (1, 90), (0, 0), (0, 50), (24, 5), (50, 0)]:
+    for sizes in itertools.product([(0, 0), (24, 0), (0, 70), (24, 60)], [None, (0, 0), (24, 90)], [None, (0, 0)]):
+        for env in ({}, {"COLUMNS": "66"}, {"LINES": "30"}):
+            a, b = (terminals(q, ["-o", "pid,args", "-p", str(wide.pid)], sizes, controls, **env) for q in (real["ps"], os.path.join(folder, "ps"))); kind = "same" if a == b else "different"; count[kind] += 1
+            if a != b: print(f"different: {env} ps on terminals of {sizes}, controlled by {controls}\n   {a!r:.300}\n   {b!r:.300}")
 wide.kill()
+for size in [(24, 0), (0, 0), (0, 100), (24, 80), (24, 81), (1, 120), (24, 133), (24, 200), (24, 300)]:
+    for args in (["-ltn"], ["-ltnp"], ["-tan"], ["-tuanp"], ["-Hltn"], ["-tn", "dst", "10.99.99.99"]):
+        for env in ({}, {"COLUMNS": "90"}, {"COLUMNS": "odd"}):
+            for _ in range(3):
+                a, b = (terminals(q, args, [size, None, None], **env) for q in (real["ss"], os.path.join(folder, "ss")))
+                if a == b: break
+            kind = "same" if a == b else "different"; count[kind] += 1
+            if a != b: print(f"different: {env} ss {args} on a terminal of {size}\n   {a!r:.300}\n   {b!r:.300}")
 for p in crowd: p.kill()
 os.kill(busy, 9)
 print(", ".join(f"{v} {k}" for k, v in count.items()))
