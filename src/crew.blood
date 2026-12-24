@@ -20,6 +20,13 @@ pub struct Crew { total: u64, parts: u64, home: u64, me: u64, kids: Vec<i32>, fi
 /// How many items are worth another copy. Making one takes about as long as reading twenty processes.
 priv const SHARE: u64 = 100
 
+/// From how many processes on copies of the program are quicker than the helpers in `build/hands.c`, which
+/// leave the rest of the work to this one.
+pub const CROWD: u64 = 800
+
+/// One that does all of it.
+pub fn Crew.alone(total: u64) -> Crew { Crew { total, parts: 1, home: 0, me: 0, kids: [], files: [] } }
+
 /// Splits `total` items. The first process keeps the part that holds item `own`.
 pub fn Crew.start(total: u64, own: u64) -> Crew needs { Sys, Kids } {
     let w = Crew { total, parts: 1, home: 0, me: 0, kids: [], files: [] }

@@ -23,10 +23,11 @@ mkdir "$w/o"
 ls "$w"/ir/*.ll | xargs -P "$(nproc)" -I{} sh -c 'clang -c '"$cflags"' -flto=full "$1" -o "$2/$(basename "$1").o"' _ {} "$w/o"
 # Runs first, and hands over to the original on a processor without AVX2.
 clang -c -O2 -march=x86-64 -mno-sse -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-jump-tables build/start.c -o "$w/o/start.o"
-clang -c -O2 -march=x86-64-v3 -fno-builtin -fno-stack-protector -fno-pic -flto=full build/heap.c -o "$w/o/heap.o"
+clang -c -O2 -march=x86-64-v3 -fno-builtin -fno-stack-protector -fno-pic --target=x86_64-unknown-linux-gnu -flto=full build/heap.c -o "$w/o/heap.o"
 # What the usual calls run comes first and close together, as build/order.txt lists it: a start then needs few
 # pages of the program. The compiler ends names with a sum, so each is looked up. An old list only costs time.
 grep -hoE '^define[^@]*@"?[^"(]+' "$w"/ir/*.ll | sed 's/.*@"\?//' | awk 'NR == FNR { n = $0; sub(/\$[0-9a-f]+$/, "", n); full[n] = $0; next } { print ($0 in full ? full[$0] : $0) }' - build/order.txt > "$w/order"
+clang -c -O2 -march=x86-64-v3 -fno-builtin -fno-stack-protector -fno-pic build/hands.c -o "$w/o/hands.o"
 m=${MUSL:-/usr/lib/x86_64-linux-musl}
 clang -O2 -march=x86-64-v3 -flto=full -fuse-ld=lld -static -nostdlib -Wl,--gc-sections -Wl,-O2 -Wl,-s -Wl,--build-id=none \
   -Wl,--symbol-ordering-file="$w/order" -Wl,--no-warn-symbol-ordering -Wl,-z,norelro -Wl,-z,noseparate-code -Wl,-e,kit_start "$m/crt1.o" "$w"/o/*.o "$m/libc.a" "$(clang --print-libgcc-file-name)" -o "$w/bproc"

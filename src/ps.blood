@@ -61,11 +61,12 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
     let me = Sys.sys_getpid().to_u64()
     let place: u64 = 0
     for k in 0..pids.len() { if pids[k] == me { place = k } }
-    let w = Crew.start(pids.len(), place)
+    let ahead = pids.len() < CROWD && p.dir.read_ahead(pids, need, me)
+    let w = if ahead { Crew.alone(pids.len()) } else { Crew.start(pids.len(), place) }
     let rows = std.bytes.Bytes.new()
     let all: Vec<Proc> = []
     let text = std.bytes.Bytes.with_capacity(4096)
-    let any = p.part(pids, w.from(w.me), w.from(w.me + 1), need, keep, mut rows, mut text, mut all)
+    let any = p.part(pids, w.from(w.me), w.from(w.me + 1), need, keep, ahead, mut rows, mut text, mut all)
     if w.is_copy() {
         if keep { pack(mut rows, all, text) }
         w.hand_in(mut rows, (if any { 1 } else { 0 }) | (if p.unsure { 2 } else { 0 }) | (if p.users.missed || p.groups.missed { 4 } else { 0 }))
@@ -91,9 +92,10 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
                 if keep { unpack(buf, mut all, mut text) } else { rows.push_bytes(buf) }
                 continue
             }
-            if p.part(pids, w.from(k), w.from(k + 1), need, keep, mut rows, mut text, mut all) { any = true }
+            if p.part(pids, w.from(k), w.from(k + 1), need, keep, false, mut rows, mut text, mut all) { any = true }
         }
     }
+    if ahead { p.dir.rest() }
     if p.unsure { return ps_give_up(mut c, p) }
     c.out.push_bytes(rows)
     if keep {
@@ -110,13 +112,14 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
 }
 
 /// Reads the processes `pids[from..to]` and writes their rows, or keeps them for sorting.
-priv fn Ps.part(mut p: Ps, pids: Vec<u64>, from: u64, to: u64, need: u32, keep: bool, mut rows: std.bytes.Bytes, mut text: std.bytes.Bytes, mut all: Vec<Proc>) -> bool needs { Sys } {
+priv fn Ps.part(mut p: Ps, pids: Vec<u64>, from: u64, to: u64, need: u32, keep: bool, ahead: bool, mut rows: std.bytes.Bytes, mut text: std.bytes.Bytes, mut all: Vec<Proc>) -> bool needs { Sys } {
     let q = no_proc()
     let any = false
     for k in from..to {
         let pid = pids[k]
         if !keep { text.clear() }
         let had = text.len()
+        if ahead { p.dir.row = k }
         if !p.dir.load(pid, 0, need, mut text, mut q) { if p.dir.starved { p.unsure = true; break }; text.truncate(had); continue }
         if p.dir.starved { p.unsure = true; break }
         // A thread has a folder too, but no line of its own.

@@ -15,6 +15,10 @@ pub shareable extern service Sys {
     /// Both in build/start.c. The second returns only when there is no original.
     fn sys_has_original(@ptr tool: [u8], @ptr own: [u8]) -> i32 = "bproc_has_original";
     fn sys_hand_over(@ptr tool: [u8], @ptr argv: [u64], @ptr own: [u8]) = "bproc_hand_over";
+    /// The three in build/hands.c, which reads the files of many processes at the same time.
+    fn sys_read_all(dir: i32, @ptr pids: [u64], count: u64, need: i32, me: u64, hands: i32) -> i32 = "bproc_read_all";
+    fn sys_taken(k: u64, which: i32, @ptr mut to: [u8]) -> i32 = "bproc_taken";
+    fn sys_rest() = "bproc_rest";
     fn sys_limit(what: i32, @ptr mut pair: [u64]) -> i32 = "getrlimit";
     fn sys_signal(number: i32, handler: u64) -> u64 = "signal";
     fn sys_execv(@ptr path: [u8], @ptr argv: [u64]) -> i32 = "execv";
