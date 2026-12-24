@@ -989,3 +989,7 @@ COLUMNS=00 ps -eo pid,args
 COLUMNS=00 ps -ef
 COLUMNS=50 ps -eo pid,args
 COLUMNS=50 ps -ef
+ps S -o pid,min_flt,maj_flt,time,times -p 100
+ps S -o pid,min_flt --sort=min_flt -p 1,100
+ps S -o pid --sort=-time -e
+ps S v 100

@@ -35,6 +35,8 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
     let groups = Names.new(true)
     let .Some(ask) = ps_parse(c.words, mut users, mut groups) else { return c.pass(b"options") }
     if !ask.settle() { return c.pass(b"this mixture of formats") }
+    // The original counts them in some columns and not in others, and never when it sorts.
+    if ask.cumulative { return c.pass(b"the time of dead children") }
     let p = Ps {
         ask: move ask, users: move users, groups: move groups, dir: ProcDir.open(), utf8: utf8_locale(), odd: false, limit: 0,
         now: uptime_now(), epoch: 0, boot: 0, today: Tm { f: [0, 0, 0, 0, 0, 0, 0, 0, 0], pad: 0, offset: 0, zone: 0 }, memory: 0, euid: Sys.sys_geteuid(), my_tty: 0, ttys: [], tty_names: [], cell: std.bytes.Bytes.new(),
@@ -591,7 +593,7 @@ priv fn Ps.tty_name(mut p: Ps, dev: u32) -> u64 needs { Sys } {
 /// Clock ticks per second. Linux gives every program 100.
 priv const HZ: u64 = 100
 
-priv fn Ps.ticks(p: Ps, q: Proc) -> u64 { q.utime + q.stime + (if p.ask.cumulative { q.cutime + q.cstime } else { 0 }) }
+priv fn Ps.ticks(p: Ps, q: Proc) -> u64 { q.utime + q.stime }
 
 priv fn Ps.age(p: Ps, q: Proc) -> f64 {
     let s = p.now - q.start.to_f64() / 100.0
