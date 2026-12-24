@@ -35,8 +35,8 @@ pub fn Pattern.unsure(p: Pattern, line: [u8]) -> bool {
 
 priv fn is_word(b: u8) -> bool { (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') }
 
-/// Whether `d` is one of the few forms that `pkill` answers itself: letters, digits and `.`, each alone or with
-/// one `*` behind it, `^` at the beginning, `$` at the end, and brackets with nothing but letters, digits and
+/// Whether `d` is one of the few forms that `pkill` answers itself: letters, digits, `-`, `_`, `/`, a blank and
+/// `.`, each alone or with one `*` behind it, `^` at the beginning, `$` at the end, and brackets with nothing but letters, digits and
 /// ranges of them. A pattern that is read in another way than the original's sends signals to the wrong
 /// processes, so everything else is the original's, also what looks harmless.
 pub fn is_plain_form(d: [u8]) -> bool {
@@ -60,7 +60,7 @@ pub fn is_plain_form(d: [u8]) -> bool {
                 items += 1
             }
             if at >= end || items == 0 { return false }
-        } else if !is_word(d[at]) && d[at] != '.' { return false }
+        } else if !is_word(d[at]) && !(d[at] is '.' | '-' | '_' | '/' | ' ') { return false }
         at += 1
         if at < end && d[at] == '*' { at += 1 }
     }
