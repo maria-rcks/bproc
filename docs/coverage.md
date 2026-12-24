@@ -19,6 +19,8 @@
 
 **A wrong call,** such as `ps -o nope`, `free -s x` or `pgrep '('`, ends with the original's own status where there is none, so a script can tell it from an answer. That is 1, for `pgrep` and `pkill` 2 and for `ss` 255. A call that is right and only not done here ends with 127. When it can't be told which of the two it is, that is 127 as well. So it is for most unknown words behind `ps -o`: `ps` knows more of them than it lists, and only those of up to four letters are all known here.
 
+**Settings from the environment** go to the original, whatever their value: everything that begins with `LIBPROC_` for `ps`, `pgrep`, `pkill`, `top`, `free` and `uptime`, the variables in the manual of `ps` for `ps`, with `PROC_`, `TCPDIAG_` or `LIBBPF_` for `ss`, with `LSOF` for `lsof`, with `LIBMOUNT_`, `LIBBLKID_`, `BLKID_` or `LOOPDEV_` for `mount` and `umount`, and `TZDIR` where times are shown. So does a user or group by name when `/etc/nsswitch.conf` names more than `files`, or when the line that might be the one isn't plain, such as a user without a group.
+
 `mount` and `umount` need nothing else on the machine: no `/proc`, no originals, and no newer mount calls in the kernel. There bproc also words the errors itself.
 
 **Where there is no original,** they do more, because nobody else can. There they refuse, with status 127 and a sentence, whatever isn't certain, before anything is mounted: too little can be put right, but a member of a RAID that is mounted for writing is lost.
