@@ -181,6 +181,8 @@ priv fn ProcDir.whole_line(mut dir: ProcDir, q: Proc, has_stat: bool, text: std.
         let _ = put_words(mut line, text.view_range(q.args.0, to), utf8, false, std.u64.MAX)
         return true
     }
+    // A program that wiped its words still has some. Its name isn't what a pattern is compared with.
+    if q.args.1 > q.args.0 { line.push_byte('?'); return true }
     let t = std.bytes.Bytes.new()
     let r = no_proc()
     if dir.read(q.tgid, 0, b"/stat\0") != 0 || !parse_stat(dir.buf, mut t, mut r) { return false }

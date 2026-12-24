@@ -247,6 +247,8 @@ priv fn PsAsk.quick_list(mut a: PsAsk, v: [u8], mut users: Names, mut groups: Na
 }
 
 priv fn PsAsk.names(mut a: PsAsk, v: [u8]) -> bool {
+    // The original finds other borders at a new line, and no name with one.
+    for b in v { if b == '\n' { return false } }
     let .Some(items) = items_of(v) else { return false }
     a.lists.push(Chosen { by: .Comm, ids: [], names: move items })
     true

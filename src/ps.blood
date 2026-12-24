@@ -497,6 +497,9 @@ priv fn Ps.args_cell(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.byt
     while to > from && text.view_of()[to - 1] == 0 { to -= 1 }
     if !p.ask.true_name && to > from {
         used += p.words_cell(mut out, text.view_range(from, to), room - used)
+    } else if !p.ask.true_name && q.args.1 > from {
+        // It wiped its words, which isn't the same as having none.
+        used += put_part(mut out, b"?", room - used)
     } else if p.ask.true_name {
         used += p.clean(mut out, text.view_range(comm.0, comm.1), room - used)
     } else {
