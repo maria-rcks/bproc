@@ -13,7 +13,7 @@ python3 test/chars.py ./bproc; python3 test/logins.py ./bproc
 
 | | |
 |---|---|
-| `test/same.py`: 4,520 calls in several languages and widths, output, errors and status | no difference in the 3,182 answered here, except that a share of the processor may move between two calls |
+| `test/same.py`: 4,537 calls in several languages and widths, output, errors and status | no difference in the 3,221 answered here, except that a share of the processor may move between two calls |
 | `test/mounts.py`: fixed and random rows of mounts, each in a mount space of its own, with and without the newer kernel calls | no difference in the last 1,962 steps: output, status and mount table |
 | `test/disks.py`: what `mount` and `umount` do without an original, beside the original: disks, labels, fixed and random fstabs, `-a`, `-R` | 1,092 of 1,092 steps the same, 268 refused |
 | The same, with 167 rows that have to be refused: members of RAID and LVM, two disks of one name, damaged fstabs, mounts over each other; and an original in 7 other folders, in 6 forms | 167 of 167 refused, 42 of 42 |

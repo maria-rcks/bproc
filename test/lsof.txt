@@ -786,3 +786,20 @@ lsof -nP -i@00.0.0.0
 lsof -nP -i@127.0.0.1
 lsof -nP -t -i@127.0.0.1:3000
 lsof -nP -i6@[::1]
+lsof -nP -c holds
+lsof -nP -c waits
+lsof -nP -c places
+lsof -nP -c holds -Fpcfatn
+lsof -nP -c places -Fpcfatn
+lsof -c places -F fl
+lsof -nP -a -d cwd,rtd,txt,mem -c places
+lsof -nP -a -d mem -c places
+lsof -nP -a -d cwd -c places
+lsof -nP -a -d 3-20 -c holds
+lsof -nP /tmp/zoo/flocked
+lsof -nP /tmp/zoo/ranged
+lsof -nP /tmp/zoo/two-rw /tmp/zoo/two-wr
+lsof -nP /tmp/zoo/map-part
+lsof -nP /tmp/zoo-here
+lsof -nP /tmp/zoo/fifo
+lsof -t /tmp/zoo/flocked

@@ -262,6 +262,44 @@ def main():
     # Characters past ASCII: plain, wide, unprintable, unassigned, controls, and bytes that are none.
     for n, w in enumerate(("app h\xe9llo", "app \u2028\u6f22 \u0378", "app \x85\x9f\x01\x7f\tx", b"app \xff\xc3 \xe2\x80 \xed\xa0\x80 \xc0\xaf \xf4\x90\x80\x80 end", "app e\u0301 \u200b\U0001f600")):
         child(none, sleep(w), "/tmp/zoo-wait")
+    def locks():
+        """Locks that others wait for, several on one file, and locks on what is no plain descriptor."""
+        import fcntl
+        EX, SH = fcntl.LOCK_EX, fcntl.LOCK_SH
+        file = lambda n: (keep.append(open("/tmp/zoo/" + n, "a+")), keep[-1].truncate(8192), keep[-1])[2]
+        def waits(n, call, how):
+            if os.fork() == 0: name(b"waits"); call(file(n), how); signal.pause()
+            time.sleep(0.05)
+        def ranges(*hows):
+            for k, how in enumerate(hows): fcntl.lockf(keep[-1], how, 1, k * 100)
+        name(b"holds")
+        # The second one that waits stands behind the first, and the list of the kernel moves it further in.
+        for n, call in (("flocked", fcntl.flock), ("ranged", fcntl.lockf)):
+            call(file(n), EX)
+            for _ in range(2): waits(n, call, EX)
+        for n, hows in (("rw", (SH, EX)), ("wr", (EX, SH)), ("rwr", (SH, EX, SH)), ("wrw", (EX, SH, EX))): file("two-" + n); ranges(*hows)
+        file("two-kinds"); fcntl.flock(keep[-1], EX); ranges(SH)
+        # Held and waited for by one process.
+        fcntl.flock(file("itself"), EX); f = file("itself"); threading.Thread(target=lambda: fcntl.flock(f, EX), daemon=True).start()
+        for n, how in (("lease-r", fcntl.F_RDLCK), ("lease-w", fcntl.F_WRLCK)):
+            file(n); keep.pop().close(); keep.append(open("/tmp/zoo/" + n)); fcntl.fcntl(keep[-1], fcntl.F_SETLEASE, how)
+        keep.extend(os.pipe()); fcntl.flock(keep[-1], EX)
+        keep.append(os.open("/tmp/zoo/fifo", os.O_RDWR)); fcntl.flock(keep[-1], SH)
+        keep.append(os.eventfd(0)); fcntl.flock(keep[-1], SH)
+        keep.append(pty.openpty()); fcntl.flock(keep[-1][0], EX)
+        s = socket.socket(socket.AF_UNIX); keep.append(s); fcntl.flock(s, EX)
+    child(locks)
+    def places():
+        """Locks on the folder it stands in, its root, its program and what it has mapped."""
+        import fcntl
+        name(b"places"); locked = lambda path, how: (keep.append(os.open(path, os.O_RDONLY)), fcntl.flock(keep[-1], how))
+        for n, how, part, close in (("whole", fcntl.LOCK_SH, 0, False), ("part", fcntl.LOCK_EX, 5, False), ("closed", None, 0, True)):
+            f = open("/tmp/zoo/map-" + n, "w+"); f.truncate(8192); keep.append(mmap.mmap(f.fileno(), 8192))
+            fcntl.lockf(f, how, part) if how is not None else fcntl.flock(f, fcntl.LOCK_EX)
+            f.close() if close else keep.append(f)
+        locked("/proc/self/exe", fcntl.LOCK_SH); locked("/", fcntl.LOCK_SH)
+        os.makedirs("/tmp/zoo-here", exist_ok=True); os.chdir("/tmp/zoo-here"); locked(".", fcntl.LOCK_EX)
+    child(places)
     for k in range(extra):
         if os.fork() == 0:
             os.execv("/tmp/zoo-wait", ["worker", "--id", str(k), "--config", "/etc/app/worker.toml", "--queue", "q%d" % (k % 7)])

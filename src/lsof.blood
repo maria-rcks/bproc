@@ -732,8 +732,8 @@ priv fn Lsof.put_lines(a: Lsof, mut c: Ctx, files: Vec<Open>, owners: Vec<Owner>
         put_padded(mut c.out, who.view_range(u.0, u.1), users)
         c.out.push_byte(' ')
         put_padded(mut c.out, text.view_range(f.fd.0, f.fd.1), fds)
-        // How it is open, and whether it is locked.
-        c.out.push_byte(f.mode)
+        // How it is open, and whether it is locked. What is no descriptor has a dash before its lock.
+        c.out.push_byte(if f.mode == ' ' && f.lock != ' ' { '-' } else { f.mode })
         c.out.push_byte(f.lock)
         c.out.push_byte(' ')
         put_padded(mut c.out, text.view_range(f.kind.0, f.kind.1), kinds)

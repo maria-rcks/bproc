@@ -8,12 +8,16 @@ struct Nets { known: bool, socks: Vec<Sock>, by_inode: Map<u64, u64>, unix: std.
 @derive(Copy)
 struct Sought { dev: u64, ino: u64, found: bool }
 
-/// Everything that a walk through the processes needs.
-struct Walk { dir: ProcDir, nets: Nets, locks: std.bytes.Bytes, sought: Vec<Sought>, some_fd: bool, why: str }
+/// A lock that a process holds: `W` or `w` for writing on all or part of a file, `R` or `r` for reading.
+@derive(Copy)
+struct Held { pid: u64, major: u64, minor: u64, ino: u64, mark: u8 }
+
+/// Everything that a walk through the processes needs. `held` are the locks of the process it is at.
+struct Walk { dir: ProcDir, nets: Nets, locks: Vec<Held>, held: Vec<Held>, sought: Vec<Sought>, some_fd: bool, why: str }
 
 pub fn Lsof.general(mut a: Lsof, mut c: Ctx, some_fd: bool, mut logins: Names) -> bool needs { Sys, Kids, Mounts } {
     let w = Walk {
-        dir: ProcDir.open(), locks: std.bytes.Bytes.new(), sought: [], some_fd, why: "",
+        dir: ProcDir.open(), locks: [], held: [], sought: [], some_fd, why: "",
         nets: Nets { known: false, socks: [], by_inode: Map.new(), unix: std.bytes.Bytes.new(), unix_at: Map.new(), hosts: std.bytes.Bytes.new(), services: std.bytes.Bytes.new() },
     }
     if !w.dir.alive() { return c.pass(b"/proc can't be read") }
@@ -41,7 +45,9 @@ pub fn Lsof.general(mut a: Lsof, mut c: Ctx, some_fd: bool, mut logins: Names) -
         }
         w.sought.push(Sought { dev: std.sys.stat_dev(st), ino: std.sys.stat_ino(st), found: false })
     }
-    let _ = w.dir.whole(b"locks\0", mut w.locks)
+    let list = std.bytes.Bytes.new()
+    let _ = w.dir.whole(b"locks\0", mut list)
+    w.locks = held_in(list)
 
     let text = std.bytes.Bytes.with_capacity(16384)
     let files: Vec<Open> = []
@@ -118,6 +124,8 @@ priv fn push_number(mut text: std.bytes.Bytes, n: u64) -> (u64, u64) {
 /// The files of one process, in the order of the original: folders, program, mapped files, descriptors.
 priv fn Walk.process(mut w: Walk, mut a: Lsof, pid: u64, owner: u64, mut text: std.bytes.Bytes, mut files: Vec<Open>) needs { Sys } {
     let search = w.sought.len() > 0
+    w.held.clear()
+    for k in 0..w.locks.len() { if w.locks[k].pid == pid { w.held.push(w.locks[k]) } }
     let exe = std.sys.zero_stat()
     let has_exe = false
     let link: [u8; 4096] = [0; 4096]
@@ -152,6 +160,7 @@ priv fn Walk.process(mut w: Walk, mut a: Lsof, pid: u64, owner: u64, mut text: s
         if !shown || !w.wants(st) { continue }
         let o = no_file(owner)
         o.fd = noted(mut text, match k { 0 => "cwd", 1 => "rtd", _ => "txt" })
+        o.lock = w.lock_of(std.sys.stat_dev(st), std.sys.stat_ino(st))
         o.kind = noted(mut text, if k < 2 { "DIR" } else { "REG" })
         o.device = push_device(mut text, std.sys.stat_dev(st))
         o.size = push_number(mut text, std.sys.stat_size(st).to_u64())
@@ -246,6 +255,7 @@ priv fn Walk.mapped(mut w: Walk, pid: u64, owner: u64, has_exe: bool, exe: std.s
         if kind != 0x8000 { w.why = "a mapped device"; return }
         let o = no_file(owner)
         o.fd = noted(mut text, b"mem")
+        o.lock = w.lock_of(dev, ino)
         o.kind = noted(mut text, b"REG")
         o.device = push_device(mut text, std.sys.stat_dev(st))
         o.size = push_number(mut text, std.sys.stat_size(st).to_u64())
@@ -293,6 +303,8 @@ priv fn Walk.descriptor(mut w: Walk, mut a: Lsof, pid: u64, dir: i32, fd: u64, o
         files.push(o)
         return
     }
+    // The original marks everything but sockets.
+    o.lock = w.lock_of(dev, ino)
     o.node = push_number(mut text, ino)
     if starts(target, b"anon_inode:") {
         o.kind = noted(mut text, b"a_inode")
@@ -330,7 +342,6 @@ priv fn Walk.descriptor(mut w: Walk, mut a: Lsof, pid: u64, dir: i32, fd: u64, o
             o.kind = noted(mut text, if kind == 0x8000 { "REG" } else { "DIR" })
             o.device = push_device(mut text, dev)
             o.size = push_number(mut text, std.sys.stat_size(st).to_u64())
-            o.lock = w.lock_of(pid, dev, ino)
         }
         0x2000 | 0x1000 => {
             o.kind = noted(mut text, if kind == 0x2000 { "CHR" } else { "FIFO" })
@@ -347,26 +358,57 @@ priv fn Walk.descriptor(mut w: Walk, mut a: Lsof, pid: u64, dir: i32, fd: u64, o
     files.push(o)
 }
 
-/// `W` or `w` for a write lock on all or part of a file, `R` or `r` for a read lock.
-priv fn Walk.lock_of(w: Walk, pid: u64, dev: u64, ino: u64) -> u8 {
-    let d: [u8] = w.locks.view_of()
-    let key = std.bytes.Bytes.new()
-    key.push_byte(' ')
-    key.push_u64(pid)
-    key.push_byte(' ')
-    put_hex(mut key, dev >> 8 & 0xfff, 2)
-    key.push_byte(':')
-    put_hex(mut key, dev & 0xff | dev >> 12 & 0xfff00, 2)
-    key.push_byte(':')
-    key.push_u64(ino)
-    key.push_byte(' ')
-    let at = std.bytes.find(d, 0, d.len(), key)
-    if at >= d.len() { return ' ' }
-    let from: u64 = if std.bytes.rfind_byte(d[0..at], '\n') is .Some(k) { k + 1 } else { 0 }
-    let end = std.bytes.find_byte(d, at, d.len(), '\n')
-    let whole = same(d[at + key.len()..end], b"0 EOF")
-    let write = std.bytes.find(d, from, at, b"WRITE") < at
-    if write { if whole { 'W' } else { 'w' } } else if whole { 'R' } else { 'r' }
+/// The locks in `/proc/locks` that somebody holds.
+priv fn held_in(list: std.bytes.Bytes) -> Vec<Held> {
+    let d: [u8] = list.view_of()
+    let all: Vec<Held> = []
+    let at: u64 = 0
+    while at < d.len() {
+        // NUMBER: [->] KIND STATE RIGHT PROCESS MAJOR:MINOR:FILE FROM TO
+        let end = std.bytes.find_byte(d, at, d.len(), '\n')
+        let words: [(u64, u64); 8] = [(0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)]
+        let k = at
+        let n: u64 = 0
+        while k < end && n < 8 {
+            while k < end && d[k] == ' ' { k += 1 }
+            let e = std.bytes.find_byte(d, k, end, ' ')
+            words[n] = (k, e)
+            n += 1
+            k = e
+        }
+        at = end + 1
+        // An arrow stands before whoever only waits.
+        if n < 8 || same(d[words[1].0..words[1].1], b"->") { continue }
+        let .Some(pid) = all_u64(d[words[4].0..words[4].1]) else { continue }
+        let file = words[5]
+        let one = std.bytes.find_byte(d, file.0, file.1, ':')
+        if one >= file.1 { continue }
+        let two = std.bytes.find_byte(d, one + 1, file.1, ':')
+        if two >= file.1 { continue }
+        // It may have all twenty digits.
+        let from = two + 1
+        let ino = take_u64(d, mut from)
+        let whole = same(d[words[6].0..words[7].1], b"0 EOF")
+        let write = same(d[words[3].0..words[3].1], b"WRITE")
+        // A lease that is being taken back is for neither.
+        if !write && !same(d[words[3].0..words[3].1], b"READ") { continue }
+        all.push(Held { pid, major: hex_of(d[file.0..one]), minor: hex_of(d[one + 1..two]), ino, mark: if write { if whole { 'W' } else { 'w' } } else if whole { 'R' } else { 'r' } })
+    }
+    all
+}
+
+/// The mark of a file for the process at hand. With locks of several kinds, the original shows the kind that
+/// turns up last in the list, and one that it has seen already doesn't count again.
+priv fn Walk.lock_of(w: Walk, dev: u64, ino: u64) -> u8 {
+    let mark: u8 = ' '
+    let seen: u32 = 0
+    for h in w.held {
+        if h.ino != ino || h.major != (dev >> 8 & 0xfff | dev >> 32 & 0xfffff000) || h.minor != (dev & 0xff | dev >> 12 & 0xffffff00) { continue }
+        let bit: u32 = match h.mark { 'W' => 1, 'w' => 2, 'R' => 4, _ => 8 }
+        if seen & bit == 0 { mark = h.mark }
+        seen = seen | bit
+    }
+    mark
 }
 
 /// Fills in what a socket is. `false` when the line is there already, or `w.why` says why not.
