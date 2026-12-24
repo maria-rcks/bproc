@@ -86,7 +86,7 @@ Without other processors bproc reads everything itself, and its lead on a crowd 
 | originals | 4.0 MB | 14.4 MB (`ps`) | 0.85 MB for these ten, plus their libraries |
 | BusyBox 1.38.0 | 0.9 MB | 0.9 MB | 1.0 MB for all its tools |
 | toybox 0.8.15 | 0.8 MB | 0.6 MB | 0.8 MB for all its tools |
-| uutils procps 6c0579b | 4.9 MB | 32 MB | 3.1 MB for `ps` alone |
+| uutils procps 6c0579b | 3.1 MB | 34 MB | 3.1 MB for `ps` alone |
 | procs 0.14.12 | 7.1 MB | 44 MB | 6.8 MB |
 | somo 1.4.0 | 3.9 MB | 6.5 MB | 3.2 MB |
 
