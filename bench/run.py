@@ -21,6 +21,7 @@ def row(title, ours, **rivals): return title, {"bproc": [B + ours.split()[0]] + 
 W = lambda s: s.split()
 lookups = [
     row("pidof worker", "pidof worker", busybox=bb + W("pidof worker"), toybox=tb + W("pidof worker"), uutils=[uu + "pidof", "worker"]),
+    row("pidof path", "pidof /tmp/zoo-wait", busybox=bb + W("pidof /tmp/zoo-wait"), toybox=tb + W("pidof /tmp/zoo-wait"), uutils=[uu + "pidof", "/tmp/zoo-wait"]),
     row("pidof two names", "pidof worker python3", busybox=bb + W("pidof worker python3"), toybox=tb + W("pidof worker python3"), uutils=[uu + "pidof", "worker", "python3"]),
     row("pidof -s", "pidof -s worker", busybox=bb + W("pidof -s worker"), toybox=tb + W("pidof -s worker"), uutils=[uu + "pidof", "-s", "worker"]),
     row("pstree", f"pstree {parent}", busybox=bb + ["pstree", parent]),
@@ -84,4 +85,4 @@ for title, runs in lookups + ([] if "--lookups" in sys.argv else rows):
     for l in out.splitlines():
         who, mid, worst, mem, code = l.split("\t")
         if lookup and int(code): sys.exit(f"{title}: {who} failed during timing")
-        print(json.dumps({"bytes": os.stat(runs[who][0]).st_size, "place": place, "row": title, "who": who, "us": int(mid), "worst": int(worst), "kib": int(mem), "exit": int(code)}), flush=True)
+        print(json.dumps({"bytes": os.stat(runs[who][0]).st_size, "place": place, "row": title, "who": who, "us": float(mid), "worst": float(worst), "kib": int(mem), "exit": int(code)}), flush=True)

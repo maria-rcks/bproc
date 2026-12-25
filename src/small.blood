@@ -4,7 +4,6 @@ namespace bproc
 struct Program {
     absolute: bool
     real: std.bytes.Bytes
-    exists: bool
     hits: Vec<u64>
     exact: bool = false
 }
@@ -60,11 +59,15 @@ pub fn pidof(mut c: Ctx) -> bool needs { Sys, Mounts } {
         let absolute = name.len() > 0 && name.view_of()[0] == '/'
         paths = paths || absolute
         if absolute && no_network { return c.pass(b"network file system checks") }
-        programs.push(Program { absolute, real: if absolute { real_path(name) } else { own(b"") }, exists: absolute && Sys.sys_access(c_path(name), 0) == 0, hits: [] })
+        // Check before simplifying: "file/.." and "file/" fail when file is an executable.
+        let exists = absolute && Sys.sys_access(c_path(name), 0) == 0
+        programs.push(Program { absolute, real: if exists { real_path(name) } else { own(b"") }, hits: [] })
     }
     // Read each process once, newest first. Keep the answers in argument order, including repeated names.
     let pids = dir.pids()
-    let check_paths = paths && scripts
+    let as_root = paths && Sys.sys_getuid() == 0
+    let link = std.bytes.Bytes.new()
+    if paths { link.resize(4096, 0) }
     if !one && !quiet { pids.reverse() }
     let need = if scripts { NEED_ARGS | NEED_STAT } else { NEED_ARGS | NEED_PREFIX }
     let ahead = !one && !quiet && dir.read_ahead(pids, need, Sys.sys_getpid().to_u64())
@@ -74,7 +77,7 @@ pub fn pidof(mut c: Ctx) -> bool needs { Sys, Mounts } {
     for k in 0..pids.len() {
         let pid = pids[if one || quiet { pids.len() - 1 - k } else { k }]
         let omit = left_out.contains(pid)
-        if omit && !check_paths { continue }
+        if omit && !paths { continue }
         if ahead { dir.row = k }
         text.clear()
         if dir.read(pid, 0, b"/cmdline\0") != 0 { continue }
@@ -88,21 +91,32 @@ pub fn pidof(mut c: Ctx) -> bool needs { Sys, Mounts } {
             if dir.read(pid, 0, b"/stat\0") != 0 || !parse_stat(dir.buf, mut text, mut q) { continue }
             if q.state == 'Z' && !dead { continue }
         }
-        let runs = if paths { dir.program(pid) } else { own(b"") }
+        let length: u64 = 0
+        if paths {
+            dir.at(pid, b"/exe\0")
+            let n = Sys.sys_readlinkat(dir.fd, dir.path, mut link.slice_mut(0, 4096))
+            if n > 0 { length = n.to_u64() }
+        }
+        let runs = link.view_range(0, length)
         let first = if stat { text.view_range(0, end) } else { dir.buf.view_range(0, end) }
         let comm: [u8] = if stat { text.view_range(q.comm.0, q.comm.1) } else { b"" }
         for i in 0..programs.len() {
-            if one && programs[i].hits.len() > 0 && (!check_paths || programs[i].exact) { continue }
+            if one && programs[i].hits.len() > 0 && (!programs[i].absolute || programs[i].exact) { continue }
             let s = all.free[i].view_of()
             if programs[i].absolute {
-                // sysvinit first tries the executable and the literal argv[0]. With -x it
-                // tries names only if no such process existed, even before -o was applied.
-                let hit = if runs.len() == 0 {
-                    if programs[i].exists { called_by_path(first, s, programs[i].real) } else { called_so(first, comm, s) }
-                } else { same(runs, programs[i].real) || (programs[i].exists && same(first, s)) }
-                if hit {
+                // Sysvinit 3.14 compares paths, so two hard links can give different
+                // answers. An exact match suppresses fallback even when omitted by -o.
+                if s[s.len() - 1] == '/' { continue }
+                if programs[i].real.len() > 0 && (same(runs, programs[i].real) || same(first, s)) {
                     if !programs[i].exact { programs[i].hits.clear(); programs[i].exact = true }
-                } else if programs[i].exact || !scripts || !(called_so(first, comm, s) || runs_script(q, text, s)) { continue }
+                } else {
+                    if programs[i].exact { continue }
+                    let literal = same(runs, s) || (runs.len() == s.len() + 10 && starts(runs, s) && same(runs[s.len()..], b" (deleted)"))
+                    if !literal {
+                        if if runs.len() == 0 { as_root } else { !scripts } { continue }
+                        if !called_so(first, comm, s) && !(scripts && runs_script(q, text, s)) { continue }
+                    }
+                }
             } else if !called_so(first, comm, s) && !(scripts && runs_script(q, text, s)) { continue }
             if omit { continue }
             if one && programs[i].hits.len() > 0 { continue }
@@ -111,11 +125,13 @@ pub fn pidof(mut c: Ctx) -> bool needs { Sys, Mounts } {
                 let st = std.sys.zero_stat()
                 if Sys.sys_statat(dir.fd, dir.path, mut st, 0) != 0 || std.sys.stat_dev(st) != std.sys.stat_dev(root) || std.sys.stat_ino(st) != std.sys.stat_ino(root) { break }
             }
-            if quiet && (!check_paths || programs[i].exact || !programs[i].absolute) { return true }
+            if !programs[i].absolute || programs[i].exact {
+                if quiet { return true }
+                matched += 1
+            }
             programs[i].hits.push(pid)
-            matched += 1
         }
-        if one && !check_paths && matched == programs.len() { break }
+        if one && matched == programs.len() { break }
     }
     if ahead { dir.rest() }
     if dir.starved { return c.pass(b"too many open files") }
@@ -133,16 +149,6 @@ pub fn pidof(mut c: Ctx) -> bool needs { Sys, Mounts } {
     true
 }
 
-/// The path of the program of `pid`, empty when it can't be seen.
-priv fn ProcDir.program(mut dir: ProcDir, pid: u64) -> std.bytes.Bytes needs { Sys } {
-    dir.at(pid, b"/exe\0")
-    let link: [u8; 4096] = [0; 4096]
-    let n = Sys.sys_readlinkat(dir.fd, dir.path, mut link)
-    if n <= 0 { return own(b"") }
-    let d = link[0..n.to_u64()]
-    own(if std.bytes.ends_with(d, b" (deleted)") { d[0..d.len() - 10] } else { d })
-}
-
 priv fn last_part(d: [u8]) -> [u8] { d[(if std.bytes.rfind_byte(d, '/') is .Some(k) { k + 1 } else { 0u64 })..] }
 
 priv fn has_slash(d: [u8]) -> bool { std.bytes.find_byte(d, 0, d.len(), '/') < d.len() }
@@ -154,12 +160,6 @@ priv fn called_so(first: [u8], comm: [u8], s: [u8]) -> bool {
     if base.len() == 0 { return false }
     if if has_slash(first) && has_slash(s) { same(first, s) } else { same(last_part(first), base) } { return true }
     same(comm, base) && (first.len() == 0 || std.bytes.find_byte(first, 0, first.len(), ' ') < first.len())
-}
-
-/// The same for the path `s` of a file that is there, `real` behind all links.
-priv fn called_by_path(first: [u8], s: [u8], real: std.bytes.Bytes) -> bool {
-    if last_part(real).len() == 0 { return false }
-    same(first, s) || same(first, real) || (!has_slash(first) && same(first, last_part(real)))
 }
 
 /// Whether it runs the script `s`: the first word behind the program that is no option, after which the kernel

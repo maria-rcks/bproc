@@ -24,7 +24,7 @@ It runs on Linux x86-64. The originals stay installed: bproc looks for them in `
 - `ss` for TCP and UDP with `-n`, with owners, states and filters
 - `lsof` by port, process, user, command, descriptor and file
 - `pstree` with named threads, PID order, parent chains and compact subtrees
-- `pidof` for one or more programs in one pass, including scripts with `-x`
+- `pidof` for one or more programs in one pass, including scripts with `-x`. Like Debian 13's sysvinit, it resolves symbolic links in absolute paths and compares the executable path or the literal first argument. Different hard links to one executable can give different answers.
 - `pwdx` for one or more process numbers or `/proc/PID` paths
 - `pgrep` and `pkill` with nearly all options, `kill` with a signal and process numbers
 - `free` and `uptime` with all options

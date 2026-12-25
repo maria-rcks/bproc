@@ -8,6 +8,7 @@
    the same one. */
 #define _GNU_SOURCE
 #include <fcntl.h>
+#include <limits.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,7 +20,11 @@
 extern char **environ;
 static int up(const void *a, const void *b) { double x = *(double *)a, y = *(double *)b; return (x > y) - (x < y); }
 int main(int argc, char **argv) {
-  static char line[8192], *cmd[64][40]; static double *t[64]; long mem[64] = {0}; int code[64] = {0}, n = 0, rounds = atoi(argv[1]);
+  char *end;
+  long count = argc == 2 ? strtol(argv[1], &end, 10) : 0;
+  if (count < 1 || count > INT_MAX || *end) { fputs("usage: turns ROUNDS (positive integer)\n", stderr); return 2; }
+  int rounds = (int)count;
+  static char line[8192], *cmd[64][40]; static double *t[64]; long mem[64] = {0}; int code[64] = {0}, n = 0;
   while (n < 64 && fgets(line, sizeof line, stdin)) {
     line[strcspn(line, "\n")] = 0; char *s = strdup(line); int k = 0;
     for (char *w; k < 39 && (w = strsep(&s, "\t"));) cmd[n][k++] = w;
@@ -41,5 +46,9 @@ int main(int argc, char **argv) {
     if (u.ru_maxrss > mem[c]) mem[c] = u.ru_maxrss;
     if (!WIFEXITED(st) || WEXITSTATUS(st)) code[c] = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
   }
-  for (int c = 0; c < n; c++) { qsort(t[c], rounds, sizeof(double), up); printf("%s\t%.0f\t%.0f\t%ld\t%d\n", cmd[c][0], t[c][rounds / 2], t[c][rounds - 1], mem[c], code[c]); }
+  for (int c = 0; c < n; c++) {
+    qsort(t[c], rounds, sizeof(double), up);
+    double median = (t[c][(rounds - 1) / 2] + t[c][rounds / 2]) / 2;
+    printf("%s\t%.4f\t%.3f\t%ld\t%d\n", cmd[c][0], median, t[c][rounds - 1], mem[c], code[c]);
+  }
 }

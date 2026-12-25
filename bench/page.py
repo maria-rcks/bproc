@@ -5,6 +5,7 @@ docs/numbers.jsonl holds two whole measurements, one after the other. A test cou
 both agree and the gap is wider than what the same test moved between them. Everything else is a tie.
 """
 import json, re, sys
+from statistics import median
 sys.path.insert(0, "bench")
 import races
 NAMES = ["bproc", "original", "busybox", "toybox", "uutils", "procs", "somo", "fuser", "ss", "lsfd"]
@@ -48,4 +49,4 @@ readme, n = re.subn(r'(<img src="docs/numbers-light.svg" alt=")[^"]*', lambda m:
 readme, k = re.subn(r"Fastest in \d+ of \d+ tests, tied in \d+, behind in \d+\.", f"Fastest in {count['won']} of {sum(count.values())} tests, tied in {count['tied']}, behind in {count['lost']}.", readme)
 if n != 1 or k != 1: sys.exit("the README has no place for the picture or the count")
 open("README.md", "w").write(readme)
-print(count, *behind, sep="\n"); print({p: f"median {sorted(m)[len(m) // 2]:.0%}, worst {max(m):.0%}" for p, m in moved.items()})
+print(count, *behind, sep="\n"); print({p: f"median {median(m):.0%}, worst {max(m):.0%}" for p, m in moved.items()})
