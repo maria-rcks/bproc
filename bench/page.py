@@ -15,21 +15,29 @@ for l in open("docs/numbers.jsonl"):
 page = open("docs/numbers.md").read()
 mean = lambda ds: sum(d["us"] for d in ds) / len(ds)
 count = {"won": 0, "tied": 0, "lost": 0}; behind = []; moved = {}
+eligible = {}
 for place, table in runs.items():
     who = [n for n in NAMES if any(n in w for w in table.values())]
     out = ["| | " + " | ".join(who) + " |", "|---|" + "---|" * len(who)]
     for row, w in table.items():
-        good = {n: ds for n, ds in w.items() if ds[0]["exit"] == w["bproc"][0]["exit"]}
+        exits = [d["exit"] for d in w.get("bproc", [])]
+        if len(exits) != 2:
+            sys.exit(f"{place}: {row}: expected two bproc runs, got {len(exits)}")
+        good = {n: ds for n, ds in w.items() if [d["exit"] for d in ds] == exits}
+        if len(good) == 1:
+            sys.exit(f"{place}: {row}: no rival matched both bproc exits")
+        eligible[place, row] = good
         best = min((n for n in good if n != "bproc"), key=lambda n: mean(good[n]))
         moves = [abs(ds[0]["us"] - ds[-1]["us"]) / mean(ds) for n, ds in good.items() if n in ("bproc", best)]
         moved.setdefault(place, []).append(max(moves))
-        gaps = [b["us"] / o["us"] - 1 for b, o in zip(good["bproc"], good[best])]
+        gaps = [b["us"] / o["us"] - 1 for b, o in zip(good["bproc"], good[best], strict=True)]
         wide = min(map(abs, gaps)) > max(moves + [.03])
         verdict = "won" if wide and max(gaps) < 0 else "lost" if wide and min(gaps) > 0 else "tied"
         count[verdict] += 1
         if verdict == "lost": behind.append(f"{place}: {row} against {best}, {mean(good['bproc']) / mean(good[best]):.2f}")
         def cell(n):
             if n not in w: return ""
+            if len(w[n]) != 2: return f"expected 2 runs, got {len(w[n])}"
             if n not in good: return "refuses"
             v = "%.2f" % (mean(good[n]) / 1000)
             return f"**{v}**" if (n == "bproc" and verdict != "lost") or (n == best and verdict != "won") else v
@@ -41,8 +49,8 @@ PICTURE = [("List 10,000 processes", "crowd", "ps aux", "ps"), ("Who listens on 
            ("Look up one of 10,000 processes", "crowd", "ps -p", "ps"), ("List 200 connections", "small", "ss -tan", "ss"), ("List 10,000 on one core", "one", "ps aux", "ps")]
 tests = []
 for title, place, row, name in PICTURE:
-    w = runs[place][row]
-    tests.append((title, "ms", {name if n == "original" else n: mean(ds) / 1000 for n, ds in w.items() if ds[0]["exit"] == w["bproc"][0]["exit"]}))
+    w = eligible[place, row]
+    tests.append((title, "ms", {name if n == "original" else n: mean(ds) / 1000 for n, ds in w.items()}))
 for mode, svg in races.races("bproc", tests).items(): open(f"docs/numbers-{mode}.svg", "w").write(svg)
 readme = open("README.md").read()
 readme, n = re.subn(r'(<img src="docs/numbers-light.svg" alt=")[^"]*', lambda m: m[1] + races.words(tests), readme)
