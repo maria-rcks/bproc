@@ -79,18 +79,6 @@ pub fn pidof(mut c: Ctx) -> bool needs { Sys, Mounts } {
         let omit = left_out.contains(pid)
         if omit && !paths { continue }
         if ahead { dir.row = k }
-        text.clear()
-        if dir.read(pid, 0, b"/cmdline\0") != 0 { continue }
-        let end = std.bytes.find_byte(dir.buf, 0, dir.buf.len(), 0)
-        // A zombie has no command line. In the common case argv[0] can be
-        // compared in place, without a second file or a copy of the arguments.
-        let stat = scripts || end == 0 || std.bytes.find_byte(dir.buf, 0, end, ' ') < end
-        if stat {
-            text.push_bytes(dir.buf.view_range(0, if scripts { dir.buf.len() } else { end }))
-            q.args = (0, text.len())
-            if dir.read(pid, 0, b"/stat\0") != 0 || !parse_stat(dir.buf, mut text, mut q) { continue }
-            if q.state == 'Z' && !dead { continue }
-        }
         let length: u64 = 0
         if paths {
             dir.at(pid, b"/exe\0")
@@ -98,6 +86,21 @@ pub fn pidof(mut c: Ctx) -> bool needs { Sys, Mounts } {
             if n > 0 { length = n.to_u64() }
         }
         let runs = link.view_range(0, length)
+        // A visible executable rules out a zombie and can answer a single path
+        // by itself. On a miss we still need argv[0], even without -x.
+        let answered = length > 0 && programs.len() == 1 && same(runs, programs[0].real)
+        text.clear()
+        if !answered && dir.read(pid, 0, b"/cmdline\0") != 0 { continue }
+        let end = if answered { 0u64 } else { std.bytes.find_byte(dir.buf, 0, dir.buf.len(), 0) }
+        // A zombie has no command line. In the common case argv[0] can be
+        // compared in place, without a second file or a copy of the arguments.
+        let stat = !answered && (scripts || end == 0 || std.bytes.find_byte(dir.buf, 0, end, ' ') < end)
+        if stat {
+            text.push_bytes(dir.buf.view_range(0, if scripts { dir.buf.len() } else { end }))
+            q.args = (0, text.len())
+            if dir.read(pid, 0, b"/stat\0") != 0 || !parse_stat(dir.buf, mut text, mut q) { continue }
+            if q.state == 'Z' && !dead { continue }
+        }
         let first = if stat { text.view_range(0, end) } else { dir.buf.view_range(0, end) }
         let comm: [u8] = if stat { text.view_range(q.comm.0, q.comm.1) } else { b"" }
         for i in 0..programs.len() {
@@ -107,13 +110,14 @@ pub fn pidof(mut c: Ctx) -> bool needs { Sys, Mounts } {
                 // Sysvinit 3.14 compares paths, so two hard links can give different
                 // answers. An exact match suppresses fallback even when omitted by -o.
                 if s[s.len() - 1] == '/' { continue }
-                if programs[i].real.len() > 0 && (same(runs, programs[i].real) || same(first, s)) {
+                if answered || (programs[i].real.len() > 0 && (same(runs, programs[i].real) || same(first, s))) {
                     if !programs[i].exact { programs[i].hits.clear(); programs[i].exact = true }
                 } else {
                     if programs[i].exact { continue }
                     let literal = same(runs, s) || (runs.len() == s.len() + 10 && starts(runs, s) && same(runs[s.len()..], b" (deleted)"))
                     if !literal {
-                        if if runs.len() == 0 { as_root } else { !scripts } { continue }
+                        let by_name = if runs.len() == 0 { !as_root } else { scripts }
+                        if !by_name { continue }
                         if !called_so(first, comm, s) && !(scripts && runs_script(q, text, s)) { continue }
                     }
                 }
@@ -174,7 +178,7 @@ priv fn runs_script(q: Proc, text: std.bytes.Bytes, s: [u8]) -> bool {
         if w.len() > 0 && w[0] == '-' { continue }
         let base = last_part(w)
         let short = if base.len() > 15 { base[0..15] } else { base }
-        return s.len() > 0 && same(text.view_range(q.comm.0, q.comm.1), short) && (same(w, s) || same(base, s))
+        return s.len() > 0 && same(text.view_range(q.comm.0, q.comm.1), short) && (same(w, s) || same(w, last_part(s)) || same(base, s))
     }
     false
 }
