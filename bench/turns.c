@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
     wait4(p, &st, 0, &u); clock_gettime(CLOCK_MONOTONIC, &b);
     t[c][r] = (b.tv_sec - a.tv_sec) * 1e6 + (b.tv_nsec - a.tv_nsec) / 1e3;
     if (u.ru_maxrss > mem[c]) mem[c] = u.ru_maxrss;
-    code[c] = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+    if (!WIFEXITED(st) || WEXITSTATUS(st)) code[c] = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
   }
   for (int c = 0; c < n; c++) { qsort(t[c], rounds, sizeof(double), up); printf("%s\t%.0f\t%.0f\t%ld\t%d\n", cmd[c][0], t[c][rounds / 2], t[c][rounds - 1], mem[c], code[c]); }
 }

@@ -1,0 +1,320 @@
+/// The process tree. Keep only the fields used to order and draw it, one record per process or thread.
+namespace bproc
+
+@derive(Copy)
+struct Branch {
+    pid: u64
+    parent: u64
+    name: (u64, u64)
+    first: u64 = NO_ROW
+    next: u64 = NO_ROW
+    copies: u64 = 1
+}
+
+pub fn pstree(mut c: Ctx) -> bool needs { Sys } {
+    let flags = std.bytes.Bytes.new()
+    let want: u64 = 1
+    let rooted = false
+    let ended = false
+    for i in 1..c.words.len() {
+        let w = c.words[i].view_of()
+        if ended || w.len() < 2 || w[0] != '-' {
+            if rooted { return c.pass(b"more than one tree root") }
+            let .Some(n) = all_u64(w) else { return c.pass(b"a tree by user") }
+            if n == 0 || n > 2147483647 { return c.pass(b"this tree root") }
+            want = n
+            rooted = true
+        } else if same(w, b"--") { ended = true }
+        else if w[1] != '-' { flags.push_bytes(w[1..]) }
+        else if same(w, b"--ascii") { flags.push_byte('A') }
+        else if same(w, b"--compact-not") { flags.push_byte('c') }
+        else if same(w, b"--long") { flags.push_byte('l') }
+        else if same(w, b"--numeric-sort") { flags.push_byte('n') }
+        else if same(w, b"--show-pids") { flags.push_byte('p') }
+        else if same(w, b"--show-parents") { flags.push_byte('s') }
+        else if same(w, b"--thread-names") { flags.push_byte('t') }
+        else if same(w, b"--hide-threads") { flags.push_byte('T') }
+        else if same(w, b"--unicode") { flags.push_byte('U') }
+        else { return c.pass(b"another tree option") }
+    }
+    let compact = true
+    let numeric = false
+    let pids = false
+    let threads = true
+    let thread_names = false
+    let parents = false
+    let long = false
+    let style: u8 = 0
+    for flag in flags.view_of() {
+        match flag {
+            'c' => compact = false
+            'l' => long = true
+            'n' => numeric = true
+            'p' => { pids = true; compact = false }
+            's' => parents = true
+            't' => thread_names = true
+            'T' => threads = false
+            'A' | 'U' => style = flag
+            _ => return c.pass(b"another tree option")
+        }
+    }
+    let size: [u8; 8] = [0; 8]
+    let screen = Sys.sys_ioctl(1, 0x5413, mut size) == 0
+    if style == 0 && screen {
+        let .Some(utf8) = utf8_locale() else { return c.pass(b"unknown line drawing characters") }
+        if utf8 { style = 'U' }
+    }
+    let width: u64 = 132
+    if !long {
+        if env_get("COLUMNS\0") is .Some(cols) {
+            let .Some(n) = all_u64(cols) else { return c.pass(b"unusual screen size") }
+            if n == 0 || n > 2147483647 { return c.pass(b"unusual screen size") }
+            width = n
+        } else if screen && std.bytes.load_u16_le(size, 2) > 0 { width = std.bytes.load_u16_le(size, 2).to_u64() }
+    } else { width = std.u64.MAX }
+
+    let dir = ProcDir.open()
+    if !dir.alive() { return c.pass(b"/proc can't be read") }
+    let ids = dir.pids()
+    let ahead = dir.read_ahead(ids, NEED_STAT | NEED_PREFIX, Sys.sys_getpid().to_u64())
+    let nodes: Vec<Branch> = Vec.with_capacity<Branch>(ids.len())
+    let names = std.bytes.Bytes.new()
+    let tids: Vec<u64> = []
+    for i in 0..ids.len() {
+        if ahead { dir.row = i }
+        let pid = ids[i]
+        if dir.read(pid, 0, b"/stat\0") != 0 { continue }
+        let d = dir.buf.view_of()
+        let open = std.bytes.find_byte(d, 0, d.len(), '(')
+        let .Some(end) = std.bytes.rfind_byte(d, ')') else { continue }
+        if end <= open || end + 4 >= d.len() { continue }
+        let from = names.len()
+        names.push_bytes(d[open + 1..end])
+        let field = end + 4
+        let parent = take_u64(d, mut field)
+        nodes.push(Branch { pid, parent, name: (from, names.len()) })
+        if !threads { continue }
+        // Skip fields 5 through 19. Only a multithreaded process needs a task walk.
+        for _k in 5..20 {
+            if field >= d.len() { break }
+            field = std.bytes.find_byte(d, field + 1, d.len(), ' ')
+        }
+        if field >= d.len() { continue }
+        field += 1
+        if take_u64(d, mut field) < 2 { continue }
+        dir.at(pid, b"/task\0")
+        let fd = Sys.sys_openat(dir.fd, dir.path, O_DIR, 0)
+        if fd < 0 { dir.failed(); continue }
+        tids.clear()
+        numbers_in(fd, mut dir.buf, mut tids)
+        let _ = Sys.sys_close(fd)
+        let at = names.len()
+        if !thread_names {
+            let name = own(names.view_range(from, at))
+            names.push_byte('{')
+            names.push_bytes(name)
+            names.push_byte('}')
+        }
+        for tid in tids {
+            if tid == pid { continue }
+            if thread_names {
+                if dir.read(pid, tid, b"/comm\0") != 0 || dir.buf.len() == 0 { continue }
+                at = names.len()
+                names.push_byte('{')
+                names.push_bytes(dir.buf.view_range(0, dir.buf.len() - 1))
+                names.push_byte('}')
+            }
+            nodes.push(Branch { pid: tid, parent: pid, name: (at, names.len()) })
+        }
+    }
+    if ahead { dir.rest() }
+    if dir.starved { return c.pass(b"too many open files") }
+    // Keep the renderer byte-wide. The original handles escaping and multibyte names.
+    for b in names.view_of() { if b < 32 || b > 126 || b == '\\' { return c.pass(b"a name that needs escaping") } }
+
+    // A sorted index serves both for looking up parents and for ordering siblings.
+    // Processes usually arrive in PID order, but their threads may not.
+    let order: Vec<u64> = [k for k in 0..nodes.len()]
+    let root = NO_ROW
+    let sorted = true
+    for k in order {
+        if nodes[k].pid == want { root = k }
+        if k > 0 && nodes[k - 1].pid > nodes[k].pid { sorted = false }
+    }
+    if root == NO_ROW {
+        if parents {
+            let message = own(b"Process ")
+            message.push_u64(want)
+            message.push_str(" not found.\n")
+            c.err(message)
+            c.status = 1
+        }
+        return true
+    }
+    if !sorted { order.sort_by { a, b => nodes[a].pid.cmp(nodes[b].pid) } }
+    let previous = NO_ROW
+    let index = NO_ROW
+    for k in order {
+        let parent = nodes[k].parent
+        if parent != previous {
+            let lo: u64 = 0
+            let hi = order.len()
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if nodes[order[mid]].pid < parent { lo = mid + 1 } else { hi = mid }
+            }
+            index = if lo < order.len() && nodes[order[lo]].pid == parent { order[lo] } else { NO_ROW }
+            previous = parent
+        }
+        nodes[k].parent = index
+    }
+    if !numeric {
+        order.sort_by { a, b =>
+            let x = nodes[a]
+            let y = nodes[b]
+            let cmp = std.bytes.cmp(names.view_range(x.name.0, x.name.1), names.view_range(y.name.0, y.name.1))
+            if cmp == .Equal { x.pid.cmp(y.pid) } else { cmp }
+        }
+    }
+    order.reverse()
+    for k in order {
+        let up = nodes[k].parent
+        if up != NO_ROW {
+            nodes[k].next = nodes[up].first
+            nodes[up].first = k
+        }
+    }
+    let top = root
+    if parents {
+        let hops: u64 = 0
+        while nodes[top].parent != NO_ROW {
+            let up = nodes[top].parent
+            if hops >= nodes.len() { return c.pass(b"the process tree changed") }
+            nodes[up].first = top
+            nodes[top].next = NO_ROW
+            top = up
+            hops += 1
+        }
+    }
+    nodes[top].next = NO_ROW
+    if compact && !fold_tree(mut nodes, top, names) { return c.pass(b"the process tree changed") }
+    if !draw_tree(mut c.out, nodes, top, names, pids, style == 'U', width) { return c.pass(b"the process tree changed") }
+    true
+}
+
+/// Number distinct subtrees from leaves up. Equal names with the same ordered list of children
+/// share a number, even when separated by siblings with other names under -n.
+priv fn fold_tree(mut nodes: Vec<Branch>, root: u64, names: std.bytes.Bytes) -> bool {
+    let order: Vec<u64> = [root]
+    let at: u64 = 0
+    while at < order.len() {
+        let k = nodes[order[at]].first
+        while k != NO_ROW {
+            if order.len() >= nodes.len() { return false }
+            order.push(k)
+            k = nodes[k].next
+        }
+        at += 1
+    }
+    let shapes: Map<str, u64> = Map.new()
+    // The parent field is no longer needed. Reuse it for each subtree number.
+    let seen: Map<u64, u64> = Map.new()
+    let key = std.bytes.Bytes.new()
+    order.reverse()
+    for here in order {
+        let node = nodes[here]
+        key.clear()
+        key.push_bytes(names.view_range(node.name.0, node.name.1))
+        key.push_byte(0)
+        seen.clear()
+        let prev = NO_ROW
+        let k = node.first
+        while k != NO_ROW {
+            key.push_u64(nodes[k].parent)
+            key.push_byte(',')
+            if seen.get_cloned(nodes[k].parent) is .Some(first) {
+                nodes[first].copies += 1
+                nodes[prev].next = nodes[k].next
+            } else {
+                seen.insert(nodes[k].parent, k)
+                prev = k
+            }
+            k = nodes[k].next
+        }
+        if shapes.lookup_bytes(key) is .Some(n) { nodes[here].parent = n } else {
+            nodes[here].parent = shapes.len()
+            shapes.insert(key.clone().into_str_lossy(), nodes[here].parent)
+        }
+    }
+    true
+}
+
+/// Keep a prefix for continuation lines. Each pending sibling remembers how much to keep
+/// and how many enclosing repetitions still need a closing bracket on the final line.
+priv fn draw_tree(mut out: std.bytes.Bytes, nodes: Vec<Branch>, root: u64, names: std.bytes.Bytes, pids: bool, unicode: bool, width: u64) -> bool {
+    let prefix = std.bytes.Bytes.new()
+    let line = std.bytes.Bytes.new()
+    let stack: Vec<(u64, u64, u64)> = []
+    let here = root
+    let close: u64 = 0
+    // One byte per cell until the line is cut. Codes 1..5 stand for the five connectors.
+    for _step in 0..nodes.len() {
+        let node = nodes[here]
+        if node.copies > 1 { line.push_u64(node.copies); line.push_str("*["); close += 1 }
+        line.push_bytes(names.view_range(node.name.0, node.name.1))
+        if pids { line.push_byte('('); line.push_u64(node.pid); line.push_byte(')') }
+        if node.first != NO_ROW && line.len() + 1 < width {
+            here = node.first
+            line.push_byte(1)
+            if nodes[here].next != NO_ROW {
+                prefix.resize(line.len(), ' ')
+                stack.push((nodes[here].next, prefix.len(), close))
+                close = 0
+                prefix.push_byte(3)
+                prefix.push_byte(' ')
+                line.push_byte(2)
+            } else { line.push_byte(1) }
+            line.push_byte(1)
+            continue
+        }
+        if node.first != NO_ROW { line.push_byte(1) }
+        for _k in 0..close { line.push_byte(']') }
+        if line.len() >= width {
+            // psmisc prints one plus per byte of the character at the right edge.
+            let connector = line.view_of()[width - 1] <= 5
+            line.truncate(width - 1)
+            line.push_str(if unicode && connector { "+++" } else { "+" })
+        }
+        for b in line.view_of() {
+            match b {
+                1 => out.push_str(if unicode { "─" } else { "-" })
+                2 => out.push_str(if unicode { "┬" } else { "+" })
+                3 => out.push_str(if unicode { "│" } else { "|" })
+                4 => out.push_str(if unicode { "├" } else { "|" })
+                5 => out.push_str(if unicode { "└" } else { "`" })
+                _ => out.push_byte(b)
+            }
+        }
+        out.push_byte('\n')
+        if stack.len() == 0 { return true }
+        let pending = stack[stack.len() - 1]
+        stack.truncate(stack.len() - 1)
+        here = pending.0
+        prefix.truncate(pending.1)
+        line.clear()
+        line.push_bytes(prefix)
+        if nodes[here].next != NO_ROW {
+            stack.push((nodes[here].next, prefix.len(), pending.2))
+            close = 0
+            line.push_byte(4)
+            prefix.push_byte(3)
+        } else {
+            close = pending.2
+            line.push_byte(5)
+            prefix.push_byte(' ')
+        }
+        line.push_byte(1)
+        prefix.push_byte(' ')
+    }
+    false
+}

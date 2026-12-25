@@ -9,6 +9,8 @@ pub const NEED_ARGS: u32 = 4
 pub const NEED_OWNER: u32 = 8
 pub const NEED_COMM: u32 = 16
 pub const NEED_ENV: u32 = 32
+/// Read-ahead only: keep argv[0] or the stat fields through the thread count.
+pub const NEED_PREFIX: u32 = 64
 
 /// One process or thread. Text lies in a buffer beside it, as ranges.
 @derive(Copy)

@@ -6,7 +6,7 @@ pub fn main() -> u8 {
     provide { Sys, Kids, Mounts, std.sys.SystemEnv } { start() }
 }
 
-priv const TOOLS: str = " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat "
+priv const TOOLS: str = " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat pidof pwdx "
 
 priv fn start() -> u8 needs { Sys, Kids, Mounts, std.sys.Env } {
     let words: Vec<std.bytes.Bytes> = []
@@ -17,12 +17,13 @@ priv fn start() -> u8 needs { Sys, Kids, Mounts, std.sys.Env } {
         i += 1
     }
     let tool = base_of(words[0])
-    // `exec -a` can start a tool under any name. Linux also passes the path it ran.
-    if !is_tool(tool) {
-        if Sys.sys_auxval(31) is .Some(p) {
-            let ran = base_of(c_text(p))
-            if is_tool(ran) { tool = move ran }
+    if Sys.sys_auxval(31) is .Some(p) {
+        let ran = base_of(c_text(p))
+        if same(ran, b"pidof") && !same(tool, b"pidof") {
+            let _ = write_all(2, b"bproc: pidof only answers to its own name\n")
+            return 1
         }
+        if !is_tool(tool) && is_tool(ran) { tool = move ran }
     }
     if std.bytes.eq(tool, b"bproc") && words.len() > 1 {
         words = words.slice(1, words.len())
@@ -93,6 +94,9 @@ priv fn run(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
     if std.bytes.eq(n, b"free") { return free(mut c) }
     if std.bytes.eq(n, b"uptime") { return uptime(mut c) }
     if std.bytes.eq(n, b"top") { return top(mut c) }
+    if same(n, b"pidof") { return pidof(mut c) }
+    if same(n, b"pwdx") { return pwdx(mut c) }
+    if same(n, b"pstree") { return pstree(mut c) }
     c.pass(b"this tool isn't written yet")
 }
 

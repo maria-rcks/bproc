@@ -22,6 +22,8 @@ sed -i 's/ thread_local(initialexec) / /; s/call ptr @llvm.threadlocal.address.p
 # Without memory the original takes over, or it says so: build/heap.c has the runtime's function for that.
 grep -q '^define hidden void @__blood_trap_arena_out_of_memory(' "$w"/ir/*.ll || { echo "the runtime ends in another way without memory; check build.sh" >&2; exit 1; }
 sed -i 's/^define hidden void @__blood_trap_arena_out_of_memory(\(.*\)$/declare hidden void @__blood_trap_arena_out_of_memory(ptr) cold noreturn nounwind\ndefine hidden void @bproc_unused_trap(\1/' "$w"/ir/*.ll
+# Ask LLVM to limit code growth across the applets, including during link-time optimization.
+sed -i '/^attributes #0 = /s/{ nounwind/{ optsize nounwind/; /^define /s/ align 64 #0/ align 16 #0/' "$w"/ir/*.ll
 mkdir "$w/o"
 ls "$w"/ir/*.ll | xargs -P "$(nproc)" -I{} sh -c 'clang -c '"$cflags"' -flto=full "$1" -o "$2/$(basename "$1").o"' _ {} "$w/o"
 # Runs first, and hands over to the original on a processor without AVX2.

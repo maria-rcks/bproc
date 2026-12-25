@@ -5,7 +5,7 @@
 /// surely wrong counts here. A form that is right, or may be, and only isn't written yet stays at 127.
 namespace bproc
 
-struct Rule {
+pub struct Rule {
     /// All letters the original knows, and those that want a value.
     known: str
     valued: str
@@ -20,7 +20,7 @@ struct Rule {
 }
 
 /// One call, taken apart as getopt(3) does. `free` are the words that belong to no option.
-struct Taken { letters: std.bytes.Bytes, values: Vec<std.bytes.Bytes>, free: Vec<std.bytes.Bytes>, wrong: std.bytes.Bytes, ended: bool }
+pub struct Taken { letters: std.bytes.Bytes, values: Vec<std.bytes.Bytes>, free: Vec<std.bytes.Bytes>, wrong: std.bytes.Bytes, ended: bool }
 
 priv fn rule_of(tool: [u8]) -> Option<Rule> {
     if same(tool, b"pgrep") { return .Some(Rule { known: "acdfghilnorstuvwxAFGHLOPUV", valued: "dgrstuFGOPU", names: " cgroup count delimiter echo euid exact full group help ignore-ancestors ignore-case inverse lightweight list-full list-name logpidfile newest ns nslist older oldest parent pgroup pidfile queue require-handler runstates session signal terminal uid version ", named_valued: " cgroup delimiter euid group ns nslist older parent pgroup pidfile queue runstates session signal terminal uid ", ends: "hV", maybe: "", status: 2 }) }
@@ -60,7 +60,7 @@ priv fn quoted(before: str, word: [u8], after: str) -> std.bytes.Bytes {
 
 /// Takes the words apart up to the first that is surely wrong. `ended` when help or the version comes before that,
 /// or something that can't be judged.
-priv fn take_apart(words: Vec<std.bytes.Bytes>, r: Rule) -> Taken {
+pub fn take_apart(words: Vec<std.bytes.Bytes>, r: Rule) -> Taken {
     let t = Taken { letters: std.bytes.Bytes.new(), values: [], free: [], wrong: std.bytes.Bytes.new(), ended: false }
     let i: u64 = 1
     let only_free = false

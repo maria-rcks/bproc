@@ -5,6 +5,9 @@
 | `ps` | `aux`, `-ef` and the other usual formats and their mixtures, `-o` with 149 words, `--sort`, trees, selection by process, parent, user, group, session, terminal and name, `--cols`, `w`, `e` | `S`, threads (`-L`, `-T`, `H`, `m`), `-O`, trees with `--sort`, SELinux, systemd and container words, `%p` codes, `--help`, every wrong call |
 | `ss` | `-t` and `-u` with `-n`, and `-l -a -p -H -4 -6`, `state`, filters by port and IPv4 address | everything without `-n`, UNIX and other sockets, `-e -i -m -o -s` |
 | `lsof` | `-i` in all its forms, `-sTCP:`, `-p`, `-u`, `-c`, `-d`, files by name, `-a`, `-t`, `-F` with the common letters | conditions without `-a` that add up, disks and mount points, sockets by path, mixed lists of processes, users and commands, several `-i` that overlap, `-s` without `-i`, `+D`, `-U`, `-R`, raw and packet sockets, host names that aren't in `/etc/hosts`, processes an ordinary user may not look at |
+| `pstree` | whole tree or a PID, `-A -U -c -l -n -p -s -t -T` and their long forms | user roots, arguments, highlighting, namespaces, other options and names that need escaping or multibyte output |
+| `pidof` | names and paths, `-s -q -c -d -o -x -z -h` | unusual omitted PIDs, `-n` with absolute paths. Refuses a different invocation name because the original could send signals |
+| `pwdx` | PIDs, `/proc/PID`, help and version | other options |
 | `pgrep`, `pkill` | names, `-f`, `-x`, `-i`, `-v`, `-n`, `-o`, `-c`, `-l`, `-a`, `-d`, `-e`, `-P -u -U -G -g -s -r`, signals | `-t`, `-w`, `-A`, `-O`, `-F`, and patterns with a meaning of their own in glibc |
 | `kill` | a signal by name or number, and plain process numbers | groups, `0`, `-1`, lists of signals |
 | `mount` | the list, `-t KIND` with any options for the file system, `--bind`, `--rbind`, `--move`, `--make-private` and its relatives, `-o remount`, `-r`, `-w`, `-v` | mounts from `/etc/fstab`, `-a`, devices without `-t`, files as devices, `LABEL=` and `UUID=`, kinds with a helper program, ordinary users, and every mount that failed |
@@ -15,7 +18,7 @@
 
 `top` measures for a tenth of a second before the first frame, like the original, which waits as long once more before it starts. With characters past ASCII in a name and a UTF-8 language the original answers. Without one, bproc ends with an error.
 
-`watch`, `pstree`, `fuser`, `lsblk`, `findmnt`, `netstat`, `setsid`, `flock`, `renice`, `ionice`, `taskset` and `vmstat` are names it knows and hands over for now.
+`watch`, `fuser`, `lsblk`, `findmnt`, `netstat`, `setsid`, `flock`, `renice`, `ionice`, `taskset` and `vmstat` are names it knows and hands over for now.
 
 **A wrong call,** such as `ps -o nope`, `free -s x` or `pgrep '('`, ends with the original's own status where there is none, so a script can tell it from an answer. That is 1, for `pgrep` and `pkill` 2 and for `ss` 255. A call that is right and only not done here ends with 127. When it can't be told which of the two it is, that is 127 as well. So it is for most unknown words behind `ps -o`: `ps` knows more of them than it lists, and only those of up to four letters are all known here.
 

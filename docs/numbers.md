@@ -70,6 +70,12 @@ Without other processors bproc reads everything itself, and its lead on a crowd 
 | `lsof -nP -i` | **48.25** | 114.94 |  |  |  |  |  | 206.08 |
 <!-- end -->
 
+## Repeating the process lookups
+
+The benchmark also covers `pidof` (one name, two names and one result), `pstree` (compact and with PIDs) and `pwdx`. In a prepared benchmark environment with uv, `uv run --offline --no-project python -B /w/bench/run.py small 101 --lookups` selects those rows and `pgrep -x`. The tables above predate the added rows.
+
+The root of the tree is the process that started the workers. The runner compares output and exit status before timing and checks that bproc answered itself. For competing implementations of `pidof`, PID order can differ but the numbers and their multiplicities must match. A different single PID under `-s` disqualifies that result. The JSON records executable bytes without shared libraries, peak resident KiB, median and slowest microseconds. Set `BPROC_BIN`, `BPROC_ORIGINAL` and `BPROC_BASELINE` to directories of applets for bproc, the reference and an optional older build. Each `--compare NAME DIR` adds lookup commands found in DIR. Missing rivals are skipped. Pass the JSON lines to `bench/table.py` to see the range of medians and the highest RSS for each tool.
+
 ## What the rows compare
 
 - `lsof one port` is `lsof -nP -iTCP:3000 -sTCP:LISTEN`. The others in that row answer the same question in their own way: `fuser 3000/tcp`, `ss -ltnp sport = :3000` and `lsfd` with a filter.
