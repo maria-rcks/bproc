@@ -43,7 +43,7 @@ static const char *base(const char *s) {
 
 /* Whether bproc answers to `name`. Nothing else is ever started. The list is that of src/main.blood. */
 static int is_tool(const char *name) {
-  static const char all[] = " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat ";
+  static const char all[] = " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat pidof pwdx ";
   if (!*name) return 0;
   for (const char *p = all; p[1]; p++) {
     if (*p != ' ') continue;
@@ -255,6 +255,8 @@ int bproc_has_original(const char *tool, const char *self) {
 /* Becomes the original called `tool`, always by its full path, or returns when there is none. */
 void bproc_hand_over(const char *tool, char **argv, const char *self) {
   char path[LONG];
+  /* Under another name sysvinit pidof sends signals as killall5. Guard every fallback. */
+  if (holds(tool, 6, "pidof", 6) && (!argv[0] || !holds(base(argv[0]), 6, "pidof", 6))) return;
   for (int i = find(tool, self, 0, path); i >= 0; i = find(tool, self, i + 1, path)) call3(59, path, argv, environ);
 }
 

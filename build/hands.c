@@ -22,7 +22,7 @@ static long call(long n, long a, long b, long c, long d, long e, long f) {
   return r;
 }
 
-enum { STAT = 1, STATUS = 2, ARGS = 4, OWNER = 8, COMM = 16 };       /* NEED_ in src/proc.blood */
+enum { STAT = 1, STATUS = 2, ARGS = 4, OWNER = 8, COMM = 16, PREFIX = 64 };       /* NEED_ in src/proc.blood */
 enum { FILES = 4, HANDS = 8, STACK = 16384, PIECE = 4, ROOM = 4096 };
 #define UNREAD (-100000)
 
@@ -95,6 +95,21 @@ static int work(char **at, char *end) {
       /* A longer file, or anything but a process that ended. */
       if (n == ROOM || (n < 0 && n != -ESRCH)) continue;
       if (files[i].bit == STATUS && n > 0) n = shorten(*at, n);
+      /* The lookup applets need only the beginning. Keep the final delimiter
+         of argv[0] or field 20 of stat. The command name may contain ')'. */
+      if ((w.what & PREFIX) && n > 0) {
+        char *p = *at;
+        if (files[i].bit == ARGS) {
+          long j = 0;
+          while (j < n && p[j]) j++;
+          if (j < n) n = j + 1;
+        } else if (files[i].bit == STAT) {
+          long j = n;
+          while (j && p[j - 1] != ')') j--;
+          for (int spaces = 0; j < n; j++)
+            if (p[j] == ' ' && ++spaces == 19) { n = j + 1; break; }
+        }
+      }
       f->at[i] = *at;
       f->size[i] = (int)n;
       if (n > 0) *at += n;

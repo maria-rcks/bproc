@@ -33,6 +33,7 @@ pub shareable extern service Sys {
     fn sys_addr(@ptr mut dst: [u8], @ptr src: [u8], n: u64) -> u64 = "memmove";
     fn sys_kill(pid: i32, sig: i32) -> i32 = "bproc_kill";
     fn sys_getpid() -> i32 = "getpid";
+    fn sys_getppid() -> i32 = "getppid";
     fn sys_geteuid() -> u32 = "geteuid";
     fn sys_getuid() -> u32 = "getuid";
     fn sys_getpgid(pid: i32) -> i32 = "getpgid";

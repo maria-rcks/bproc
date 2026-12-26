@@ -6,7 +6,7 @@ Median time of a whole call in milliseconds, from start to end, output to `/dev/
 
 **Won, tied and lost.** bproc is compared with the best of all others in its row. A row is won or lost only when both measurements agree and the gap is wider than what bproc or that rival moved between them, and at least 3%. In the middle row they moved by 36% on the quiet system, 14% with 10,000 processes, 7% on a single core and 13% with 10,000 sockets, and at worst by 56% (`small`), 27% (`crowd`), 25% (`one`) and 14% (`net`). On the quiet system all programs became faster together from the first to the second measurement, so five rows there (`ps aux`, `ps -ef`, `free -m`, `uptime`, `mount`) count as tied although bproc was ahead both times; `ps -ef` on a single core also counts as tied against BusyBox. Against the Debian 13 originals (`procps`, `iproute2`, `lsof`, `util-linux`) and Debian's `fuser`, `ss` and `lsfd`, bproc is faster in every row. Bold is the winner, or both in a tie.
 
-Raw results are in [numbers.jsonl](numbers.jsonl). `bench/all.sh RIVALS` repeats all of it, and `bench/page.py` makes these tables, the picture and the count in the README from it.
+Raw results are in [numbers.jsonl](numbers.jsonl). The historical 150-round runs used sorted observation 76. The timer now averages observations 75 and 76 and keeps fractional microseconds. The individual samples needed to recompute the old medians are unavailable. `bench/all.sh RIVALS` repeats the measurements, and `bench/page.py` makes these tables, the picture and the count in the README from them.
 
 ## A quiet system: about 100 processes, 200 sockets
 
@@ -71,6 +71,12 @@ Without other processors bproc reads everything itself, and its lead on a crowd 
 | `lsof one port` | **25.14** | 125.47 |  | 61.56 | 56.61 | 221.68 |
 | `lsof -nP -i` | **61.87** | 138.68 |  |  |  | 255.71 |
 <!-- end -->
+
+## Repeating the process lookups
+
+The benchmark also covers `pidof` (one name, an absolute executable path, two names and one result), `pstree` (compact and with PIDs) and `pwdx`. In a prepared benchmark environment with uv, `uv run --offline --no-project python -B /w/bench/run.py small 150 --lookups` selects those rows and `pgrep -x`. The tables above predate the added rows.
+
+The root of the tree is the process that started the workers. The runner compares output and exit status before timing and checks that bproc answered itself. For competing implementations of `pidof`, PID order can differ but the numbers and their multiplicities must match. A different single PID under `-s` disqualifies that result. The JSON records executable bytes without shared libraries, peak resident KiB, median and slowest microseconds. Set `BPROC_BIN`, `BPROC_ORIGINAL` and `BPROC_BASELINE` to directories of applets for bproc, the reference and an optional older build. Each `--compare NAME DIR` adds lookup commands found in DIR. Missing rivals are skipped. Pass the JSON lines to `bench/table.py` to see the range of medians and the highest RSS for each tool.
 
 ## What the rows compare
 

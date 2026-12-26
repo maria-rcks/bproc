@@ -1,0 +1,247 @@
+/// `pidof` and `pwdx`: small questions about processes.
+namespace bproc
+
+struct Program {
+    absolute: bool
+    real: std.bytes.Bytes
+    hits: Vec<u64>
+    exact: bool = false
+}
+
+/// `pidof`: the numbers of the processes that run a program, the latest first.
+///
+/// Debian has it from sysvinit, where it is one program with `killall5`. Under any other name that one sends signals
+/// to everybody, so this is asked for only under its own, see `start`.
+pub fn pidof(mut c: Ctx) -> bool needs { Sys, Mounts } {
+    let all = take_apart(c.words, Rule { known: "hcnqsxzdo", valued: "do", names: "", named_valued: "", ends: "h", maybe: "", status: 1 })
+    if all.ended { c.out.push_str(HELP_PIDOF); return true }
+    if all.wrong.len() > 0 || all.free.len() == 0 { c.status = 1; return true }
+    let one = false
+    let quiet = false
+    let scripts = false
+    let dead = false
+    let same_root = false
+    let no_network = false
+    let between: u8 = ' '
+    let left_out: Vec<u64> = []
+    for i in 0..all.letters.len() {
+        let v = all.values[i].view_of()
+        match all.letters.view_of()[i] {
+            's' => one = true
+            'q' => quiet = true
+            'x' => scripts = true
+            'z' => dead = true
+            'c' => same_root = Sys.sys_getuid() == 0
+            'n' => no_network = true
+            'd' => between = if v.len() > 0 { v[0] } else { 0 }
+            'o' => {
+                let from: u64 = 0
+                while from < v.len() {
+                    let end = std.bytes.find_byte(v, from, v.len(), ',')
+                    let w = v[from..end]
+                    if same(w, b"%PPID") { left_out.push(Sys.sys_getppid().to_u64()) }
+                    else if all_u64(w) is .Some(n) { left_out.push(n) }
+                    else { return c.pass(b"unusual omitted PID") }
+                    from = end + 1
+                }
+            }
+            // It says so in the log of the system only.
+            _ => { c.status = 1; return true }
+        }
+    }
+    let dir = ProcDir.open()
+    if !dir.alive() { return c.pass(b"/proc can't be read") }
+    let root = std.sys.zero_stat()
+    if same_root && Sys.sys_statat(AT_CWD, b"/\0", mut root, 0) != 0 { return c.pass(b"can't see the root directory") }
+    let programs: Vec<Program> = []
+    let paths = false
+    for name in all.free {
+        let absolute = name.len() > 0 && name.view_of()[0] == '/'
+        paths = paths || absolute
+        if absolute && no_network { return c.pass(b"network file system checks") }
+        // Check before simplifying: "file/.." and "file/" fail when file is an executable.
+        let exists = absolute && Sys.sys_access(c_path(name), 0) == 0
+        programs.push(Program { absolute, real: if exists { real_path(name) } else { own(b"") }, hits: [] })
+    }
+    // Read each process once, newest first. Keep the answers in argument order, including repeated names.
+    let pids = dir.pids()
+    let as_root = paths && Sys.sys_getuid() == 0
+    let link = std.bytes.Bytes.new()
+    if paths { link.resize(4096, 0) }
+    if !one && !quiet { pids.reverse() }
+    let need = if scripts { NEED_ARGS | NEED_STAT } else { NEED_ARGS | NEED_PREFIX }
+    let ahead = !one && !quiet && dir.read_ahead(pids, need, Sys.sys_getpid().to_u64())
+    let text = std.bytes.Bytes.new()
+    let q = no_proc()
+    let matched: u64 = 0
+    for k in 0..pids.len() {
+        let pid = pids[if one || quiet { pids.len() - 1 - k } else { k }]
+        let omit = left_out.contains(pid)
+        if omit && !paths { continue }
+        if ahead { dir.row = k }
+        let length: u64 = 0
+        if paths {
+            dir.at(pid, b"/exe\0")
+            let n = Sys.sys_readlinkat(dir.fd, dir.path, mut link.slice_mut(0, 4096))
+            if n > 0 { length = n.to_u64() }
+        }
+        let runs = link.view_range(0, length)
+        // A visible executable rules out a zombie and can answer a single path
+        // by itself. On a miss we still need argv[0], even without -x.
+        let answered = length > 0 && programs.len() == 1 && same(runs, programs[0].real)
+        text.clear()
+        if !answered && dir.read(pid, 0, b"/cmdline\0") != 0 { continue }
+        let end = if answered { 0u64 } else { std.bytes.find_byte(dir.buf, 0, dir.buf.len(), 0) }
+        // A zombie has no command line. In the common case argv[0] can be
+        // compared in place, without a second file or a copy of the arguments.
+        let stat = !answered && (scripts || end == 0 || std.bytes.find_byte(dir.buf, 0, end, ' ') < end)
+        if stat {
+            text.push_bytes(dir.buf.view_range(0, if scripts { dir.buf.len() } else { end }))
+            q.args = (0, text.len())
+            if dir.read(pid, 0, b"/stat\0") != 0 || !parse_stat(dir.buf, mut text, mut q) { continue }
+            if q.state == 'Z' && !dead { continue }
+        }
+        let first = if stat { text.view_range(0, end) } else { dir.buf.view_range(0, end) }
+        let comm: [u8] = if stat { text.view_range(q.comm.0, q.comm.1) } else { b"" }
+        for i in 0..programs.len() {
+            if one && programs[i].hits.len() > 0 && (!programs[i].absolute || programs[i].exact) { continue }
+            let s = all.free[i].view_of()
+            if programs[i].absolute {
+                // Sysvinit 3.14 compares paths, so two hard links can give different
+                // answers. An exact match suppresses fallback even when omitted by -o.
+                if s[s.len() - 1] == '/' { continue }
+                if answered || (programs[i].real.len() > 0 && (same(runs, programs[i].real) || same(first, s))) {
+                    if !programs[i].exact { programs[i].hits.clear(); programs[i].exact = true }
+                } else {
+                    if programs[i].exact { continue }
+                    let literal = same(runs, s) || (runs.len() == s.len() + 10 && starts(runs, s) && same(runs[s.len()..], b" (deleted)"))
+                    if !literal {
+                        let by_name = if runs.len() == 0 { !as_root } else { scripts }
+                        if !by_name { continue }
+                        if !called_so(first, comm, s) && !(scripts && runs_script(q, text, s)) { continue }
+                    }
+                }
+            } else if !called_so(first, comm, s) && !(scripts && runs_script(q, text, s)) { continue }
+            if omit { continue }
+            if one && programs[i].hits.len() > 0 { continue }
+            if same_root {
+                dir.at(pid, b"/root\0")
+                let st = std.sys.zero_stat()
+                if Sys.sys_statat(dir.fd, dir.path, mut st, 0) != 0 || std.sys.stat_dev(st) != std.sys.stat_dev(root) || std.sys.stat_ino(st) != std.sys.stat_ino(root) { break }
+            }
+            if !programs[i].absolute || programs[i].exact {
+                if quiet { return true }
+                matched += 1
+            }
+            programs[i].hits.push(pid)
+        }
+        if one && matched == programs.len() { break }
+    }
+    if ahead { dir.rest() }
+    if dir.starved { return c.pass(b"too many open files") }
+    let any = false
+    for program in programs {
+        for pid in program.hits {
+            if quiet { return true }
+            if any { c.out.push_byte(between) }
+            c.out.push_u64(pid)
+            any = true
+        }
+    }
+    if any { c.out.push_byte('\n') }
+    c.status = if any { 0 } else { 1 }
+    true
+}
+
+priv fn last_part(d: [u8]) -> [u8] { d[(if std.bytes.rfind_byte(d, '/') is .Some(k) { k + 1 } else { 0u64 })..] }
+
+priv fn has_slash(d: [u8]) -> bool { std.bytes.find_byte(d, 0, d.len(), '/') < d.len() }
+
+/// Whether a process goes by the name `s`: by the first of its words, or by the name that the kernel has where that
+/// word is none. Paths count only when both have one.
+priv fn called_so(first: [u8], comm: [u8], s: [u8]) -> bool {
+    let base = last_part(s)
+    if base.len() == 0 { return false }
+    if if has_slash(first) && has_slash(s) { same(first, s) } else { same(last_part(first), base) } { return true }
+    same(comm, base) && (first.len() == 0 || std.bytes.find_byte(first, 0, first.len(), ' ') < first.len())
+}
+
+/// Whether it runs the script `s`: the first word behind the program that is no option, after which the kernel
+/// names the process too.
+priv fn runs_script(q: Proc, text: std.bytes.Bytes, s: [u8]) -> bool {
+    let words = text.view_range(q.args.0, q.args.1)
+    let at = std.bytes.find_byte(words, 0, words.len(), 0) + 1
+    while at < words.len() {
+        let e = std.bytes.find_byte(words, at, words.len(), 0)
+        let w = words[at..e]
+        at = e + 1
+        if w.len() > 0 && w[0] == '-' { continue }
+        let base = last_part(w)
+        let short = if base.len() > 15 { base[0..15] } else { base }
+        return s.len() > 0 && same(text.view_range(q.comm.0, q.comm.1), short) && (same(w, s) || same(w, last_part(s)) || same(base, s))
+    }
+    false
+}
+
+/// `pwdx`: where processes work.
+pub fn pwdx(mut c: Ctx) -> bool needs { Sys } {
+    let stop = c.words.len()
+    for i in 1..c.words.len() {
+        let w = c.words[i].view_of()
+        if same(w, b"--") { stop = i; break }
+        if same(w, b"-h") || same(w, b"--help") { c.out.push_str(HELP_PWDX); return true }
+        if same(w, b"-V") || same(w, b"--version") { c.out.push_str("pwdx from procps-ng 4.0.4\n"); return true }
+        if w.len() > 1 && w[0] == '-' { return c.pass(b"pwdx options") }
+    }
+    if c.words.len() == 1 || (c.words.len() == 2 && stop == 1) { c.err(HELP_PWDX); c.status = 1; return true }
+    let link: [u8; 4096] = [0; 4096]
+    let path = own(b"/proc/")
+    let screen = c.words.len() > 2 && Sys.sys_ioctl(1, 0x5401, mut link) == 0
+    for i in 1..c.words.len() {
+        if i == stop { continue }
+        let d = c.words[i].view_of()
+        let number = if starts(d, b"/proc/") { d[6..] } else { d }
+        // strtol accepts leading space, a plus and redundant zeroes. The original
+        // spelling is still used for the path, so e.g. +1 is valid but absent.
+        let k: u64 = 0
+        while k < number.len() && (number[k] == ' ' || (number[k] >= 9 && number[k] <= 13)) { k += 1 }
+        if k < number.len() && number[k] == '+' { k += 1 }
+        while k < number.len() && number[k] == '0' { k += 1 }
+        let digits = number[k..]
+        let good = (all_u64(digits) ?? 0) > 0 || (digits.len() == 19 && all_u64(digits[1..]) is .Some(_) && is_digit(digits[0]) && std.bytes.cmp(digits, b"9223372036854775807") != .Greater)
+        if !good {
+            let m = base_of(c.words[0])
+            m.push_str(": invalid process id: ")
+            m.push_bytes(d)
+            m.push_byte('\n')
+            c.err(m)
+            c.status = 1
+            return true
+        }
+        path.truncate(6)
+        path.push_bytes(number)
+        path.push_str("/cwd\0")
+        let n = Sys.sys_readlinkat(AT_CWD, path, mut link)
+        if n < 0 {
+            let code = errno()
+            let m = own(d)
+            m.push_str(": ")
+            // Whoever isn't there, or is dead.
+            m.push_str(reason(if code == 2 { 3 } else { code }))
+            m.push_byte('\n')
+            let _ = write_all(2, m)
+            c.status = 1
+            continue
+        }
+        c.out.push_bytes(d)
+        c.out.push_str(": ")
+        c.out.push_bytes(link[0..n.to_u64()])
+        c.out.push_byte('\n')
+        if screen { c.flush() }
+    }
+    true
+}
+
+priv const HELP_PIDOF: str = "pidof usage: [options] <program-name>\n\n -c           Return PIDs with the same root directory\n -d <sep>     Use the provided character as output separator\n -h           Display this help text\n -n           Avoid using stat system function on network shares\n -o <pid>     Omit results with a given PID\n -q           Quiet mode. Do not display output\n -s           Only return one PID\n -x           Return PIDs of shells running scripts with a matching name\n -z           List zombie and I/O waiting processes. May cause pidof to hang.\n\n"
+
+priv const HELP_PWDX: str = "\nUsage:\n pwdx [options] pid...\n\nOptions:\n -h, --help     display this help and exit\n -V, --version  output version information and exit\n\nFor more details see pwdx(1).\n"

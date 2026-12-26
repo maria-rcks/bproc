@@ -3,7 +3,7 @@
   <img src="logo/wordmark-light.svg" alt="bproc" height="56">
 </picture>
 
-`ps`, `ss`, `lsof`, `free`, `kill`, `pgrep`, `pkill`, `uptime`, `top`, `mount` and `umount` for Linux, written in [Blood](https://blood-lang.org) as one small program. The same output as Debian 13's own; forms it doesn't know go to them.
+`ps`, `ss`, `lsof`, `free`, `kill`, `pstree`, `pidof`, `pwdx`, `pgrep`, `pkill`, `uptime`, `top`, `mount` and `umount` for Linux, written in [Blood](https://blood-lang.org) as one small program. The same output as Debian 13's own; forms it doesn't know go to them.
 
 ## How much faster
 
