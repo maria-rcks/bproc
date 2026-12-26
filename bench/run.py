@@ -61,6 +61,7 @@ for title, runs in lookups + ([] if "--lookups" in sys.argv else rows):
             if name in runs: sys.exit(f"duplicate contender: {name}")
             runs[name] = [os.path.join(directory, tool), *cmd[1:]]
     runs = {k: v for k, v in runs.items() if os.path.exists(v[0])}
+    if "bproc" not in runs: sys.exit(f"{title}: missing bproc link")
     if lookup:
         # Different applets can use comm instead of argv[0], pick a different single
         # match, or omit threads. Never count an unsupported or shorter answer as a win.
@@ -68,7 +69,6 @@ for title, runs in lookups + ([] if "--lookups" in sys.argv else rows):
         if not ref.stdout or ref.stderr: sys.exit(f"{title}: no clean reference answer")
         if title == "pidof two names" and server.encode() not in ref.stdout.split():
             sys.exit("second name must match the server")
-        if "bproc" not in runs: sys.exit(f"{title}: missing bproc link")
         for who, cmd in list(runs.items()):
             if who == "original": continue
             got = subprocess.run(cmd, capture_output=True, env=dict(os.environ, BPROC_WHY="1" if who == "bproc" else ""))
@@ -82,7 +82,17 @@ for title, runs in lookups + ([] if "--lookups" in sys.argv else rows):
                 del runs[who]
     text = "".join(k + "\t" + "\t".join(v) + "\n" for k, v in runs.items())
     out = subprocess.run([R + "turns", str(rounds)], input=text, capture_output=True, text=True, check=True).stdout
-    for l in out.splitlines():
-        who, mid, worst, mem, code = l.split("\t")
-        if lookup and int(code): sys.exit(f"{title}: {who} failed during timing")
-        print(json.dumps({"bytes": os.stat(runs[who][0]).st_size, "place": place, "row": title, "who": who, "us": float(mid), "worst": float(worst), "kib": int(mem), "exit": int(code)}), flush=True)
+    # Only the small crowd (workers 0..89) has no worker 99 for pgrep -f.
+    expected = 1 if (place, title) == ("small", "pgrep -f") else 0
+    results = []
+    for name, line in zip(runs, out.splitlines(), strict=True):
+        who, mid, worst, mem, code = line.split("\t")
+        if who != name: sys.exit(f"{title}: expected timing for {name}, got {who}")
+        if int(code) != expected:
+            status = "mixed exits" if code == "-2" else f"exit {code}"
+            reason = f"{title}: {who} failed during timing ({status}, expected {expected})"
+            if lookup or who == "bproc": sys.exit(reason)
+            print(reason, file=sys.stderr)
+            continue
+        results.append({"bytes": os.stat(runs[who][0]).st_size, "place": place, "row": title, "who": who, "us": float(mid), "worst": float(worst), "kib": int(mem), "exit": int(code)})
+    for result in results: print(json.dumps(result), flush=True)

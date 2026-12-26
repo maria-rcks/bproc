@@ -2,11 +2,14 @@
 
    usage: turns ROUNDS < COMMANDS      one command per line: NAME<tab>word<tab>word...
    prints: NAME<tab>median us<tab>slowest us<tab>peak memory in KiB<tab>exit status
+   Status is common to all rounds, 128 + signal for a killed child, -1 for a spawn
+   or wait failure, or -2 if the rounds disagree.
 
    Output goes to /dev/null. Each round has an order of its own, the same ones in every run: what ran just
    before decides how warm the caches are and how deep the processors sleep, so no command may always follow
    the same one. */
 #define _GNU_SOURCE
+#include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <spawn.h>
@@ -39,12 +42,20 @@ int main(int argc, char **argv) {
     dice ^= dice << 13; dice ^= dice >> 7; dice ^= dice << 17;
     int from = i + (int)(dice % (unsigned long)(n - i)), c = order[from], st;
     order[from] = order[i]; order[i] = c; pid_t p; struct timespec a, b; struct rusage u;
+    int status = -1;
     clock_gettime(CLOCK_MONOTONIC, &a);
-    if (posix_spawn(&p, cmd[c][1], &fa, 0, cmd[c] + 1, environ)) { code[c] = -1; t[c][r] = 0; continue; }
-    wait4(p, &st, 0, &u); clock_gettime(CLOCK_MONOTONIC, &b);
-    t[c][r] = (b.tv_sec - a.tv_sec) * 1e6 + (b.tv_nsec - a.tv_nsec) / 1e3;
-    if (u.ru_maxrss > mem[c]) mem[c] = u.ru_maxrss;
-    if (!WIFEXITED(st) || WEXITSTATUS(st)) code[c] = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+    if (!posix_spawn(&p, cmd[c][1], &fa, 0, cmd[c] + 1, environ)) {
+      pid_t waited;
+      do { waited = wait4(p, &st, 0, &u); } while (waited < 0 && errno == EINTR);
+      clock_gettime(CLOCK_MONOTONIC, &b);
+      if (waited == p) {
+        status = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+        if (u.ru_maxrss > mem[c]) mem[c] = u.ru_maxrss;
+      }
+    }
+    t[c][r] = status < 0 ? 0 : (b.tv_sec - a.tv_sec) * 1e6 + (b.tv_nsec - a.tv_nsec) / 1e3;
+    if (r == 0) code[c] = status;
+    else if (status != code[c]) code[c] = -2;
   }
   for (int c = 0; c < n; c++) {
     qsort(t[c], rounds, sizeof(double), up);

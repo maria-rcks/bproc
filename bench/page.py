@@ -20,10 +20,15 @@ for place, table in runs.items():
     who = [n for n in NAMES if any(n in w for w in table.values())]
     out = ["| | " + " | ".join(who) + " |", "|---|" + "---|" * len(who)]
     for row, w in table.items():
-        exits = [d["exit"] for d in w.get("bproc", [])]
+        # Only the small crowd has no worker 99. A shared error is never a match.
+        expected = 1 if (place, row) == ("small", "pgrep -f") else 0
+        exits = [d.get("exit") for d in w.get("bproc", [])]
         if len(exits) != 2:
             sys.exit(f"{place}: {row}: expected two bproc runs, got {len(exits)}")
-        good = {n: ds for n, ds in w.items() if [d["exit"] for d in ds] == exits}
+        good = {n: ds for n, ds in w.items() if len(ds) == 2 and
+                all(type(d.get("exit")) is int and d["exit"] == expected for d in ds)}
+        if "bproc" not in good:
+            sys.exit(f"{place}: {row}: expected bproc exit {expected} twice, got {exits}")
         if len(good) == 1:
             sys.exit(f"{place}: {row}: no rival matched both bproc exits")
         eligible[place, row] = good
