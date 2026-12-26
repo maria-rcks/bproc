@@ -37,7 +37,7 @@ for place, table in runs.items():
     if n != 1: sys.exit(f"docs/numbers.md has no place for {place}")
 open("docs/numbers.md", "w").write(page)
 PICTURE = [("List 10,000 processes", "crowd", "ps aux", "ps"), ("Who listens on port 3000?", "small", "lsof one port", "lsof"), ("Search 10,000 command lines", "crowd", "pgrep -f", "pgrep"),
-           ("Look up one of 10,000 processes", "crowd", "ps -p", "ps"), ("List 200 connections", "small", "ss -tan", "ss"), ("List 10,000 on one core", "one", "ps aux", "ps")]
+           ("Look up one of 10,000 processes", "crowd", "ps -p", "ps"), ("List about 200 TCP sockets", "small", "ss -tan", "ss"), ("List 10,000 on one core", "one", "ps aux", "ps")]
 tests = []
 for title, place, row, name in PICTURE:
     w = runs[place][row]

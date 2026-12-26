@@ -2,11 +2,9 @@
 
 The Linux tools that look at processes, sockets, memory and mounts, written in [Blood](https://blood-lang.org) as one small static program. It answers to `ps`, `ss`, `lsof`, `free`, `kill`, `pgrep`, `pkill`, `uptime`, `top`, `mount` and `umount` with the same output, errors and exit codes as Debian 13's own, and hands every form it doesn't know to them.
 
-## How much faster
+## Benchmarks
 
-Fastest in 28 of 34 tests, tied in 3, behind in 3. Two of those are BusyBox's `ps aux`, which prints fewer columns, and one is toybox's list of 200 connections, which leaves out how many wait at each port. On long lists bproc works on up to 8 processors at once.
-
-[All tests](numbers.md)
+The [December 26 results](numbers.md) cover 34 workloads for `c7cdd31`. BusyBox led in two of them, listing about 200 TCP sockets on a quiet system and showing 10,000 processes with `ps aux` on one core. Both BusyBox commands show less detail. With four cores available, bproc led on all eight rows in the 10,000-process test.
 
 ## Build
 

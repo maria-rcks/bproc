@@ -1,10 +1,18 @@
 # Numbers
 
-[Earlier results with the previous set of competitors](https://github.com/maria-rcks/bproc/blob/c7cdd3166d6dd14562c495d119b9fec51c66172c/docs/numbers.md)
+The December 26 measurements of `c7cdd31` give bproc 26 wins, 6 ties and 2 losses across 34 rows. Both losses were to BusyBox. These timings cover the measured revision only.
+
+The [December 23 results](https://github.com/maria-rcks/bproc/blob/2ed03853c6907ec8f0c4c54705305a04b92e6089/docs/numbers.md) gave 28 wins, 3 ties and 3 losses. The [December 24 results](https://github.com/maria-rcks/bproc/blob/c7cdd3166d6dd14562c495d119b9fec51c66172c/docs/numbers.md) gave 27 wins, 5 ties and 2 losses. Those runs included toybox and used different machines. The totals across dates cannot measure a change in bproc’s speed.
 
 Median time of a whole call in milliseconds, from start to end, output to `/dev/null`. Each round has an order of its own, so that no program always runs after the same one: 150 rounds on the quiet system, 11 with 10,000 sockets, 7 with 10,000 processes. All of that was done twice, one after the other, and the tables show the mean of both. Measured on December 26, 2026 on a virtual machine with 4 cores of an AMD EPYC and Linux 7.0, in containers with Debian 13 (13.8: `procps 2:4.0.4-9`, `iproute2 6.15.0-1`, `lsof 4.99.4+dfsg-2`, `psmisc 23.7-2`, `util-linux 2.41.5-0+deb13u1`, `mount 2.41.5-0+deb13u1`) and static `BusyBox 1.36.1`, with `--pids-limit 20000` so the 10,000-process crowd fits under systemd's default task limit. `bproc` was built from commit `c7cdd31` with Blood 0.0.22, clang 18, lld 18 and musl. Other guests of the machine took 0.5% of the processor time over the whole run (`466` of `87,101` ticks in `/proc/stat`). Compare within a row.
 
-**Won, tied and lost.** bproc is compared with the best of all others in its row. A row is won or lost only when both measurements agree and the gap is wider than what bproc or that rival moved between them, and at least 3%. In the middle row they moved by 36% on the quiet system, 14% with 10,000 processes, 7% on a single core and 13% with 10,000 sockets, and at worst by 56% (`small`), 27% (`crowd`), 25% (`one`) and 14% (`net`). On the quiet system all programs became faster together from the first to the second measurement, so five rows there (`ps aux`, `ps -ef`, `free -m`, `uptime`, `mount`) count as tied although bproc was ahead both times; `ps -ef` on a single core also counts as tied against BusyBox. Against the Debian 13 originals (`procps`, `iproute2`, `lsof`, `util-linux`) and Debian's `fuser`, `ss` and `lsfd`, bproc is faster in every row. Bold is the winner, or both in a tie.
+## How to read the tables
+
+For each row, the rival is the other program with the lowest mean time and a matching exit status. Each run’s gap is the difference in time divided by the rival’s time. Each program’s variation is the absolute difference between its two times divided by their mean. A win or loss requires the same leader in both runs and a gap in each run larger in magnitude than 3% and both programs’ variations. Otherwise the row is a tie. Bold marks the winner or both programs in a tie.
+
+The largest variation was 56% on the quiet system, 27% with 10,000 processes, 25% on one core and 14% with 10,000 sockets.
+
+On the quiet system, bproc beat BusyBox in both runs of `ps aux`, `ps -ef`, `free -m`, `uptime` and `mount`, but the variation was large enough to count all five as ties. On one core, the lead changed hands for `ps -ef`. The two losses were `ss -tan` on the quiet system and `ps aux` with 10,000 processes on one core. In every row bproc had a lower mean time than the Debian original.
 
 Raw results are in [numbers.jsonl](numbers.jsonl). `bench/all.sh RIVALS` repeats all of it, and `bench/page.py` makes these tables, the picture and the count in the README from it.
 
@@ -75,8 +83,8 @@ Without other processors bproc reads everything itself, and its lead on a crowd 
 ## What the rows compare
 
 - `lsof one port` is `lsof -nP -iTCP:3000 -sTCP:LISTEN`. The others in that row answer the same question in their own way: `fuser 3000/tcp`, `ss -ltnp sport = :3000` and `lsfd` with a filter.
+- The quiet system has 100 loopback TCP connections, with two socket endpoints each, plus a listener on port 3000. The `ss -tan` row compares bproc and Debian `ss` with BusyBox `netstat -tan`.
 - BusyBox has fewer columns: its `ps aux` here is user, pid, vsz, rss, tty, stat and args, without processor time, start or shares. So it reads two files per process where bproc and the original need `status` as well, for the `L` in `STAT`.
-- A call that shows less isn't the same work, so this loss says little about speed, and neither does `ss -tan`, see the next point. They count as losses all the same.
 - BusyBox reads `/proc/net`, which has neither the backlog of a listening socket, nor the device a socket is bound to, nor sockets that are bound and no more. `ss` and bproc show all of that.
 
 ## Memory and size
