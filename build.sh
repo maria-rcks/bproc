@@ -13,8 +13,16 @@ cflags=$(sed -n 's/^cflags: //p' "$w/ir/MANIFEST.txt" | sed 's/-fPIC/-fno-pic/')
 sed -i '/^@llvm.global_ctors = /d' "$w"/ir/*.ll
 # Blood's block cache reads /proc/self/environ and maps 2 MiB before the first allocation. Start with
 # it settled as BLOOD_RT_NOCACHE=1 would leave it (0x80000000 | 0x20000000), so blocks are malloc's.
-grep -q '^@__blood_rt_tls = .*{ i64 4294967296, ' "$w"/ir/*-rt.ll || { echo "the runtime's thread state moved; check build.sh" >&2; exit 1; }
-sed -i '/^@__blood_rt_tls = /s/{ i64 4294967296, /{ i64 6979321856, /' "$w"/ir/*-rt.ll
+rt=("$w"/ir/*-rt.ll)
+if grep -q '^@__blood_rt_tls = .*{ i64 4294967296, ' "${rt[@]}"; then
+  sed -i '/^@__blood_rt_tls = /s/{ i64 4294967296, /{ i64 6979321856, /' "${rt[@]}"
+elif grep -Fxq '@__blood_rt_tls = hidden thread_local(initialexec) global [512 x i8] zeroinitializer, align 16' "${rt[@]}"; then
+  # In 0.0.23 the flags still occupy the low 32 bits of slot zero, but the rest starts at zero.
+  printf -v zeros '\\\\00%.0s' {1..508}
+  sed -i '/^@__blood_rt_tls = /s/zeroinitializer/c"\\00\\00\\00\\A0'"$zeros"'"/' "${rt[@]}"
+else
+  echo "the runtime's thread state moved; check build.sh" >&2; exit 1
+fi
 # There are no threads here, so what the runtime keeps per thread is ordinary data. That saves the C library
 # from mapping a block for it at each start.
 sed -i 's/ thread_local(initialexec) / /; s/call ptr @llvm.threadlocal.address.p0(ptr \(@[A-Za-z0-9_.]*\))/getelementptr i8, ptr \1, i64 0/; /^declare ptr @llvm.threadlocal.address/d' "$w"/ir/*.ll
