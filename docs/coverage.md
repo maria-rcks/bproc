@@ -11,7 +11,9 @@
 | `umount` | folders, `-l`, `-f` | `-a`, `-R`, `-v`, `-q`, devices |
 | `free` | all options | wrong calls, `--help` |
 | `uptime` | alone, `-p`, `-s` | wrong calls, `--help` |
-| `top` | `-b` with `-n -d -p -o -c -w -e -E -i -S -1`, and `-u` and `-U` with `-n1` | the screen, threads (`-H`), fields to sort by that need more files, whoever saved settings for it, `COLUMNS` and `LINES` without a number behind `-w` |
+| `top` | `-b` with `-n -d -p -o -c -w -e -E -i -S -1`, and `-u` and `-U` with `-n1` | interactive mode, threads (`-H`), fields to sort by that need more files, whoever saved settings for it, unusual sizes and bare `-w` with a positive `LINES` below 7 or with both a positive `LINES` and `-1` |
+
+Batch output uses the terminal width up to 512 columns. With output redirected, it uses `COLUMNS` or 80. Terminal height does not hide tasks. Use `-w 120` for the same width everywhere. Bare `-w` uses `COLUMNS` or 512 and limits the frame to `LINES` when set to a positive number.
 
 `top` measures for a tenth of a second before the first frame, like the original, which waits as long once more before it starts. With characters past ASCII in a name and a UTF-8 language the original answers. Without one, bproc ends with an error.
 

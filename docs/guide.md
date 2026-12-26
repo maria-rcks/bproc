@@ -25,7 +25,7 @@ It runs on Linux x86-64. The originals stay installed: bproc looks for them in `
 - `lsof` by port, process, user, command, descriptor and file
 - `pgrep` and `pkill` with nearly all options, `kill` with a signal and process numbers
 - `free` and `uptime` with all options
-- `top -b`, for scripts and logs; the screen with its keys belongs to the original
+- `top -b -n 1` for one snapshot in a terminal or a log. Add `-p PID` for one process or `-c -w 160` for longer command lines. Interactive `top` stays with the original.
 - `mount` and `umount` for file systems, bind mounts and remounts. On a machine with nothing else on it also from fstab, by label, and for ext and FAT disks without `-t`; there it refuses every disk or line that it isn't sure of
 
 Everything else becomes the original before anything is printed or changed. `pkill`, `kill`, `mount` and `umount` can't be taken back, so whatever might do more here than the original would goes there too. [docs/coverage.md](coverage.md) has the details.

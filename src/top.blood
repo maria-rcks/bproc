@@ -160,12 +160,35 @@ pub fn top(mut c: Ctx) -> bool needs { Sys, Kids } {
     if (secure && delayed) || (l.pids.len() > 0 && l.by_user != 0) { return c.pass(b"options") }
     // From the second frame on the original leaves out one that would stand first among all processes.
     if l.by_user != 0 && rounds != 1 { return c.pass(b"one user's processes in several frames") }
-    let size: [u8; 8] = [0; 8]
-    if Sys.sys_ioctl(1, 0x5413, mut size) == 0 { return c.pass(b"output to a terminal") }
     if own_settings() { return c.pass(b"settings of its own") }
     if env_get("LIBPROC_HIDE_KERNEL\0") is .Some(_) { return c.pass(b"LIBPROC_HIDE_KERNEL is set") }
-    if env_get("COLUMNS\0") is .Some(_) || env_get("LINES\0") is .Some(_) { if env_width { return c.pass(b"a size from the environment") } }
-    if env_width && full { l.width = 512 }
+    // A numeric -w wins. Bare -w ignores the terminal and also respects LINES.
+    let max_tasks: u64 = 0xffff_ffff
+    if env_width {
+        let size: [u8; 8] = [0; 8]
+        let rows: u64 = 0
+        let cols: u64 = 0
+        if full {
+            l.width = 512
+            if env_get("LINES\0") is .Some(v) && v.len() > 0 {
+                let .Some(n) = given_u64(v) else { return c.pass(b"an unusual LINES") }
+                if n > 0 {
+                    // Short screens drop parts of the summary. -1 has a variable number of lines.
+                    if n < 7 || n > 2147483647 || l.each_cpu { return c.pass(b"a limited summary") }
+                    max_tasks = n - 7
+                }
+            }
+        } else if Sys.sys_ioctl(1, 0x5413, mut size) == 0 {
+            rows = std.bytes.load_u16_le(size, 0).to_u64()
+            cols = std.bytes.load_u16_le(size, 2).to_u64()
+        }
+        if (rows == 0 || cols == 0) && env_get("COLUMNS\0") is .Some(v) && v.len() > 0 {
+            let .Some(n) = given_u64(v) else { return c.pass(b"an unusual COLUMNS") }
+            if n > 2147483647 { return c.pass(b"an unusual COLUMNS") }
+            if n > 0 { cols = n }
+        }
+        if cols > 0 { l.width = if cols > 512 { 512 } else { cols } }
+    }
     // Somebody without a name here may turn up in any frame, and only the original can ask elsewhere.
     if rounds != 1 && foreign_names() { return c.pass(b"users from outside /etc/passwd") }
     let .Some(utf8) = utf8_locale() else { return c.pass(b"a language that may be missing") }
@@ -204,7 +227,7 @@ pub fn top(mut c: Ctx) -> bool needs { Sys, Kids } {
         if frame > 0 {
             if frame > 1 { c.out.push_byte('\n') }
             if !l.summary(mut c.out, rows, before, now, up, mut b) { return top_fails(mut c, b"an unusual /proc") }
-            if !l.table(mut c.out, rows, text, since, up, now.all.len() - 1, mut names) { return top_fails(mut c, b"something that only the original shows right") }
+            if !l.table(mut c.out, rows, text, since, up, now.all.len() - 1, max_tasks, mut names) { return top_fails(mut c, b"something that only the original shows right") }
             c.flush()
             if c.lost != 0 || (rounds > 0 && frame >= rounds) { break }
         }
@@ -577,7 +600,7 @@ priv fn Look.key(l: Look, r: Row) -> i64 {
 }
 
 /// The processes, one per line.
-priv fn Look.table(l: Look, mut out: std.bytes.Bytes, rows: Vec<Row>, text: std.bytes.Bytes, since: u64, up: u64, cpus: u64, mut names: Names) -> bool needs { Sys } {
+priv fn Look.table(l: Look, mut out: std.bytes.Bytes, rows: Vec<Row>, text: std.bytes.Bytes, since: u64, up: u64, cpus: u64, max_tasks: u64, mut names: Names) -> bool needs { Sys } {
     let by_text = l.sort is 5 | 20
     if by_text && plain_order() == false { return false }
     // Where each column ends. One that would touch the edge is left out.
@@ -626,7 +649,10 @@ priv fn Look.table(l: Look, mut out: std.bytes.Bytes, rows: Vec<Row>, text: std.
     let scale: f32 = if span > 0.0f32 { 100.0f32 / (100.0f32 * span) } else { 0.0f32 }
     let turn = if l.up { 1i64 } else { -1i64 }
     if by_text { order.sort_by { a, b => if l.up { words[a].view_of().cmp(words[b].view_of()) } else { words[b].view_of().cmp(words[a].view_of()) } } } else { order.sort_by { a, b => (l.key(rows[a]) * turn).cmp(l.key(rows[b]) * turn) } }
+    let shown: u64 = 0
     for k in order {
+        if shown >= max_tasks { break }
+        shown += 1
         let r = rows[k]
         let q = r.q
         let t = std.bytes.Bytes.with_capacity(l.width + 16)

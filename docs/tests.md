@@ -1,6 +1,8 @@
 # Tests
 
-They need root in a throwaway container of Debian 13 with the originals, because they make processes, users and sockets that hold still:
+Run `python3 test/top-terminal.py ./bproc` as an ordinary user with the stock Debian top configuration. It compares the table for three sleeping processes on a pipe and a pseudo-terminal and fails on any handover.
+
+The following tests need root in a throwaway container of Debian 13 with the originals, because they make processes, users and sockets that hold still:
 
 ```sh
 musl-gcc -O1 -static -s -o /tmp/zoo-wait test/wait.c      # outside, then copy it into the container
