@@ -62,6 +62,15 @@ with tempfile.TemporaryDirectory() as tmp:
             ['-Afx', tag], ['-Afx', '.*' + tag + '.*'], ['-Afc', tag],
             ['-Aof', tag], ['-Avf', tag], ['-Avf', tag + 'missing'],
             ['-A', '-P', str(os.getpid())], ['-A'], ['--ignore-ancestors'],
+            ['--runstates=S'], ['--runstates', 'S'], ['--runstates=R,S'],
+            ['--runstates', 'R,S', '-A', '-P', str(os.getpid())],
+            ['-A', '--runstates=R,S', '-fx', tag], ['--runstates=Z', '-c'],
+            ['--runstates=RS'], ['--runstates=R,,S'], ['--runstates=S,S'],
+            ['--runstates=Q'], ['--runstates=Sleeping'], ['--runstates='],
+            ['--runstates', ''], ['--runstates=', '-f', tag], ['--runstates', '-A'],
+            ['--runstates=S', '--runstates', 'R'], ['--runstates=S', '-rR'],
+            ['-rR', '--runstates=S'], ['--runstates=S', '--runstates='],
+            ['-r', 'S', '-r', 'R'], ['-r', 'R,S'],
         ]
         for args in cases:
             expected = run('/ref/pgrep', args)
@@ -72,4 +81,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 raise AssertionError('both wrappers and the peer must match without -A')
             if args[0] in ('-Af', '-Afx') and actual[1] != f'{peer.pid}\n'.encode():
                 raise AssertionError('only the peer should match with -A')
-    print(f'{len(cases)} pgrep comparisons matched without handover')
+        # A missing argument goes through the usual usage-error path. Without procps
+        # bproc reports the diagnostic and status, but omits the full help page.
+        for args in [['--runstates'], ['-r']]:
+            code, out, err = run('/ref/pgrep', args)
+            actual, stdout, stderr = run('/pgrep', args)
+            reason = err.splitlines()[0].removeprefix(b'/ref/pgrep: ')
+            if code != 2 or actual != code or out or stdout or not stderr.endswith(b'pgrep: ' + reason + b'\n'):
+                raise AssertionError((args, code, actual, stderr))
+    print(f'{len(cases)} pgrep comparisons matched without handover and both usage errors passed')

@@ -16,15 +16,15 @@ struct Grep {
     signal: i32
     comma: std.bytes.Bytes
     lists: Vec<Chosen>
-    states: std.bytes.Bytes
+    states: Option<std.bytes.Bytes>
     pattern: Option<std.bytes.Bytes>
 }
 
-priv const PGREP_LONG: [str; 19] = ["full", "exact", "ignore-case", "list-name", "list-full", "count", "newest", "oldest", "inverse", "echo", "delimiter", "parent", "euid", "uid", "group", "pgroup", "session", "signal", "ignore-ancestors"]
-priv const PGREP_SHORT: [u8; 19] = [102, 120, 105, 108, 97, 99, 110, 111, 118, 101, 100, 80, 117, 85, 71, 103, 115, 1, 65]
+priv const PGREP_LONG: [str; 20] = ["full", "exact", "ignore-case", "list-name", "list-full", "count", "newest", "oldest", "inverse", "echo", "delimiter", "parent", "euid", "uid", "group", "pgroup", "session", "signal", "ignore-ancestors", "runstates"]
+priv const PGREP_SHORT: [u8; 20] = [102, 120, 105, 108, 97, 99, 110, 111, 118, 101, 100, 80, 117, 85, 71, 103, 115, 1, 65, 114]
 
 pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
-    let g = Grep { ignore_ancestors: false, full: false, exact: false, fold: false, names: false, lines: false, count: false, newest: false, oldest: false, not: false, echo: false, signal: 15, comma: own(b"\n"), lists: [], states: std.bytes.Bytes.new(), pattern: .None }
+    let g = Grep { ignore_ancestors: false, full: false, exact: false, fold: false, names: false, lines: false, count: false, newest: false, oldest: false, not: false, echo: false, signal: 15, comma: own(b"\n"), lists: [], states: .None, pattern: .None }
     let users = Names.new(false)
     let groups = Names.new(true)
     if !g.read(c.words, sends, mut users, mut groups) { return c.pass(b"options") }
@@ -40,7 +40,7 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
         let .Some(p) = Pattern.new(w, utf8, g.fold, g.exact) else { return c.pass(b"this regular expression") }
         pattern = move p
         look = true
-    } else if g.lists.len() == 0 && g.states.len() == 0 {
+    } else if g.lists.len() == 0 && g.states is .None {
         if !g.ignore_ancestors || g.newest || g.oldest || g.not { return c.pass(b"nothing to look for") }
         c.err(b"pgrep: no matching criteria specified\nTry `pgrep --help' for more information.\n")
         c.status = 2
@@ -59,7 +59,7 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
             _ => NEED_STAT
         }
     }
-    if g.newest || g.oldest || g.states.len() > 0 { need = need | NEED_STAT }
+    if g.newest || g.oldest || g.states is .Some(_) { need = need | NEED_STAT }
     if need & NEED_STAT != 0 { need = need & ~NEED_COMM }
     if need & NEED_STATUS != 0 { need = need & ~NEED_OWNER }
     // See `Ps.needs`.
@@ -231,7 +231,7 @@ priv fn ProcDir.whole_line(mut dir: ProcDir, q: Proc, has_stat: bool, text: std.
 
 /// Everything but the pattern. Each list has to agree.
 priv fn Grep.fits(g: Grep, q: Proc) -> bool {
-    if g.states.len() > 0 && std.bytes.find_byte(g.states, 0, g.states.len(), q.state) == g.states.len() { return false }
+    if g.states is .Some(states) && std.bytes.find_byte(states, 0, states.len(), q.state) == states.len() { return false }
     for l in g.lists {
         let v: u64 = match l.by {
             .Ppid => q.ppid
@@ -280,9 +280,9 @@ priv fn Grep.read(mut g: Grep, given: Vec<std.bytes.Bytes>, sends: bool, mut use
             let eq = std.bytes.find_byte(w, 2, w.len(), '=')
             let id: u8 = 0
             for k in 0..PGREP_LONG.len() { if same(w[2..eq], PGREP_LONG[k]) { id = PGREP_SHORT[k] } }
-            if id == 0 || seen.contains(id) { return false }
+            if id == 0 || (id == 'r' && sends) || (id != 'r' && seen.contains(id)) { return false }
             seen.push(id)
-            let takes = id is 'd' | 'P' | 'u' | 'U' | 'G' | 'g' | 's' | 1
+            let takes = id is 'd' | 'P' | 'u' | 'U' | 'G' | 'g' | 's' | 'r' | 1
             if !takes {
                 if eq < w.len() || !g.flag(id, sends) { return false }
                 continue
@@ -296,7 +296,7 @@ priv fn Grep.read(mut g: Grep, given: Vec<std.bytes.Bytes>, sends: bool, mut use
         while k < w.len() {
             let b = w[k]
             k += 1
-            if seen.contains(b) { return false }
+            if (sends || b != 'r') && seen.contains(b) { return false }
             seen.push(b)
             if b is 'd' | 'P' | 'u' | 'U' | 'G' | 'g' | 's' | 'r' {
                 if k == w.len() && i >= words.len() { return false }
@@ -339,6 +339,10 @@ priv fn Grep.value(mut g: Grep, b: u8, v: std.bytes.Bytes, sends: bool, mut user
         g.comma = own(v)
         return true
     }
+    // procps looks for the state character anywhere in the last value. An empty value
+    // matches nothing. Keep pkill on its stricter list parser below.
+    if b == 'r' && !sends { g.states = .Some(v.clone()); return true }
+    let states = std.bytes.Bytes.new()
     let ids: Vec<u64> = []
     let from: u64 = 0
     let d: [u8] = v.view_of()
@@ -349,7 +353,7 @@ priv fn Grep.value(mut g: Grep, b: u8, v: std.bytes.Bytes, sends: bool, mut user
         if item.len() == 0 { return false }
         if b == 'r' {
             if item.len() != 1 { return false }
-            g.states.push_byte(item[0])
+            states.push_byte(item[0])
             continue
         }
         let n = given_u64(item)
@@ -366,7 +370,7 @@ priv fn Grep.value(mut g: Grep, b: u8, v: std.bytes.Bytes, sends: bool, mut user
         if x == 0 && b == 's' { x = Sys.sys_getsid(0).to_u64() }
         ids.push(x)
     }
-    if b == 'r' { return true }
+    if b == 'r' { g.states = .Some(states.clone()); return true }
     let by: Pick = match b {
         'P' => .Ppid
         'u' => .Euid

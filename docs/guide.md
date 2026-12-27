@@ -22,6 +22,7 @@ It runs on Linux x86-64. The originals stay installed: bproc looks for them in `
 - `ss` for TCP and UDP with `-n`, with owners, states and filters
 - `lsof` by port, process, user, command, descriptor and file
 - `pgrep -Af pattern` searches command lines and skips the shells and other processes that launched it. Use `-Afx` to match the whole command line.
+- `pgrep --runstates=S` lists sleeping processes. Use `pgrep --runstates R,S` or `pgrep -r R,S` for running or sleeping processes. No name is required. As in procps, each character can match a state, the last state option wins and an empty value matches nothing.
 - `pkill` with most selection options and `kill` with a signal and process numbers
 - `free` and `uptime` with all options
 - `top -b -n 1` for one snapshot in a terminal or a log. Add `-p PID` for one process or `-c -w 160` for longer command lines. Interactive `top` stays with the original.
