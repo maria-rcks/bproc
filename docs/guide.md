@@ -21,7 +21,8 @@ It runs on Linux x86-64. The originals stay installed: bproc looks for them in `
 - `ps aux`, `ps -ef` and the other usual formats, `-o` with 149 words, `--sort`, trees, and every selection
 - `ss` for TCP and UDP with `-n`, with owners, states and filters
 - `lsof` by port, process, user, command, descriptor and file
-- `pgrep` and `pkill` with nearly all options, `kill` with a signal and process numbers
+- `pgrep -Af pattern` searches command lines and skips the shells and other processes that launched it. Use `-Afx` to match the whole command line.
+- `pkill` with most selection options and `kill` with a signal and process numbers
 - `free` and `uptime` with all options
 - `top -b -n 1` for one snapshot in a terminal or a log. Add `-p PID` for one process or `-c -w 160` for longer command lines. Interactive `top` stays with the original.
 - `mount` and `umount` for file systems, bind mounts and remounts. On a machine with nothing else on it also from fstab, by label, and for ext and FAT disks without `-t`; there it refuses every disk or line that it isn't sure of

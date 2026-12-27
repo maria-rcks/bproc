@@ -1,8 +1,10 @@
 # Tests
 
 Run `python3 test/top-terminal.py ./bproc` as an ordinary user with the stock Debian top configuration. It compares the table for three sleeping processes on a pipe and a pseudo-terminal and fails on any handover.
+
 Run `python3 test/diag.py ./bproc` on Linux x86-64 with user namespaces, seccomp and Debian `ss`. It compares empty and populated socket tables in a private network namespace. The test runs bproc without an original in its root directory and blocks each request format in turn to check both the combined TCP dump and separate IPv4 and IPv6 dumps.
 
+Run `python3 test/pgrep-ancestors.py ./bproc` on Linux with user namespaces and Debian `pgrep`. It compares the output, errors and status for a shell, its child and a matching peer in a private root. Only the fixture processes appear in its `/proc`.
 
 The following tests need root in a throwaway container of Debian 13 with the originals, because they make processes, users and sockets that hold still:
 

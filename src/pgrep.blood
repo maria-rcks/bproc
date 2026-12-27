@@ -2,6 +2,7 @@
 namespace bproc
 
 struct Grep {
+    ignore_ancestors: bool
     full: bool
     exact: bool
     fold: bool
@@ -19,11 +20,11 @@ struct Grep {
     pattern: Option<std.bytes.Bytes>
 }
 
-priv const PGREP_LONG: [str; 18] = ["full", "exact", "ignore-case", "list-name", "list-full", "count", "newest", "oldest", "inverse", "echo", "delimiter", "parent", "euid", "uid", "group", "pgroup", "session", "signal"]
-priv const PGREP_SHORT: [u8; 18] = [102, 120, 105, 108, 97, 99, 110, 111, 118, 101, 100, 80, 117, 85, 71, 103, 115, 1]
+priv const PGREP_LONG: [str; 19] = ["full", "exact", "ignore-case", "list-name", "list-full", "count", "newest", "oldest", "inverse", "echo", "delimiter", "parent", "euid", "uid", "group", "pgroup", "session", "signal", "ignore-ancestors"]
+priv const PGREP_SHORT: [u8; 19] = [102, 120, 105, 108, 97, 99, 110, 111, 118, 101, 100, 80, 117, 85, 71, 103, 115, 1, 65]
 
 pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
-    let g = Grep { full: false, exact: false, fold: false, names: false, lines: false, count: false, newest: false, oldest: false, not: false, echo: false, signal: 15, comma: own(b"\n"), lists: [], states: std.bytes.Bytes.new(), pattern: .None }
+    let g = Grep { ignore_ancestors: false, full: false, exact: false, fold: false, names: false, lines: false, count: false, newest: false, oldest: false, not: false, echo: false, signal: 15, comma: own(b"\n"), lists: [], states: std.bytes.Bytes.new(), pattern: .None }
     let users = Names.new(false)
     let groups = Names.new(true)
     if !g.read(c.words, sends, mut users, mut groups) { return c.pass(b"options") }
@@ -39,7 +40,12 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
         let .Some(p) = Pattern.new(w, utf8, g.fold, g.exact) else { return c.pass(b"this regular expression") }
         pattern = move p
         look = true
-    } else if g.lists.len() == 0 && g.states.len() == 0 { return c.pass(b"nothing to look for") }
+    } else if g.lists.len() == 0 && g.states.len() == 0 {
+        if !g.ignore_ancestors || g.newest || g.oldest || g.not { return c.pass(b"nothing to look for") }
+        c.err(b"pgrep: no matching criteria specified\nTry `pgrep --help' for more information.\n")
+        c.status = 2
+        return true
+    }
 
     let dir = ProcDir.open()
     if dir.fd < 0 { return c.pass(b"/proc can't be read") }
@@ -61,6 +67,28 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
     // Taken before there are copies, which have numbers of their own.
     let me = Sys.sys_getpid().to_u64()
     let pids = dir.pids()
+    // Resolve the original caller's chain before forking. Inverse matches must skip it too.
+    if g.ignore_ancestors {
+        let skip: Vec<u64> = []
+        let text = std.bytes.Bytes.new()
+        let q = no_proc()
+        let pid = me
+        while pid != 0 && !skip.contains(pid) {
+            skip.push(pid)
+            text.clear()
+            if !dir.load(pid, 0, NEED_STAT, mut text, mut q) {
+                if pid == me || dir.starved { return c.pass(b"cannot read the parent process") }
+                break
+            }
+            pid = q.ppid
+        }
+        let kept: u64 = 0
+        for k in 0..pids.len() {
+            let n = pids[k]
+            if !skip.contains(n) { pids[kept] = n; kept += 1 }
+        }
+        pids.truncate(kept)
+    }
     let w = Crew.start(pids.len(), 0)
     let found: Vec<(u64, u64)> = []
     let odd = false
@@ -292,6 +320,7 @@ priv fn Grep.flag(mut g: Grep, b: u8, sends: bool) -> bool {
         'o' => g.oldest = true
         'l' => { if sends { return false }; g.names = true }
         'a' => { if sends { return false }; g.lines = true }
+        'A' => { if sends { return false }; g.ignore_ancestors = true }
         'v' => { if sends { return false }; g.not = true }
         'e' => { if !sends { return false }; g.echo = true }
         _ => return false
