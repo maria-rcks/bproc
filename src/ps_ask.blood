@@ -281,6 +281,7 @@ priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
         else if same(v, b"%P") { "ppid" }
         else if same(v, b"%c") { "comm" }
         else if same(v, b"%a") { "args" }
+        else if same(v, b"%t") { "etime" }
         else if same(v, b"%p %P") { "pid ppid" }
         else if same(v, b"%p %c") { "pid comm" }
         else if same(v, b"%p %a") { "pid args" }
@@ -288,6 +289,7 @@ priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
         else if same(v, b"%P %a") { "ppid args" }
         else if same(v, b"%p %P %c") { "pid ppid comm" }
         else if same(v, b"%p %P %a") { "pid ppid args" }
+        else if same(v, b"%p %t %a") { "pid etime args" }
         else { "" }
     if fields.len() > 0 {
         if a.cols.len() != 0 { return false }

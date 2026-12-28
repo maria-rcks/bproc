@@ -423,7 +423,8 @@ priv fn Ps.row(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.bytes.Byt
             let lines = branch[0..(if branch.len() <= room { branch.len() } else { room / step * step })]
             let used = p.left_cell(mut out, kind, q, text, lines, room)
             cur += used
-            if p.ask.aix && used < width { put_blanks(mut out, width - used) }
+            // A three-digit day count in %t consumes padding, not room for argument text.
+            if p.ask.aix && cur < start + width { put_blanks(mut out, start + width - cur) }
             continue
         }
         p.cell.clear()

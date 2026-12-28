@@ -122,10 +122,44 @@ def partial(binary):
                     '"%p %P  %a"', '"%p,%P,%a"', '"%p %P %a" -o comm', 'pid -o "%p %P %a"',
                     '"%P  %c"', '"%P%c"', '"%P:%c"', '%P -o %c', '"%P %c" -o pid',
                     '"%p %P  %c"', '"%p,%P,%c"', '"%p %P%c"', '"%p %P %c" -o pid',
-                    'comm -o "%p %P %c"']:
+                    'comm -o "%p %P %c"', '%t=AGE', '%t -o args', 'pid -o %t',
+                    '"%p  %t %a"', '"%p %t%a"', '"%p %t %a" -o comm', 'pid -o "%p %t %a"']:
             code, out, err = run("ps -p 25 -o " + fmt, True)
             if code != 127 or out or b"to the original" not in err:
                 raise AssertionError((fmt, code, out, err))
+        # Both tools read CLOCK_BOOTTIME, independent of the fixture's uptime file.
+        # Give one job a later start so --sort=etime has distinct values to order.
+        recent = max(2, int(time.clock_gettime(time.CLOCK_BOOTTIME)) - 20)
+        write(proc, [dict(pid=42, comm="kworker", args="", start=recent * 100)])
+        for cmd in ["ps -p 25 -o %t", "ps -p 42 --no-headers --cols 5 -o %t", "ps -p 99 -o %t",
+                    'ps -eo "%p %t %a"', 'ps -eo "%p %t %a" --sort=etime,pid',
+                    'ps -p 3456789 --cols 5 -o "%p %t %a"', 'ps -p 43 --no-headers -o "%p %t %a"',
+                    'ps -p 99 -o "%p %t %a"']:
+            results = []
+            for ours in (False, True):
+                before = int(time.clock_gettime(time.CLOCK_BOOTTIME))
+                code, out, err = run(cmd, ours)
+                after = int(time.clock_gettime(time.CLOCK_BOOTTIME))
+                # Check the exact padded field before comparing the rest across clock ticks.
+                offset = 8 if "%p" in cmd else 0
+                lines = out.splitlines(keepends=True)
+                for i in range(int("--no-headers" not in cmd), len(lines)):
+                    line = lines[i]
+                    start = recent if (line[:7].strip() == b"42" if offset else "-p 42" in cmd) else 1
+                    for now in range(before, after + 1):
+                        days, rem = divmod(max(0, now - start), 86400)
+                        hours, rem = divmod(rem, 3600)
+                        stamp = (f"{days}-" if days else "") + (f"{hours:02}:" if days or hours else "")
+                        field = (stamp + f"{rem // 60:02}:{rem % 60:02}").rjust(11).encode()
+                        if line.startswith(field, offset):
+                            lines[i] = line[:offset] + line[offset + len(field):]
+                            break
+                    else:
+                        raise AssertionError((cmd, line, before, after))
+                results.append((code, lines, err))
+            if results[0] != results[1] or results[1][2]:
+                raise AssertionError((cmd, results))
+            count += 1
         for pid in (3456789, 42, 43):
             shutil.rmtree(proc / str(pid))
         # The recorded parent can outlive its directory. Then reparent the same task.
