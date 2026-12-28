@@ -257,7 +257,7 @@ priv fn Ps.needs(p: Ps) -> u32 {
     if a.forest != 0 { n = n | NEED_STAT }
     // Direct PID lookups bypass the directory listing. Require stat even for pid,args:
     // cmdline can be empty for both a vanished task and a live kernel thread.
-    if a.lists.len() > 0 && a.only_pids() { n = n | NEED_STAT | NEED_STATUS }
+    if a.lists.len() > 0 && a.only_pids() { n = n | NEED_STAT | NEED_STATUS | ALLOW_MISSING_STATUS }
     if n & NEED_STATUS != 0 { n = n & ~NEED_OWNER }
     if n & NEED_STAT != 0 { n = n & ~NEED_COMM }
     // The folder alone can be seen also where nothing in it may be read, and then the original skips it.
@@ -672,6 +672,10 @@ priv fn put_span(mut out: std.bytes.Bytes, seconds: u64, brief: bool) {
 priv fn push_signed(mut out: std.bytes.Bytes, v: i64) { out.push_i64(v) }
 
 priv fn Ps.right_cell(mut p: Ps, kind: Kind, q: Proc) needs { Sys } {
+    if q.missing_status && kind is .SigPnd | .SigBlk | .SigIgn | .SigCgt {
+        p.cell.push_str("00000000")
+        return
+    }
     match kind {
         .Pid => p.cell.push_u64(q.tgid)
         .Lwp => p.cell.push_u64(q.pid)

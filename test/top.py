@@ -55,7 +55,8 @@ def partial(binary):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         proc = root / "proc"
-        write(proc, [dict(pid=1, comm="base"), dict(pid=25, comm="testjob", ppid=1)])
+        write(proc, [dict(pid=1, comm="base"), dict(pid=20, comm="first", rss=203),
+                     dict(pid=25, comm="testjob", ppid=1)])
         (proc / "25/comm").write_text("testjob\n")
         (root / "etc").mkdir()
         (root / "etc/passwd").write_text("root:x:0:0::/:/bin/sh\n")
@@ -78,6 +79,30 @@ def partial(binary):
                 (proc / str(p.pid)).unlink()
                 return p.returncode, re.sub(rb"top - \d\d:\d\d:\d\d", b"top - NOW", out), err
         count = 0
+        # Give the preceding row distinct values so reusing its status would be visible.
+        for pid in (20, 25):
+            status = proc / str(pid) / "status"
+            text = status.read_text()
+            if pid == 20:
+                text = text.replace("Uid:" + "\t0" * 4, "Uid:" + "\t44" * 4)
+                text = text.replace("SigBlk:\t0", "SigBlk:\t1")
+            status.write_text(re.sub(r"(SigPnd|ShdPnd|SigBlk|SigIgn|SigCgt):\t([01])\n",
+                                     lambda m: m[1] + ":\t" + m[2].zfill(16) + "\n", text))
+        status = proc / "25/status"
+        saved = status.read_bytes()
+        for change in ["intact", "empty status", "missing status"]:
+            if change == "empty status":
+                status.write_bytes(b"")
+            elif change == "missing status":
+                status.unlink()
+            for cmd in ["ps -p 25 -o pid,args", "ps -q 25 -o pid,comm",
+                        "ps -q 20,25 -o pid,ppid,stat,uid,ruid,rss,blocked,pending,ignored,caught,comm,args",
+                        "ps -p 20,25 -o pid,stat,comm,rss,args --sort=pid"]:
+                expected, actual = run(cmd, False), run(cmd, True)
+                if expected != actual or actual[2]:
+                    raise AssertionError((change, cmd, expected, actual))
+                count += 1
+        status.write_bytes(saved)
         for change in ["intact", "statm", "cmdline", "comm", "empty stat", "stat", "gone"]:
             path = proc / "25" / change.removeprefix("empty ")
             if change not in ("intact", "gone"):

@@ -9,6 +9,8 @@ pub const NEED_ARGS: u32 = 4
 pub const NEED_OWNER: u32 = 8
 pub const NEED_COMM: u32 = 16
 pub const NEED_ENV: u32 = 32
+/// Direct ps searches can still use stat when status disappears.
+pub const ALLOW_MISSING_STATUS: u32 = 64
 
 /// One process or thread. Text lies in a buffer beside it, as ranges.
 @derive(Copy)
@@ -16,6 +18,7 @@ pub struct Proc {
     pid: u64
     tgid: u64
     state: u8
+    missing_status: bool = false
     ppid: u64
     pgrp: u64
     sid: u64
@@ -75,7 +78,8 @@ pub const PACKED: u64 = 424
 pub fn Proc.push(q: Proc, mut out: std.bytes.Bytes) {
     out.push_u64_le(q.pid)
     out.push_u64_le(q.tgid)
-    out.push_u64_le(q.state.to_u64())
+    // The state takes one byte. Keep the missing-status flag beside it when sorting across workers.
+    out.push_u64_le(q.state.to_u64() | (if q.missing_status { 256 } else { 0 }))
     out.push_u64_le(q.ppid)
     out.push_u64_le(q.pgrp)
     out.push_u64_le(q.sid)
@@ -132,7 +136,8 @@ pub fn unpacked(d: [u8], at: u64) -> Proc {
     Proc {
         pid: std.bytes.load_u64_le(d, at + 0),
         tgid: std.bytes.load_u64_le(d, at + 8),
-        state: std.bytes.load_u64_le(d, at + 16).to_u8(),
+        state: d[at + 16],
+        missing_status: d[at + 17] != 0,
         ppid: std.bytes.load_u64_le(d, at + 24),
         pgrp: std.bytes.load_u64_le(d, at + 32),
         sid: std.bytes.load_u64_le(d, at + 40),
@@ -337,6 +342,15 @@ pub fn ProcDir.read(mut p: ProcDir, pid: u64, tid: u64, name: [u8]) -> i32 needs
     code
 }
 
+priv fn ProcDir.read_owner(mut p: ProcDir, pid: u64, tid: u64, mut q: Proc) -> bool needs { Sys } {
+    if tid == 0 { p.at(pid, b"\0") } else { p.at_task(pid, tid, b"\0") }
+    let st = std.sys.zero_stat()
+    if Sys.sys_statat(p.fd, p.path, mut st, 0) != 0 { return false }
+    q.euid = std.sys.stat_uid(st)
+    q.egid = std.sys.stat_gid(st)
+    true
+}
+
 /// Reads what `need` asks for. `text` receives the strings. `false` when the process is gone.
 pub fn ProcDir.load(mut p: ProcDir, pid: u64, tid: u64, need: u32, mut text: std.bytes.Bytes, mut q: Proc) -> bool needs { Sys } {
     q = no_proc()
@@ -349,11 +363,7 @@ pub fn ProcDir.load(mut p: ProcDir, pid: u64, tid: u64, need: u32, mut text: std
         q.euid = std.bytes.load_u32_le(p.buf, 0)
         q.egid = std.bytes.load_u32_le(p.buf, 4)
     } else if need & NEED_OWNER != 0 {
-        if tid == 0 { p.at(pid, b"\0") } else { p.at_task(pid, tid, b"\0") }
-        let st = std.sys.zero_stat()
-        if Sys.sys_statat(p.fd, p.path, mut st, 0) != 0 { return false }
-        q.euid = std.sys.stat_uid(st)
-        q.egid = std.sys.stat_gid(st)
+        if !p.read_owner(pid, tid, mut q) { return false }
     }
     if need & NEED_STAT != 0 {
         if p.read(pid, tid, b"/stat\0") != 0 { return false }
@@ -368,8 +378,15 @@ pub fn ProcDir.load(mut p: ProcDir, pid: u64, tid: u64, need: u32, mut text: std
         q.comm = (from, text.len())
     }
     if need & NEED_STATUS != 0 {
-        if p.read(pid, tid, b"/status\0") != 0 { return false }
-        parse_status(p.buf, mut q)
+        let code = p.read(pid, tid, b"/status\0")
+        if need & ALLOW_MISSING_STATUS != 0 && (code is 2 | 3 || (code == 0 && p.buf.len() == 0)) {
+            // Keep this task's stat and directory owner. All other status fields start at zero.
+            if !p.read_owner(pid, tid, mut q) { return false }
+            q.missing_status = true
+        } else {
+            if code != 0 { return false }
+            parse_status(p.buf, mut q)
+        }
     }
     if need & NEED_ARGS != 0 {
         // A process that ended meanwhile has none, like one of the kernel's own.
