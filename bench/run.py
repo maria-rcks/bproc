@@ -9,7 +9,7 @@ place, rounds = sys.argv[1], int(sys.argv[2])
 if place == "one": os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
 pick = sys.argv[4] if "-k" in sys.argv else ""
 B, O, R = "/t/", "/usr/bin/", "/r/"
-server = subprocess.run(["pgrep", "-x", "server"], capture_output=True, text=True).stdout.split()[0]
+server = subprocess.run(["pgrep", "-x", "server"], capture_output=True, text=True, check=True).stdout.split()[0]
 bb, tb, uu = [R + "busybox"], [R + "toybox"], R + "uu-"
 def row(title, ours, **rivals): return title, {"bproc": [B + ours.split()[0]] + ours.split()[1:], "original": [O + ours.split()[0]] + ours.split()[1:], **rivals}
 W = lambda s: s.split()
@@ -29,14 +29,32 @@ rows = [
     row("mount", "mount", busybox=bb + W("mount"), toybox=tb + W("mount")),
     row("kill -0", f"kill -0 {server}", busybox=bb + W(f"kill -0 {server}"), toybox=tb + W(f"kill -0 {server}")),
 ]
+results = []
 for title, runs in rows:
     if pick not in title: continue
     if place != "small" and title in ("free -m", "uptime", "mount", "kill -0"): continue
     if place == "net" and title.startswith(("ps", "pgrep")): continue
     if place in ("crowd", "one") and title in ("ss -tan", "lsof -nP -i"): continue
     runs = {k: v for k, v in runs.items() if os.path.exists(v[0])}
+    if "bproc" not in runs:
+        sys.exit(f"{title}: missing bproc executable")
     text = "".join(k + "\t" + "\t".join(v) + "\n" for k, v in runs.items())
-    out = subprocess.run([R + "turns", str(rounds)], input=text, capture_output=True, text=True).stdout
-    for l in out.splitlines():
-        who, mid, worst, mem, code = l.split("\t")
-        print(json.dumps({"place": place, "row": title, "who": who, "us": int(mid), "worst": int(worst), "kib": int(mem), "exit": int(code)}), flush=True)
+    timer = subprocess.run([R + "turns", str(rounds)], input=text, stdout=subprocess.PIPE, text=True, check=True)
+    # The small fixture has no worker numbered 99.
+    expected = 1 if place == "small" and title == "pgrep -f" else 0
+    pending = set(runs)
+    for line in timer.stdout.splitlines():
+        who, mid, worst, mem, code = line.split("\t")
+        mid, worst, mem, code = map(int, (mid, worst, mem, code))
+        if who not in pending or not 0 < mid <= worst or mem < 0:
+            sys.exit(f"{title}: invalid timer result for {who}")
+        pending.remove(who)
+        if code != expected:
+            sys.exit(f"{title}: {who} exited {code}, expected {expected}")
+        results.append({"place": place, "row": title, "who": who, "us": mid, "worst": worst, "kib": mem, "exit": code})
+    if pending:
+        sys.exit(f"{title}: missing timer results for {sorted(pending)}")
+
+# A later failed timer must not leave a partial measurement on stdout.
+for result in results:
+    print(json.dumps(result))
