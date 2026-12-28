@@ -7,7 +7,7 @@ usage: unshare -Ur python3 test/top.py BPROC --partial   for ps and top on incom
 Every number in it is chosen, so all columns and percentages have to be the same to the last character. For a
 second frame the files change between the two.
 """
-import concurrent.futures, os, random, re, shutil, subprocess, sys, tempfile, time
+import concurrent.futures, os, random, re, shlex, shutil, subprocess, sys, tempfile, time
 
 def write(root, procs, cpus=4, up=100000.55, mem=None, load="0.10 0.20 0.30 1/82 999", add=(0,) * 10, pid_max=4194304):
     def put(path, text):
@@ -65,26 +65,30 @@ def partial(binary):
         subprocess.run(["mount", "--bind", proc, "/proc"], check=True)
         def run(cmd, ours):
             # Both tools run as PID 1 so a full scan needs no extra entry for the reader.
-            tool, *args = cmd.split()
+            tool, *args = shlex.split(cmd)
             start = ["/usr/bin/unshare", "-pf"]
             start += ["-R", root, "/" + tool] if ours else ["/usr/bin/" + tool]
             p = subprocess.run([*start, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
                                env=dict(LC_ALL="C", HOME="/root", BPROC_WHY="1"))
             return p.returncode, re.sub(rb"top - \d\d:\d\d:\d\d", b"top - NOW", p.stdout), p.stderr
         count = 0
-        # AIX %p uses the ordinary PID column only when it is the whole format.
-        write(proc, [dict(pid=3456789, comm="large")])
+        # Full-width fields leave only the literal space between the AIX directives.
+        write(proc, [dict(pid=3456789, comm="large", ppid=2345678)])
         for cmd in ["ps -o %p", "ps -p 25 -o %p", "ps -p 3456789 -o %p",
                     "ps -p 20,25 -o %p", "ps -p 25,20 -o %p", "ps -q 25,20,25 -o %p",
                     "ps -p 99 -o %p", "ps -p 99 --no-headers -o %p",
                     "ps -o %p -p 25 --no-headers", "ps -eo %p", "ps -e -o %p --sort=pid",
-                    "ps -p 25 -o %cpu"]:
+                    'ps -o "%p %P"', 'ps -p 25 -o "%p %P"', 'ps -p 3456789 -o "%p %P"',
+                    'ps -p 20,25 -o "%p %P"', 'ps -q 25,20,25 -o "%p %P"',
+                    'ps -p 99 -o "%p %P"', 'ps --no-headers -p 25 -o "%p %P"',
+                    'ps -eo "%p %P" --sort=pid', "ps -p 25 -o %cpu"]:
             expected, actual = run(cmd, False), run(cmd, True)
             if expected != actual or actual[2]:
                 raise AssertionError((cmd, expected, actual))
             count += 1
         for fmt in ["%U", "%p,%c", "%p=ID", "%p -o comm", "comm -o %p", "%p -o %p",
-                    "%P=ID", "%P,%p", "%P -o %p", "comm -o %P"]:
+                    "%P=ID", "%P,%p", "%P -o %p", "comm -o %P", "%p -o %P",
+                    '"%p %P" -o comm', 'comm -o "%p %P"', '"%p %P %c"', '"%p  %P"', '"%p%P"']:
             code, out, err = run("ps -p 25 -o " + fmt, True)
             if code != 127 or out or b"to the original" not in err:
                 raise AssertionError((fmt, code, out, err))

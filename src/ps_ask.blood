@@ -275,10 +275,13 @@ priv fn PsAsk.terminals(mut a: PsAsk, v: [u8]) -> bool needs { Sys } {
 
 /// `pid,user:20,comm=NAME`
 priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
-    // Standalone AIX PID fields have the same headings and padding as pid and ppid.
-    if same(v, b"%p") || same(v, b"%P") {
+    // AIX separators are literal. Only a single space matches the usual column gap.
+    if a.aix_pid { return false }
+    let pair = same(v, b"%p %P")
+    if pair || same(v, b"%p") || same(v, b"%P") {
+        if a.cols.len() != 0 { return false }
         a.aix_pid = true
-        a.add(if v[1] == 'p' { "pid" } else { "ppid" })
+        a.add(if pair { "pid ppid" } else if v[1] == 'p' { "pid" } else { "ppid" })
         return true
     }
     if std.bytes.find_byte(v, 0, v.len(), '%') < v.len() {
@@ -352,8 +355,6 @@ priv fn PsAsk.has(a: PsAsk, letter: u8) -> bool { std.bytes.find_byte(a.unix, 0,
 
 /// Turns the format letters into columns. `false` for a mixture the original has to judge.
 pub fn PsAsk.settle(mut a: PsAsk) -> bool {
-    // AIX does not insert the usual spaces between columns, even across separate -o options.
-    if a.aix_pid && a.cols.len() != 1 { return false }
     if !a.choose() { return false }
     if a.numeric {
         for k in 0..a.cols.len() { if a.cols[k].kind == .Wchan { return false } }
