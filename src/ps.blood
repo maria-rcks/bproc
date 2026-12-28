@@ -258,7 +258,10 @@ priv fn Ps.needs(p: Ps) -> u32 {
     // Direct PID lookups bypass the directory listing. Require stat even for pid,args:
     // cmdline can be empty for both a vanished task and a live kernel thread.
     if a.lists.len() > 0 && a.only_pids() { n = n | NEED_STAT | NEED_STATUS | ALLOW_MISSING_STATUS }
-    if n & NEED_STATUS != 0 { n = n & ~NEED_OWNER }
+    if n & NEED_STATUS != 0 {
+        n = n & ~NEED_OWNER
+        if a.all { n = n | ALLOW_MISSING_STATUS }
+    }
     if n & NEED_STAT != 0 { n = n & ~NEED_COMM }
     // The folder alone can be seen also where nothing in it may be read, and then the original skips it.
     if n & ~NEED_OWNER == 0 { n = n | NEED_COMM }

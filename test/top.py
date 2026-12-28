@@ -56,7 +56,7 @@ def partial(binary):
         root = Path(tmp)
         proc = root / "proc"
         write(proc, [dict(pid=1, comm="base"), dict(pid=20, comm="first", rss=203),
-                     dict(pid=25, comm="testjob", ppid=1)])
+                     dict(pid=25, comm="testjob", ppid=1), dict(pid=30, comm="last", rss=61)])
         (proc / "25/comm").write_text("testjob\n")
         (root / "etc").mkdir()
         (root / "etc/passwd").write_text("root:x:0:0::/:/bin/sh\n")
@@ -64,28 +64,23 @@ def partial(binary):
             shutil.copy(binary, root / name)
         subprocess.run(["mount", "--bind", proc, "/proc"], check=True)
         def run(cmd, ours):
-            # procps looks up its own numeric PID even for a single named target.
-            def enter():
-                pid = str(os.getpid())
-                (proc / pid).symlink_to("1")
-                if ours:
-                    os.chroot(root)
-                    os.chdir("/")
+            # Both tools run as PID 1 so a full scan needs no extra entry for the reader.
             tool, *args = cmd.split()
-            with subprocess.Popen([("/" if ours else "/usr/bin/") + tool, *args], preexec_fn=enter, close_fds=False,
-                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                  env=dict(LC_ALL="C", HOME="/root", BPROC_WHY="1")) as p:
-                out, err = p.communicate(timeout=5)
-                (proc / str(p.pid)).unlink()
-                return p.returncode, re.sub(rb"top - \d\d:\d\d:\d\d", b"top - NOW", out), err
+            start = ["/usr/bin/unshare", "-pf"]
+            start += ["-R", root, "/" + tool] if ours else ["/usr/bin/" + tool]
+            p = subprocess.run([*start, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
+                               env=dict(LC_ALL="C", HOME="/root", BPROC_WHY="1"))
+            return p.returncode, re.sub(rb"top - \d\d:\d\d:\d\d", b"top - NOW", p.stdout), p.stderr
         count = 0
-        # Give the preceding row distinct values so reusing its status would be visible.
-        for pid in (20, 25):
+        # Give the surrounding rows distinct values so reusing status would be visible.
+        for pid in (1, 20, 25, 30):
             status = proc / str(pid) / "status"
             text = status.read_text()
             if pid == 20:
                 text = text.replace("Uid:" + "\t0" * 4, "Uid:" + "\t44" * 4)
                 text = text.replace("SigBlk:\t0", "SigBlk:\t1")
+            if pid == 30:
+                text = text.replace("SigIgn:\t0", "SigIgn:\t1")
             status.write_text(re.sub(r"(SigPnd|ShdPnd|SigBlk|SigIgn|SigCgt):\t([01])\n",
                                      lambda m: m[1] + ":\t" + m[2].zfill(16) + "\n", text))
         status = proc / "25/status"
@@ -97,11 +92,22 @@ def partial(binary):
                 status.unlink()
             for cmd in ["ps -p 25 -o pid,args", "ps -q 25 -o pid,comm",
                         "ps -q 20,25 -o pid,ppid,stat,uid,ruid,rss,blocked,pending,ignored,caught,comm,args",
-                        "ps -p 20,25 -o pid,stat,comm,rss,args --sort=pid"]:
+                        "ps -p 20,25 -o pid,stat,comm,rss,args --sort=pid",
+                        "ps -e -o pid,stat,comm", "ps -e -o pid,blocked,pending,ignored,caught",
+                        "ps -e -o pid,stat,comm,rss,blocked,pending,ignored,caught --sort=pid"]:
                 expected, actual = run(cmd, False), run(cmd, True)
                 if expected != actual or actual[2]:
                     raise AssertionError((change, cmd, expected, actual))
                 count += 1
+        # With neither status nor stat left, a directory alone must not produce a row.
+        stat = proc / "25/stat"
+        stat.rename(proc / "saved-stat")
+        cmd = "ps -e -o pid,blocked"
+        expected, actual = run(cmd, False), run(cmd, True)
+        if expected != actual or actual[2] or b" 25 " in actual[1]:
+            raise AssertionError(("missing stat and status", cmd, expected, actual))
+        count += 1
+        (proc / "saved-stat").rename(stat)
         status.write_bytes(saved)
         for change in ["intact", "statm", "cmdline", "comm", "empty stat", "stat", "gone"]:
             path = proc / "25" / change.removeprefix("empty ")

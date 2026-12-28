@@ -9,7 +9,7 @@ pub const NEED_ARGS: u32 = 4
 pub const NEED_OWNER: u32 = 8
 pub const NEED_COMM: u32 = 16
 pub const NEED_ENV: u32 = 32
-/// Direct ps searches can still use stat when status disappears.
+/// Direct PID and full ps searches can still use stat when status disappears.
 pub const ALLOW_MISSING_STATUS: u32 = 64
 
 /// One process or thread. Text lies in a buffer beside it, as ranges.
@@ -380,6 +380,11 @@ pub fn ProcDir.load(mut p: ProcDir, pid: u64, tid: u64, need: u32, mut text: std
     if need & NEED_STATUS != 0 {
         let code = p.read(pid, tid, b"/status\0")
         if need & ALLOW_MISSING_STATUS != 0 && (code is 2 | 3 || (code == 0 && p.buf.len() == 0)) {
+            // A scan for signal masks alone normally needs no stat. A directory by itself
+            // is not evidence that the task is still readable.
+            if need & NEED_STAT == 0 {
+                if p.read(pid, tid, b"/stat\0") != 0 || !parse_stat(p.buf, mut text, mut q) { return false }
+            }
             // Keep this task's stat and directory owner. All other status fields start at zero.
             if !p.read_owner(pid, tid, mut q) { return false }
             q.missing_status = true
