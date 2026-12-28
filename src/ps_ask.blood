@@ -287,6 +287,7 @@ priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
         else if same(v, b"%U") { "user" }
         else if same(v, b"%U %c") { "user comm" }
         else if same(v, b"%U %a") { "user args" }
+        else if same(v, b"%p %U") { "pid user" }
         else if same(v, b"%p %U %c") { "pid user comm" }
         else if same(v, b"%p %U %a") { "pid user args" }
         else if same(v, b"%p %P") { "pid ppid" }
