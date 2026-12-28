@@ -86,16 +86,22 @@ def partial(binary):
                     "ps -p 3456789 -ww -o %c", "ps -p 99 -o %c", 'ps -o "%p %c"',
                     'ps -p 3456789 --cols 12 -o "%p %c"', 'ps -p 25 --no-headers -o "%p %c"',
                     'ps -p 20,25 -o "%p %c"', 'ps -q 25,20,25 -o "%p %c"',
-                    'ps -eo "%p %c" --sort=pid', 'ps -p 99 -o "%p %c"']:
+                    'ps -eo "%p %c" --sort=pid', 'ps -p 99 -o "%p %c"',
+                    'ps -eo "%p %P %c"', 'ps -eo "%p %P %c" --sort=pid',
+                    'ps --no-headers -p 3456789 --cols 10 -o "%p %P %c"',
+                    'ps --ppid 1 -o "%p %P %c"', 'ps -p 20,25 -o "%p %P %c"',
+                    'ps -q 25,20,25 -o "%p %P %c"', 'ps -p 99 -o "%p %P %c"']:
             expected, actual = run(cmd, False), run(cmd, True)
             if expected != actual or actual[2]:
                 raise AssertionError((cmd, expected, actual))
             count += 1
         for fmt in ["%U", "%p,%c", "%p=ID", "%p -o comm", "comm -o %p", "%p -o %p",
                     "%P=ID", "%P,%p", "%P -o %p", "comm -o %P", "%p -o %P",
-                    '"%p %P" -o comm', 'comm -o "%p %P"', '"%p %P %c"', '"%p  %P"', '"%p%P"',
+                    '"%p %P" -o comm', 'comm -o "%p %P"', '"%p  %P"', '"%p%P"',
                     '"%p  %c"', '"%p%c"', '"%p:%c"', '%p -o %c', 'pid -o %c',
-                    '%c -o pid', '"%p %c" -o comm', 'comm -o "%p %c"']:
+                    '%c -o pid', '"%p %c" -o comm', 'comm -o "%p %c"',
+                    '"%p %P  %c"', '"%p,%P,%c"', '"%p %P%c"', '"%p %P %c" -o pid',
+                    'comm -o "%p %P %c"']:
             code, out, err = run("ps -p 25 -o " + fmt, True)
             if code != 127 or out or b"to the original" not in err:
                 raise AssertionError((fmt, code, out, err))
