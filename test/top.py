@@ -59,7 +59,12 @@ def partial(binary):
                      dict(pid=25, comm="testjob", ppid=1), dict(pid=30, comm="last", rss=61)])
         (proc / "25/comm").write_text("testjob\n")
         (root / "etc").mkdir()
-        (root / "etc/passwd").write_text("root:x:0:0::/:/bin/sh\n")
+        (root / "etc/passwd").write_text("root:x:0:0::/:/bin/sh\nlongownername:x:1234:0::/:/bin/sh\n")
+        (root / "etc/nsswitch.conf").write_text("passwd: files\ngroup: files\n")
+        # Give procps the same synthetic owners and hide any host name service cache.
+        (root / "run").mkdir()
+        for directory in ("run", "etc"):
+            subprocess.run(["mount", "-n", "--bind", root / directory, "/" + directory], check=True)
         for name in ("ps", "top"):
             shutil.copy(binary, root / name)
         subprocess.run(["mount", "--bind", proc, "/proc"], check=True)
@@ -76,10 +81,19 @@ def partial(binary):
         write(proc, [dict(pid=3456789, comm="a (b) long name here", ppid=2345678,
                           args="myapp\0--full\0" + "0123456789" * 12 + "\0"),
                      dict(pid=42, comm="kworker", args=""), dict(pid=43, comm="gone", s="Z", args="")])
+        # Only the effective UID changes. The directory owner and real UID remain zero.
+        for pid, uid in [(3456789, 1234), (42, 54321), (43, 1000000001)]:
+            status = proc / str(pid) / "status"
+            status.write_text(status.read_text().replace("Uid:\t0\t0\t", f"Uid:\t0\t{uid}\t"))
         for cmd in ["ps -o %p", "ps -p 25 -o %p", "ps -p 3456789 -o %p",
                     "ps -p 20,25 -o %p", "ps -p 25,20 -o %p", "ps -q 25,20,25 -o %p",
                     "ps -p 99 -o %p", "ps -p 99 --no-headers -o %p",
                     "ps -o %p -p 25 --no-headers", "ps -eo %p", "ps -e -o %p --sort=pid",
+                    'ps -o "%p %U %c"', 'ps -eo "%p %U %c" --sort=user,pid',
+                    'ps -eo "%p %U %c"', 'ps -eo "%p %U %a" --sort=pid',
+                    'ps -p 3456789 --cols 5 -o "%p %U %c"', 'ps -p 3456789 -ww -o "%p %U %a"',
+                    'ps -q 42,25,42 --no-headers -o "%p %U %a"', 'ps -p 99 -o "%p %U %c"',
+                    'ps -p 43 n -o "%p %U %c"', 'ps -p 25 n -o "%p %U %a"',
                     'ps -o "%p %P"', 'ps -p 25 -o "%p %P"', 'ps -p 3456789 -o "%p %P"',
                     'ps -p 20,25 -o "%p %P"', 'ps -q 25,20,25 -o "%p %P"',
                     'ps -p 99 -o "%p %P"', 'ps --no-headers -p 25 -o "%p %P"',
@@ -112,6 +126,7 @@ def partial(binary):
                 raise AssertionError((cmd, expected, actual))
             count += 1
         for fmt in ["%U", "%p,%c", "%p=ID", "%p -o comm", "comm -o %p", "%p -o %p",
+                    '"%p  %U %c"', '"%p,%U,%a"', '"%p %U%a"', '"%p %U %c" -o pid', 'pid -o "%p %U %a"',
                     "%P=ID", "%P,%p", "%P -o %p", "comm -o %P", "%p -o %P",
                     '"%p %P" -o comm', 'comm -o "%p %P"', '"%p  %P"', '"%p%P"',
                     '"%p  %c"', '"%p%c"', '"%p:%c"', '%p -o %c', 'pid -o %c',
