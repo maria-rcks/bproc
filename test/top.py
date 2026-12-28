@@ -87,6 +87,9 @@ def partial(binary):
                     'ps -p 3456789 --cols 12 -o "%p %c"', 'ps -p 25 --no-headers -o "%p %c"',
                     'ps -p 20,25 -o "%p %c"', 'ps -q 25,20,25 -o "%p %c"',
                     'ps -eo "%p %c" --sort=pid', 'ps -p 99 -o "%p %c"',
+                    'ps -eo "%P %c"', 'ps -eo "%P %c" --sort=ppid,pid',
+                    'ps --ppid 2345678 --no-headers --cols 5 -o "%P %c"',
+                    'ps --ppid 1 -o "%P %c"', 'ps --ppid 99 -o "%P %c"',
                     'ps -eo "%p %P %c"', 'ps -eo "%p %P %c" --sort=pid',
                     'ps --no-headers -p 3456789 --cols 10 -o "%p %P %c"',
                     'ps --ppid 1 -o "%p %P %c"', 'ps -p 20,25 -o "%p %P %c"',
@@ -100,6 +103,7 @@ def partial(binary):
                     '"%p %P" -o comm', 'comm -o "%p %P"', '"%p  %P"', '"%p%P"',
                     '"%p  %c"', '"%p%c"', '"%p:%c"', '%p -o %c', 'pid -o %c',
                     '%c -o pid', '"%p %c" -o comm', 'comm -o "%p %c"',
+                    '"%P  %c"', '"%P%c"', '"%P:%c"', '%P -o %c', '"%P %c" -o pid',
                     '"%p %P  %c"', '"%p,%P,%c"', '"%p %P%c"', '"%p %P %c" -o pid',
                     'comm -o "%p %P %c"']:
             code, out, err = run("ps -p 25 -o " + fmt, True)
