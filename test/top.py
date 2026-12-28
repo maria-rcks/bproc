@@ -125,6 +125,8 @@ def partial(binary):
                     'comm -o "%p %P %c"', '%t=AGE', '%t -o args', 'pid -o %t',
                     '"%p  %t"', '"%p%t"', '"%p %t" -o comm', '"%p %t%c"', '"%p %t  %c"',
                     'pid -o "%p %t %c"', '"%p %t %c" -o args',
+                    '"%p,%P %t"', '"%p %P  %t"', '"%p %P%t"', '"%p %P %t=AGE"',
+                    '"%p %P %t" -o comm', 'pid -o "%p %P %t"',
                     '"%p %P  %t %a"', '"%p %P %t%c"', '"%p %P %t %c" -o args', 'pid -o "%p %P %t %a"',
                     '"%p  %t %a"', '"%p %t%a"', '"%p %t %a" -o comm', 'pid -o "%p %t %a"']:
             code, out, err = run("ps -p 25 -o " + fmt, True)
@@ -144,6 +146,9 @@ def partial(binary):
                     'ps -eo "%p %t %a"', 'ps -eo "%p %t %a" --sort=etime,pid',
                     'ps -p 3456789 --cols 5 -o "%p %t %a"', 'ps -p 43 --no-headers -o "%p %t %a"',
                     'ps -p 99 -o "%p %t %a"',
+                    'ps -eo "%p %P %t"', 'ps -eo "%p %P %t" --sort=etime,ppid,pid',
+                    'ps -p 3456789 --cols 5 -o "%p %P %t"', 'ps -p 99 -o "%p %P %t"',
+                    'ps -q 42,25,42 --no-headers -o "%p %P %t"',
                     'ps -eo "%p %P %t %c"', 'ps -eo "%p %P %t %c" --sort=etime,ppid,pid',
                     'ps -p 3456789 --cols 5 -o "%p %P %t %c"', 'ps -p 99 -o "%p %P %t %c"',
                     'ps -q 42,25,42 --no-headers -o "%p %P %t %c"',

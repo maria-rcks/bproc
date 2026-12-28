@@ -292,6 +292,7 @@ priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
         else if same(v, b"%p %t") { "pid etime" }
         else if same(v, b"%p %t %c") { "pid etime comm" }
         else if same(v, b"%p %t %a") { "pid etime args" }
+        else if same(v, b"%p %P %t") { "pid ppid etime" }
         else if same(v, b"%p %P %t %c") { "pid ppid etime comm" }
         else if same(v, b"%p %P %t %a") { "pid ppid etime args" }
         else { "" }
