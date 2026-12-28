@@ -89,6 +89,12 @@ def partial(binary):
                     "ps -p 20,25 -o %p", "ps -p 25,20 -o %p", "ps -q 25,20,25 -o %p",
                     "ps -p 99 -o %p", "ps -p 99 --no-headers -o %p",
                     "ps -o %p -p 25 --no-headers", "ps -eo %p", "ps -e -o %p --sort=pid",
+                    'ps -o "%U %c"', 'ps -eo "%U %c" --sort=user,pid',
+                    'ps -p 3456789 --cols 5 -o "%U %c"', 'ps -q 42,25,42 --no-headers -o "%U %c"',
+                    'ps -p 43 n -o "%U %c"', 'ps -p 99 -o "%U %c"',
+                    'ps -o "%U %a"', 'ps -eo "%U %a" --sort=user,pid',
+                    'ps -p 3456789 --cols 5 -o "%U %a"', 'ps -q 42,25,42 --no-headers -o "%U %a"',
+                    'ps -p 43 n -o "%U %a"', 'ps -p 99 -o "%U %a"',
                     'ps -o "%p %U %c"', 'ps -eo "%p %U %c" --sort=user,pid',
                     'ps -eo "%p %U %c"', 'ps -eo "%p %U %a" --sort=pid',
                     'ps -p 3456789 --cols 5 -o "%p %U %c"', 'ps -p 3456789 -ww -o "%p %U %a"',
@@ -126,6 +132,7 @@ def partial(binary):
                 raise AssertionError((cmd, expected, actual))
             count += 1
         for fmt in ["%U", "%p,%c", "%p=ID", "%p -o comm", "comm -o %p", "%p -o %p",
+                    '"%U  %c"', '"%U%c"', '"%U,%a"', '"%U  %a"', '"%U %c" -o pid', 'pid -o "%U %a"',
                     '"%p  %U %c"', '"%p,%U,%a"', '"%p %U%a"', '"%p %U %c" -o pid', 'pid -o "%p %U %a"',
                     "%P=ID", "%P,%p", "%P -o %p", "comm -o %P", "%p -o %P",
                     '"%p %P" -o comm', 'comm -o "%p %P"', '"%p  %P"', '"%p%P"',
