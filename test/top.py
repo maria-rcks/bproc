@@ -123,6 +123,7 @@ def partial(binary):
                     '"%P  %c"', '"%P%c"', '"%P:%c"', '%P -o %c', '"%P %c" -o pid',
                     '"%p %P  %c"', '"%p,%P,%c"', '"%p %P%c"', '"%p %P %c" -o pid',
                     'comm -o "%p %P %c"', '%t=AGE', '%t -o args', 'pid -o %t',
+                    '"%t  %c"', '"%t%c"', '"%t,%a"', '"%t  %a"', 'pid -o "%t %c"', '"%t %a" -o pid',
                     '"%p  %t"', '"%p%t"', '"%p %t" -o comm', '"%p %t%c"', '"%p %t  %c"',
                     'pid -o "%p %t %c"', '"%p %t %c" -o args',
                     '"%P  %t"', '"%P%t"', '"%P,%t"', '"%P %t%c"', '"%P %t  %a"',
@@ -138,7 +139,14 @@ def partial(binary):
         # Give one job a later start so --sort=etime has distinct values to order.
         recent = max(2, int(time.clock_gettime(time.CLOCK_BOOTTIME)) - 20)
         write(proc, [dict(pid=42, ppid=41, comm="kworker", args="", start=recent * 100)])
+        (proc / "42/cmdline").unlink()
         for cmd in ["ps -p 25 -o %t", "ps -p 42 --no-headers --cols 5 -o %t", "ps -p 99 -o %t",
+                    'ps -eo "%t %c"', 'ps -eo "%t %c" --sort=etime,pid',
+                    'ps -p 3456789 --cols 5 -o "%t %c"', 'ps -p 99 -o "%t %c"',
+                    'ps -q 42,25,42 --no-headers -o "%t %c"',
+                    'ps -eo "%t %a"', 'ps -eo "%t %a" --sort=etime,pid',
+                    'ps -p 3456789 --cols 5 -o "%t %a"', 'ps -p 99 -o "%t %a"',
+                    'ps -q 42,25,42 --no-headers -o "%t %a"',
                     'ps -eo "%p %t"', 'ps -eo "%p %t" --sort=etime,pid',
                     'ps -p 3456789 --cols 5 -o "%p %t"', 'ps -p 99 -o "%p %t"',
                     'ps -q 42,25,42 --no-headers -o "%p %t"',
@@ -177,7 +185,8 @@ def partial(binary):
                 lines = out.splitlines(keepends=True)
                 for i in range(int("--no-headers" not in cmd), len(lines)):
                     line = lines[i]
-                    start = recent if (line[:7].strip() == recent_id if offset else "-p 42" in cmd) else 1
+                    is_recent = line[:7].strip() == recent_id if offset else b"kworker" in line or "-p 42" in cmd
+                    start = recent if is_recent else 1
                     for now in range(before, after + 1):
                         days, rem = divmod(max(0, now - start), 86400)
                         hours, rem = divmod(rem, 3600)
