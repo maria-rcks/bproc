@@ -58,10 +58,14 @@ if len(sys.argv) == 2:
 with tempfile.TemporaryDirectory() as root:
     shutil.copy(binary, root + '/ss')
     check('-ltn', [])
+    check('-tan', [])
     with socket.socket() as v4, socket.socket(socket.AF_INET6) as v6, socket.socket(type=socket.SOCK_DGRAM) as udp:
         v4.bind(('0.0.0.0', 43121))
         v6.bind(('::', 43122))
         udp.bind(('0.0.0.0', 43123))
+        # Only socket diagnostics report bound, inactive TCP sockets on kernels that
+        # support them. Compare with ss before listen, including the split-family retry.
+        check('-tan', [])
         v4.listen(5)
         v6.listen(5)
         check('-ltn', [43121, 43122])
@@ -73,4 +77,4 @@ with tempfile.TemporaryDirectory() as root:
             failed = run(flags, *errors)
             if failed.returncode != 127 or failed.stdout or b'the kernel has no socket list' not in failed.stderr:
                 raise AssertionError(('unexpected success or partial output', errors, failed.returncode, failed.stderr))
-    print('empty, IPv4, IPv6 and mixed UDP/TCP tables matched without handover and both error checks passed')
+    print('empty, bound-only, IPv4, IPv6 and mixed UDP/TCP tables matched without handover and both error checks passed')
