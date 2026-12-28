@@ -125,6 +125,7 @@ def partial(binary):
                     'comm -o "%p %P %c"', '%t=AGE', '%t -o args', 'pid -o %t',
                     '"%p  %t"', '"%p%t"', '"%p %t" -o comm', '"%p %t%c"', '"%p %t  %c"',
                     'pid -o "%p %t %c"', '"%p %t %c" -o args',
+                    '"%p %P  %t %a"', '"%p %P %t%c"', '"%p %P %t %c" -o args', 'pid -o "%p %P %t %a"',
                     '"%p  %t %a"', '"%p %t%a"', '"%p %t %a" -o comm', 'pid -o "%p %t %a"']:
             code, out, err = run("ps -p 25 -o " + fmt, True)
             if code != 127 or out or b"to the original" not in err:
@@ -142,14 +143,20 @@ def partial(binary):
                     'ps -q 42,25,42 --no-headers -o "%p %t %c"',
                     'ps -eo "%p %t %a"', 'ps -eo "%p %t %a" --sort=etime,pid',
                     'ps -p 3456789 --cols 5 -o "%p %t %a"', 'ps -p 43 --no-headers -o "%p %t %a"',
-                    'ps -p 99 -o "%p %t %a"']:
+                    'ps -p 99 -o "%p %t %a"',
+                    'ps -eo "%p %P %t %c"', 'ps -eo "%p %P %t %c" --sort=etime,ppid,pid',
+                    'ps -p 3456789 --cols 5 -o "%p %P %t %c"', 'ps -p 99 -o "%p %P %t %c"',
+                    'ps -q 42,25,42 --no-headers -o "%p %P %t %c"',
+                    'ps -eo "%p %P %t %a"', 'ps -eo "%p %P %t %a" --sort=etime,ppid,pid',
+                    'ps -p 3456789 --cols 5 -o "%p %P %t %a"', 'ps -p 99 -o "%p %P %t %a"',
+                    'ps -q 42,25,42 --no-headers -o "%p %P %t %a"']:
             results = []
             for ours in (False, True):
                 before = int(time.clock_gettime(time.CLOCK_BOOTTIME))
                 code, out, err = run(cmd, ours)
                 after = int(time.clock_gettime(time.CLOCK_BOOTTIME))
                 # Check the exact padded field before comparing the rest across clock ticks.
-                offset = 8 if "%p" in cmd else 0
+                offset = 8 * (cmd.count("%p") + cmd.count("%P"))
                 lines = out.splitlines(keepends=True)
                 for i in range(int("--no-headers" not in cmd), len(lines)):
                     line = lines[i]
