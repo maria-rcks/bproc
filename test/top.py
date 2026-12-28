@@ -123,6 +123,8 @@ def partial(binary):
                     '"%P  %c"', '"%P%c"', '"%P:%c"', '%P -o %c', '"%P %c" -o pid',
                     '"%p %P  %c"', '"%p,%P,%c"', '"%p %P%c"', '"%p %P %c" -o pid',
                     'comm -o "%p %P %c"', '%t=AGE', '%t -o args', 'pid -o %t',
+                    '"%p  %t"', '"%p%t"', '"%p %t" -o comm', '"%p %t%c"', '"%p %t  %c"',
+                    'pid -o "%p %t %c"', '"%p %t %c" -o args',
                     '"%p  %t %a"', '"%p %t%a"', '"%p %t %a" -o comm', 'pid -o "%p %t %a"']:
             code, out, err = run("ps -p 25 -o " + fmt, True)
             if code != 127 or out or b"to the original" not in err:
@@ -132,6 +134,12 @@ def partial(binary):
         recent = max(2, int(time.clock_gettime(time.CLOCK_BOOTTIME)) - 20)
         write(proc, [dict(pid=42, comm="kworker", args="", start=recent * 100)])
         for cmd in ["ps -p 25 -o %t", "ps -p 42 --no-headers --cols 5 -o %t", "ps -p 99 -o %t",
+                    'ps -eo "%p %t"', 'ps -eo "%p %t" --sort=etime,pid',
+                    'ps -p 3456789 --cols 5 -o "%p %t"', 'ps -p 99 -o "%p %t"',
+                    'ps -q 42,25,42 --no-headers -o "%p %t"',
+                    'ps -eo "%p %t %c"', 'ps -eo "%p %t %c" --sort=etime,pid',
+                    'ps -p 3456789 --cols 5 -o "%p %t %c"', 'ps -p 99 -o "%p %t %c"',
+                    'ps -q 42,25,42 --no-headers -o "%p %t %c"',
                     'ps -eo "%p %t %a"', 'ps -eo "%p %t %a" --sort=etime,pid',
                     'ps -p 3456789 --cols 5 -o "%p %t %a"', 'ps -p 43 --no-headers -o "%p %t %a"',
                     'ps -p 99 -o "%p %t %a"']:
