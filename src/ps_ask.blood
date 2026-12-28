@@ -28,6 +28,7 @@ pub struct PsAsk {
     running: bool = false
     negate: bool = false
     quick: bool = false
+    aix_pid: bool = false
     /// The letters of the SysV and of the BSD formats given.
     unix: std.bytes.Bytes
     berk: u8 = 0
@@ -274,6 +275,8 @@ priv fn PsAsk.terminals(mut a: PsAsk, v: [u8]) -> bool needs { Sys } {
 
 /// `pid,user:20,comm=NAME`
 priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
+    // A single AIX %p has the same heading and padding as pid.
+    if same(v, b"%p") { a.aix_pid = true; a.add("pid"); return true }
     if std.bytes.find_byte(v, 0, v.len(), '%') < v.len() {
         // `%cpu` is a word, `%p` one of AIX's codes.
         for k in 0..v.len() { if v[k] == '%' && !starts(v[k..], b"%cpu") && !starts(v[k..], b"%mem") { return false } }
@@ -345,6 +348,8 @@ priv fn PsAsk.has(a: PsAsk, letter: u8) -> bool { std.bytes.find_byte(a.unix, 0,
 
 /// Turns the format letters into columns. `false` for a mixture the original has to judge.
 pub fn PsAsk.settle(mut a: PsAsk) -> bool {
+    // AIX does not insert the usual spaces between columns, even across separate -o options.
+    if a.aix_pid && a.cols.len() != 1 { return false }
     if !a.choose() { return false }
     if a.numeric {
         for k in 0..a.cols.len() { if a.cols[k].kind == .Wchan { return false } }

@@ -72,6 +72,22 @@ def partial(binary):
                                env=dict(LC_ALL="C", HOME="/root", BPROC_WHY="1"))
             return p.returncode, re.sub(rb"top - \d\d:\d\d:\d\d", b"top - NOW", p.stdout), p.stderr
         count = 0
+        # AIX %p uses the ordinary PID column only when it is the whole format.
+        write(proc, [dict(pid=3456789, comm="large")])
+        for cmd in ["ps -o %p", "ps -p 25 -o %p", "ps -p 3456789 -o %p",
+                    "ps -p 20,25 -o %p", "ps -p 25,20 -o %p", "ps -q 25,20,25 -o %p",
+                    "ps -p 99 -o %p", "ps -p 99 --no-headers -o %p",
+                    "ps -o %p -p 25 --no-headers", "ps -eo %p", "ps -e -o %p --sort=pid",
+                    "ps -p 25 -o %cpu"]:
+            expected, actual = run(cmd, False), run(cmd, True)
+            if expected != actual or actual[2]:
+                raise AssertionError((cmd, expected, actual))
+            count += 1
+        for fmt in ["%U", "%p,%c", "%p=ID", "%p -o comm", "comm -o %p", "%p -o %p"]:
+            code, out, err = run("ps -p 25 -o " + fmt, True)
+            if code != 127 or out or b"to the original" not in err:
+                raise AssertionError((fmt, code, out, err))
+        shutil.rmtree(proc / "3456789")
         # Give the surrounding rows distinct values so reusing status would be visible.
         for pid in (1, 20, 25, 30):
             status = proc / str(pid) / "status"

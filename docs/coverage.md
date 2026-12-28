@@ -2,7 +2,7 @@
 
 | | Answered here | Handed over |
 |---|---|---|
-| `ps` | `aux`, `-ef` and the other usual formats and their mixtures, `-o` with 149 words, `--sort`, trees, selection by process, parent, user, group, session, terminal and name, `--cols`, `w`, `e` | `S`, threads (`-L`, `-T`, `H`, `m`), `-O`, trees with `--sort`, SELinux, systemd and container words, `%p` codes, `--help`, every wrong call |
+| `ps` | `aux`, `-ef` and the other usual formats and their mixtures, `-o` with 149 words, `-o %p` as the only column, `--sort`, trees, selection by process, parent, user, group, session, terminal and name, `--cols`, `w`, `e` | `S`, threads (`-L`, `-T`, `H`, `m`), `-O`, trees with `--sort`, SELinux, systemd and container words, other AIX codes and mixed AIX formats, `--help`, every wrong call |
 | `ss` | `-t` and `-u` with `-n`, and `-l -a -p -H -4 -6`, `state`, filters by port and IPv4 address | everything without `-n`, UNIX and other sockets, `-e -i -m -o -s` |
 | `lsof` | `-i` in all its forms, `-sTCP:`, `-p`, `-u`, `-c`, `-d`, files by name, `-a`, `-t`, `-F` with the common letters | conditions without `-a` that add up, disks and mount points, sockets by path, mixed lists of processes, users and commands, several `-i` that overlap, `-s` without `-i`, `+D`, `-U`, `-R`, raw and packet sockets, host names that aren't in `/etc/hosts`, processes an ordinary user may not look at |
 | `pgrep`, `pkill` | names, `-f`, `-x`, `-i`, `-v`, `-n`, `-o`, `-c`, `-l`, `-a`, `-d`, `-e`, `-P -u -U -G -g -s -r`, signals, `pgrep -A` (`--ignore-ancestors`), `pgrep --runstates` | `pkill -A`, `pkill --runstates`, `-t`, `-w`, `-O`, `-F`, and patterns with a meaning of their own in glibc |

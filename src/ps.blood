@@ -253,7 +253,7 @@ priv fn Ps.needs(p: Ps) -> u32 {
         if a.bsd_x { n = n | NEED_OWNER }
         if a.lists.len() == 0 { n = n | NEED_STAT | NEED_OWNER }
     }
-    if a.running { n = n | NEED_STAT }
+    if a.running || a.aix_pid { n = n | NEED_STAT }
     if a.forest != 0 { n = n | NEED_STAT }
     // Direct PID lookups bypass the directory listing. Require stat even for pid,args:
     // cmdline can be empty for both a vanished task and a live kernel thread.
@@ -279,6 +279,13 @@ priv fn Ps.candidates(mut p: Ps) -> Vec<u64> needs { Sys } {
     if !p.ask.only_pids() { return p.dir.pids() }
     let v: Vec<u64> = []
     for l in p.ask.lists { for id in l.ids { if p.ask.quick || !v.contains(id) { v.push(id) } } }
+    // Ordinary -p follows the directory order, which need not be numeric on a synthetic /proc.
+    // -q instead keeps the requested order, including duplicates.
+    if p.ask.aix_pid && !p.ask.quick && v.len() > 1 && p.ask.sort.len() == 0 {
+        let selected: Vec<u64> = []
+        for id in p.dir.pids() { if v.contains(id) { selected.push(id) } }
+        return selected
+    }
     if !p.ask.quick { v.sort() }
     v
 }
