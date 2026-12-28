@@ -43,4 +43,5 @@ for pass in 1 2; do
   up net 200 10000; run net "$b"; down
   up crowd 10000 2000; run crowd "$c"; run one "$c"; down
 done
-mv "$w/out" docs/numbers.jsonl; python3 bench/page.py
+python3 bench/page.py "$w/out"
+mv "$w/out" docs/numbers.jsonl
