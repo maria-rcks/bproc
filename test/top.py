@@ -85,7 +85,19 @@ def partial(binary):
         for pid, uid in [(3456789, 1234), (42, 54321), (43, 1000000001)]:
             status = proc / str(pid) / "status"
             status.write_text(status.read_text().replace("Uid:\t0\t0\t", f"Uid:\t0\t{uid}\t"))
-        for cmd in ["ps -o %p", "ps -p 25 -o %p", "ps -p 3456789 -o %p",
+        # Match the boot time ps can compute from CLOCK_BOOTTIME when rendering START.
+        boot = int(time.time() - time.clock_gettime(time.CLOCK_BOOTTIME))
+        stat = proc / "stat"
+        stat.write_text(re.sub(r"btime \d+", f"btime {boot}", stat.read_text()))
+        for pid, locked in [(3456789, 8), (43, 0)]:
+            status = proc / str(pid) / "status"
+            text = status.read_text().replace("VmRSS:", f"VmLck:\t {locked} kB\nVmRSS:")
+            status.write_text(text.replace("SigBlk:\t0", "SigBlk:\t0000000000004000"))
+        status = proc / "42/status"
+        status.write_text("".join(line for line in status.read_text().splitlines(True)
+                                  if not line.startswith(("VmRSS:", "Gid:", "Sig"))))
+        for cmd in ["ps aux", "ps aux --sort=pid", "ps -p 43,3456789 -o pid,stat,rss,blocked --sort=pid",
+                    "ps -o %p", "ps -p 25 -o %p", "ps -p 3456789 -o %p",
                     "ps -p 20,25 -o %p", "ps -p 25,20 -o %p", "ps -q 25,20,25 -o %p",
                     "ps -p 99 -o %p", "ps -p 99 --no-headers -o %p",
                     "ps -o %p -p 25 --no-headers", "ps -eo %p", "ps -e -o %p --sort=pid",

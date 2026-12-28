@@ -11,6 +11,8 @@ pub const NEED_COMM: u32 = 16
 pub const NEED_ENV: u32 = 32
 /// Direct PID and full ps searches can still use stat when status disappears.
 pub const ALLOW_MISSING_STATUS: u32 = 64
+/// The BSD user format needs only Tgid, effective UID, VmLck and VmRSS from status.
+pub const AUX_STATUS: u32 = 128
 
 /// One process or thread. Text lies in a buffer beside it, as ranges.
 @derive(Copy)
@@ -390,7 +392,7 @@ pub fn ProcDir.load(mut p: ProcDir, pid: u64, tid: u64, need: u32, mut text: std
             q.missing_status = true
         } else {
             if code != 0 { return false }
-            parse_status(p.buf, mut q)
+            parse_status(p.buf, mut q, need & AUX_STATUS != 0)
         }
     }
     if need & NEED_ARGS != 0 {
@@ -473,13 +475,29 @@ pub fn parse_stat(d: [u8], mut text: std.bytes.Bytes, mut q: Proc) -> bool {
 }
 
 /// The lines of `status` that no other file has.
-pub fn parse_status(d: [u8], mut q: Proc) {
+pub fn parse_status(d: [u8], mut q: Proc, aux: bool) {
     let at: u64 = 0
+    let found: u8 = 0
     while at < d.len() {
         let end = std.bytes.find_byte(d, at, d.len(), '\n')
         let line = d[at..end]
         at = end + 1
         if line.len() < 6 { continue }
+        if aux {
+            // Stop only when all four fields are present. Kernel threads may omit VmLck and VmRSS.
+            match line[0] {
+                'T' => if starts(line, b"Tgid:\t") { let k: u64 = 6; q.tgid = take_u64(line, mut k); found = found | 1 }
+                'U' => if starts(line, b"Uid:\t") { let v = four(line); q.euid = v[1]; found = found | 2 }
+                'V' => {
+                    if starts(line, b"VmLck:\t") { q.locked = after_blanks(line, 7); found = found | 4 }
+                    else if starts(line, b"VmRSS:\t") { q.resident = after_blanks(line, 7); found = found | 8 }
+                }
+                'S' => if starts(line, b"SigCgt:\t") { break }
+                _ => {}
+            }
+            if found == 15 { break }
+            continue
+        }
         match line[0] {
             'U' => if starts(line, b"Uid:\t") { let v = four(line); q.ruid = v[0]; q.euid = v[1]; q.suid = v[2]; q.fuid = v[3] }
             'G' => if starts(line, b"Gid:\t") { let v = four(line); q.rgid = v[0]; q.egid = v[1]; q.sgid = v[2]; q.fgid = v[3] }

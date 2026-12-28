@@ -253,6 +253,8 @@ priv fn Ps.needs(p: Ps) -> u32 {
         if a.bsd_x { n = n | NEED_OWNER }
         if a.lists.len() == 0 { n = n | NEED_STAT | NEED_OWNER }
     }
+    // Selections and sort keys may use status fields that the displayed columns don't.
+    if a.berk == 'u' && a.bsd_a && a.bsd_x && a.lists.len() == 0 && a.sort.len() == 0 { n = n | AUX_STATUS }
     if a.running || a.aix { n = n | NEED_STAT }
     // AIX selection and %U use the effective UID, even when the task directory belongs to root.
     if a.aix && n & NEED_OWNER != 0 && n & NEED_STATUS == 0 {
