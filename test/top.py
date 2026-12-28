@@ -89,6 +89,10 @@ def partial(binary):
                     "ps -p 20,25 -o %p", "ps -p 25,20 -o %p", "ps -q 25,20,25 -o %p",
                     "ps -p 99 -o %p", "ps -p 99 --no-headers -o %p",
                     "ps -o %p -p 25 --no-headers", "ps -eo %p", "ps -e -o %p --sort=pid",
+                    "ps -o %U", "ps -eo %U --sort=user,pid", "ps -e n --sort=uid,pid -o %U",
+                    "ps -p 3456789 --cols 5 -o %U", "ps -q 42,25,42 --no-headers -o %U",
+                    "ps -p 43 n -o %U", "ps -p 43 -ww -o %U", "ps -u 1234 -o %U",
+                    "ps -p 99 -o %U", "ps -p 99 --no-headers -o %U",
                     'ps -o "%U %c"', 'ps -eo "%U %c" --sort=user,pid',
                     'ps -p 3456789 --cols 5 -o "%U %c"', 'ps -q 42,25,42 --no-headers -o "%U %c"',
                     'ps -p 43 n -o "%U %c"', 'ps -p 99 -o "%U %c"',
@@ -131,7 +135,7 @@ def partial(binary):
             if expected != actual or actual[2]:
                 raise AssertionError((cmd, expected, actual))
             count += 1
-        for fmt in ["%U", "%p,%c", "%p=ID", "%p -o comm", "comm -o %p", "%p -o %p",
+        for fmt in ["%U=OWNER", "%U -o pid", "pid -o %U", "%p,%c", "%p=ID", "%p -o comm", "comm -o %p", "%p -o %p",
                     '"%U  %c"', '"%U%c"', '"%U,%a"', '"%U  %a"', '"%U %c" -o pid', 'pid -o "%U %a"',
                     '"%p  %U %c"', '"%p,%U,%a"', '"%p %U%a"', '"%p %U %c" -o pid', 'pid -o "%p %U %a"',
                     "%P=ID", "%P,%p", "%P -o %p", "comm -o %P", "%p -o %P",
@@ -157,6 +161,14 @@ def partial(binary):
             code, out, err = run("ps -p 25 -o " + fmt, True)
             if code != 127 or out or b"to the original" not in err:
                 raise AssertionError((fmt, code, out, err))
+        # An uncertain owner must hand off before even the header reaches stdout.
+        nss = root / "etc/nsswitch.conf"
+        saved = nss.read_bytes()
+        nss.write_text("passwd: external files\n")
+        code, out, err = run("ps -eo %U", True)
+        nss.write_bytes(saved)
+        if code != 127 or out or b"to the original" not in err:
+            raise AssertionError(("uncertain owner", code, out, err))
         # Both tools read CLOCK_BOOTTIME, independent of the fixture's uptime file.
         # Give one job a later start so --sort=etime has distinct values to order.
         recent = max(2, int(time.clock_gettime(time.CLOCK_BOOTTIME)) - 20)
