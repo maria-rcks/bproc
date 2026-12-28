@@ -73,7 +73,9 @@ def partial(binary):
             return p.returncode, re.sub(rb"top - \d\d:\d\d:\d\d", b"top - NOW", p.stdout), p.stderr
         count = 0
         # Full-width fields leave only the literal space between the AIX directives.
-        write(proc, [dict(pid=3456789, comm="a (b) long name here", args="different", ppid=2345678)])
+        write(proc, [dict(pid=3456789, comm="a (b) long name here", ppid=2345678,
+                          args="myapp\0--full\0" + "0123456789" * 12 + "\0"),
+                     dict(pid=42, comm="kworker", args=""), dict(pid=43, comm="gone", s="Z", args="")])
         for cmd in ["ps -o %p", "ps -p 25 -o %p", "ps -p 3456789 -o %p",
                     "ps -p 20,25 -o %p", "ps -p 25,20 -o %p", "ps -q 25,20,25 -o %p",
                     "ps -p 99 -o %p", "ps -p 99 --no-headers -o %p",
@@ -87,6 +89,11 @@ def partial(binary):
                     'ps -p 3456789 --cols 12 -o "%p %c"', 'ps -p 25 --no-headers -o "%p %c"',
                     'ps -p 20,25 -o "%p %c"', 'ps -q 25,20,25 -o "%p %c"',
                     'ps -eo "%p %c" --sort=pid', 'ps -p 99 -o "%p %c"',
+                    "ps -eo %a --sort=pid", "ps -p 3456789 -ww -o %a", "ps -p 3456789 --cols 5 -o %a",
+                    "ps -p 99 -o %a", "ps -p 25 --no-headers -o %a",
+                    'ps -eo "%p %a"', 'ps -eo "%p %a" --sort=pid', 'ps -p 3456789 -ww -o "%p %a"',
+                    'ps -p 3456789 --cols 5 -o "%p %a"', 'ps -p 99 -o "%p %a"',
+                    'ps -p 25 --no-headers -o "%p %a"',
                     'ps -eo "%P %c"', 'ps -eo "%P %c" --sort=ppid,pid',
                     'ps --ppid 2345678 --no-headers --cols 5 -o "%P %c"',
                     'ps --ppid 1 -o "%P %c"', 'ps --ppid 99 -o "%P %c"',
@@ -103,13 +110,16 @@ def partial(binary):
                     '"%p %P" -o comm', 'comm -o "%p %P"', '"%p  %P"', '"%p%P"',
                     '"%p  %c"', '"%p%c"', '"%p:%c"', '%p -o %c', 'pid -o %c',
                     '%c -o pid', '"%p %c" -o comm', 'comm -o "%p %c"',
+                    '"%p  %a"', '"%p%a"', '%p,%a', '%p -o %a', '%a -o pid',
+                    '"%p %a" -o comm', 'pid -o "%p %a"', '%a=ARGS',
                     '"%P  %c"', '"%P%c"', '"%P:%c"', '%P -o %c', '"%P %c" -o pid',
                     '"%p %P  %c"', '"%p,%P,%c"', '"%p %P%c"', '"%p %P %c" -o pid',
                     'comm -o "%p %P %c"']:
             code, out, err = run("ps -p 25 -o " + fmt, True)
             if code != 127 or out or b"to the original" not in err:
                 raise AssertionError((fmt, code, out, err))
-        shutil.rmtree(proc / "3456789")
+        for pid in (3456789, 42, 43):
+            shutil.rmtree(proc / str(pid))
         # The recorded parent can outlive its directory. Then reparent the same task.
         for parent in (3456789, 20, 0, 1):
             write(proc, [dict(pid=25, comm="testjob", ppid=parent)])

@@ -416,7 +416,7 @@ priv fn Ps.row(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.bytes.Byt
             if k > 0 { advance(mut out, mut cur, start) }
             // The last column may be as long as it likes, up to the edge of the screen. When the columns
             // before it went past the edge, there is none.
-            // AIX %c keeps its fixed width and trailing blanks even at the end.
+            // AIX %c and %a keep their fixed widths and trailing blanks even at the end.
             let room: u64 = if p.ask.aix || k + 1 < count { width } else if p.limit == 0 { std.u64.MAX } else if p.limit > cur { p.limit - cur } else if p.limit == cur { 1 } else { std.u64.MAX }
             // The lines of the tree lose whole levels where they don't fit.
             let step: u64 = if p.ask.forest == 'H' { 2 } else { 4 }

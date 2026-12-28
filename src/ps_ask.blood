@@ -280,8 +280,10 @@ priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
     let fields: str = if same(v, b"%p") { "pid" }
         else if same(v, b"%P") { "ppid" }
         else if same(v, b"%c") { "comm" }
+        else if same(v, b"%a") { "args" }
         else if same(v, b"%p %P") { "pid ppid" }
         else if same(v, b"%p %c") { "pid comm" }
+        else if same(v, b"%p %a") { "pid args" }
         else if same(v, b"%P %c") { "ppid comm" }
         else if same(v, b"%p %P %c") { "pid ppid comm" }
         else { "" }
