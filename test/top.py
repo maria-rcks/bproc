@@ -125,6 +125,8 @@ def partial(binary):
                     'comm -o "%p %P %c"', '%t=AGE', '%t -o args', 'pid -o %t',
                     '"%p  %t"', '"%p%t"', '"%p %t" -o comm', '"%p %t%c"', '"%p %t  %c"',
                     'pid -o "%p %t %c"', '"%p %t %c" -o args',
+                    '"%P  %t"', '"%P%t"', '"%P,%t"', '"%P %t%c"', '"%P %t  %a"',
+                    '"%P %t" -o comm', 'pid -o "%P %t %c"', '"%P %t %a" -o pid',
                     '"%p,%P %t"', '"%p %P  %t"', '"%p %P%t"', '"%p %P %t=AGE"',
                     '"%p %P %t" -o comm', 'pid -o "%p %P %t"',
                     '"%p %P  %t %a"', '"%p %P %t%c"', '"%p %P %t %c" -o args', 'pid -o "%p %P %t %a"',
@@ -135,7 +137,7 @@ def partial(binary):
         # Both tools read CLOCK_BOOTTIME, independent of the fixture's uptime file.
         # Give one job a later start so --sort=etime has distinct values to order.
         recent = max(2, int(time.clock_gettime(time.CLOCK_BOOTTIME)) - 20)
-        write(proc, [dict(pid=42, comm="kworker", args="", start=recent * 100)])
+        write(proc, [dict(pid=42, ppid=41, comm="kworker", args="", start=recent * 100)])
         for cmd in ["ps -p 25 -o %t", "ps -p 42 --no-headers --cols 5 -o %t", "ps -p 99 -o %t",
                     'ps -eo "%p %t"', 'ps -eo "%p %t" --sort=etime,pid',
                     'ps -p 3456789 --cols 5 -o "%p %t"', 'ps -p 99 -o "%p %t"',
@@ -146,6 +148,15 @@ def partial(binary):
                     'ps -eo "%p %t %a"', 'ps -eo "%p %t %a" --sort=etime,pid',
                     'ps -p 3456789 --cols 5 -o "%p %t %a"', 'ps -p 43 --no-headers -o "%p %t %a"',
                     'ps -p 99 -o "%p %t %a"',
+                    'ps -eo "%P %t"', 'ps -eo "%P %t" --sort=etime,ppid,pid',
+                    'ps -p 3456789 --cols 5 -o "%P %t"', 'ps -p 99 -o "%P %t"',
+                    'ps -q 42,25,42 --no-headers -o "%P %t"',
+                    'ps -eo "%P %t %c"', 'ps -eo "%P %t %c" --sort=etime,ppid,pid',
+                    'ps -p 3456789 --cols 5 -o "%P %t %c"', 'ps -p 99 -o "%P %t %c"',
+                    'ps -q 42,25,42 --no-headers -o "%P %t %c"',
+                    'ps -eo "%P %t %a"', 'ps -eo "%P %t %a" --sort=etime,ppid,pid',
+                    'ps -p 3456789 --cols 5 -o "%P %t %a"', 'ps -p 99 -o "%P %t %a"',
+                    'ps -q 42,25,42 --no-headers -o "%P %t %a"',
                     'ps -eo "%p %P %t"', 'ps -eo "%p %P %t" --sort=etime,ppid,pid',
                     'ps -p 3456789 --cols 5 -o "%p %P %t"', 'ps -p 99 -o "%p %P %t"',
                     'ps -q 42,25,42 --no-headers -o "%p %P %t"',
@@ -155,6 +166,7 @@ def partial(binary):
                     'ps -eo "%p %P %t %a"', 'ps -eo "%p %P %t %a" --sort=etime,ppid,pid',
                     'ps -p 3456789 --cols 5 -o "%p %P %t %a"', 'ps -p 99 -o "%p %P %t %a"',
                     'ps -q 42,25,42 --no-headers -o "%p %P %t %a"']:
+            recent_id = b"42" if "%p" in cmd else b"41"
             results = []
             for ours in (False, True):
                 before = int(time.clock_gettime(time.CLOCK_BOOTTIME))
@@ -165,7 +177,7 @@ def partial(binary):
                 lines = out.splitlines(keepends=True)
                 for i in range(int("--no-headers" not in cmd), len(lines)):
                     line = lines[i]
-                    start = recent if (line[:7].strip() == b"42" if offset else "-p 42" in cmd) else 1
+                    start = recent if (line[:7].strip() == recent_id if offset else "-p 42" in cmd) else 1
                     for now in range(before, after + 1):
                         days, rem = divmod(max(0, now - start), 86400)
                         hours, rem = divmod(rem, 3600)
