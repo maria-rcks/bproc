@@ -364,7 +364,10 @@ priv fn read_part(mut dir: ProcDir, pids: Vec<u64>, from: u64, to: u64, need: u3
         if !dir.load(pid, 0, need, mut text, mut q) { if dir.starved { return false }; continue }
         let r = Row { q, virt: 0, res: 0, shr: 0, code: 0, data: 0, used: 0 }
         if !short {
-            if dir.read(pid, 0, b"/statm\0") != 0 { if dir.starved { return false }; continue }
+            let code = dir.read(pid, 0, b"/statm\0")
+            // A task can exit after stat. procps keeps that sample with zero memory.
+            if code is 2 | 3 { rows.push(r); continue }
+            if code != 0 { if dir.starved { return false }; continue }
             let d: [u8] = dir.buf.view_of()
             let v: [u64; 6] = [0; 6]
             let at: u64 = 0

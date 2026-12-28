@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """`top -b` beside the original, both on the same made-up /proc.
 
-usage: top.py BPROC [SEED SECONDS]      as root in a throwaway privileged container
+usage: unshare -Ur python3 test/top.py BPROC --partial   for ps and top on incomplete files (Python 3.12+)
+       top.py BPROC [SEED SECONDS]      as root in a throwaway privileged container
 
 Every number in it is chosen, so all columns and percentages have to be the same to the last character. For a
 second frame the files change between the two.
@@ -26,7 +27,6 @@ def write(root, procs, cpus=4, up=100000.55, mem=None, load="0.10 0.20 0.30 1/82
 
 # In memory a folder lists its files in the order they were made, so both programs see the same one.
 BASE = "/tmp/bproc-top"
-if not os.path.ismount(BASE): os.makedirs(BASE, exist_ok=True); subprocess.run(["mount", "-t", "tmpfs", "top", BASE], check=True)
 
 def ask(program, words, first, later=None, env={}):
     with tempfile.TemporaryDirectory(dir=BASE) as d:
@@ -47,7 +47,61 @@ OPTIONS += [["-e", u] for u in "kmgtp"] + [["-E", u] for u in "kmgtpe"] + [["-o"
 BAD = [["-u", "010"], ["-U", "010"], ["-u", "!010"], ["-u", "00"], ["-u", "0x0"], ["-n0"], ["-n-1"], ["-nx"], ["-ox"], ["-o", "pid"], ["-px"], ["-p-1"], ["-p0"], ["-w2"], ["-w513"], ["-wx"], ["-d", "-1"], ["-dx"], ["-ex"], ["-Ek", "-e", "e"], ["-unosuch"], ["-p1", "-u0"], ["-u0", "-U0"], ["x"], ["-x"], ["--nosuch"], ["-h"], ["-V"], ["-O"], ["-u"], ["-n"], ["-u", ""], ["-H"]]
 SYSTEMS = [dict(procs=P[:3], cpus=1), dict(procs=P[:3], cpus=3), dict(procs=P[:3], cpus=12), dict(procs=P[:3], pid_max=32768, up=59.2), dict(procs=P[:3], pid_max=99999, up=3600), dict(procs=P[:3], pid_max=100000, up=7199.99), dict(procs=P[:3], up=9000000, load="1000.10 20.20 0.30 1/82 999", mem=dict(MemTotal=2113929216, MemFree=2000000000, MemAvailable=2050000000)), dict(procs=P[:3], mem=dict(SwapTotal=0, SwapFree=0)), dict(procs=P[:1])]
 
+def partial(binary):
+    """Both programs see only the fixture, with no fallback in bproc's root."""
+    from pathlib import Path
+    os.unshare(os.CLONE_NEWNS)
+    subprocess.run(["mount", "--make-rprivate", "/"], check=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        proc = root / "proc"
+        write(proc, [dict(pid=1, comm="base"), dict(pid=25, comm="testjob", ppid=1)])
+        (proc / "25/comm").write_text("testjob\n")
+        (root / "etc").mkdir()
+        (root / "etc/passwd").write_text("root:x:0:0::/:/bin/sh\n")
+        for name in ("ps", "top"):
+            shutil.copy(binary, root / name)
+        subprocess.run(["mount", "--bind", proc, "/proc"], check=True)
+        def run(cmd, ours):
+            # procps looks up its own numeric PID even for a single named target.
+            def enter():
+                pid = str(os.getpid())
+                (proc / pid).symlink_to("1")
+                if ours:
+                    os.chroot(root)
+                    os.chdir("/")
+            tool, *args = cmd.split()
+            with subprocess.Popen([("/" if ours else "/usr/bin/") + tool, *args], preexec_fn=enter, close_fds=False,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  env=dict(LC_ALL="C", HOME="/root", BPROC_WHY="1")) as p:
+                out, err = p.communicate(timeout=5)
+                (proc / str(p.pid)).unlink()
+                return p.returncode, re.sub(rb"top - \d\d:\d\d:\d\d", b"top - NOW", out), err
+        count = 0
+        for change in ["intact", "statm", "cmdline", "comm", "empty stat", "stat", "gone"]:
+            path = proc / "25" / change.removeprefix("empty ")
+            if change not in ("intact", "gone"):
+                saved = path.read_bytes()
+            if change == "gone":
+                shutil.rmtree(path.parent)
+            elif change == "empty stat":
+                path.write_bytes(b"")
+            elif change != "intact":
+                path.unlink()
+            for cmd in ["ps -p 25 -o pid,args", "ps -q 25 -o pid,comm", "top -bn1 -p 25 -c"]:
+                expected, actual = run(cmd, False), run(cmd, True)
+                if expected != actual or actual[2]:
+                    raise AssertionError((change, cmd, expected, actual))
+                count += 1
+            if change not in ("intact", "gone"):
+                path.write_bytes(saved)
+        print(f"{count} partial /proc comparisons matched without handover")
+
+
 def main():
+    if sys.argv[2:] == ["--partial"]:
+        return partial(sys.argv[1])
+    if not os.path.ismount(BASE): os.makedirs(BASE, exist_ok=True); subprocess.run(["mount", "-t", "tmpfs", "top", BASE], check=True)
     ours = tempfile.mkdtemp() + "/top"; os.symlink(os.path.abspath(sys.argv[1]), ours); count = dict(same=0, handed=0, different=0)
     def one(case):
         words, first, later, env = case; words = ["-b", *([] if words[:1] and re.match("-(n|h$|V$|O$)", words[0]) else ["-n2", "-d2"] if later else ["-n1"]), *words]
