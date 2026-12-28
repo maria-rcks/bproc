@@ -28,7 +28,7 @@ pub struct PsAsk {
     running: bool = false
     negate: bool = false
     quick: bool = false
-    aix_pid: bool = false
+    aix: bool = false
     /// The letters of the SysV and of the BSD formats given.
     unix: std.bytes.Bytes
     berk: u8 = 0
@@ -276,12 +276,17 @@ priv fn PsAsk.terminals(mut a: PsAsk, v: [u8]) -> bool needs { Sys } {
 /// `pid,user:20,comm=NAME`
 priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
     // AIX separators are literal. Only a single space matches the usual column gap.
-    if a.aix_pid { return false }
-    let pair = same(v, b"%p %P")
-    if pair || same(v, b"%p") || same(v, b"%P") {
+    if a.aix { return false }
+    let fields: str = if same(v, b"%p") { "pid" }
+        else if same(v, b"%P") { "ppid" }
+        else if same(v, b"%c") { "comm" }
+        else if same(v, b"%p %P") { "pid ppid" }
+        else if same(v, b"%p %c") { "pid comm" }
+        else { "" }
+    if fields.len() > 0 {
         if a.cols.len() != 0 { return false }
-        a.aix_pid = true
-        a.add(if pair { "pid ppid" } else if v[1] == 'p' { "pid" } else { "ppid" })
+        a.aix = true
+        a.add(fields)
         return true
     }
     if std.bytes.find_byte(v, 0, v.len(), '%') < v.len() {

@@ -253,7 +253,7 @@ priv fn Ps.needs(p: Ps) -> u32 {
         if a.bsd_x { n = n | NEED_OWNER }
         if a.lists.len() == 0 { n = n | NEED_STAT | NEED_OWNER }
     }
-    if a.running || a.aix_pid { n = n | NEED_STAT }
+    if a.running || a.aix { n = n | NEED_STAT }
     if a.forest != 0 { n = n | NEED_STAT }
     // Direct PID lookups bypass the directory listing. Require stat even for pid,args:
     // cmdline can be empty for both a vanished task and a live kernel thread.
@@ -281,7 +281,7 @@ priv fn Ps.candidates(mut p: Ps) -> Vec<u64> needs { Sys } {
     for l in p.ask.lists { for id in l.ids { if p.ask.quick || !v.contains(id) { v.push(id) } } }
     // Ordinary -p follows the directory order, which need not be numeric on a synthetic /proc.
     // -q instead keeps the requested order, including duplicates.
-    if p.ask.aix_pid && !p.ask.quick && v.len() > 1 && p.ask.sort.len() == 0 {
+    if p.ask.aix && !p.ask.quick && v.len() > 1 && p.ask.sort.len() == 0 {
         let selected: Vec<u64> = []
         for id in p.dir.pids() { if v.contains(id) { selected.push(id) } }
         return selected
@@ -388,6 +388,7 @@ priv fn Ps.header(p: Ps, mut out: std.bytes.Bytes) {
         if col.left { if k > 0 { advance(mut out, mut cur, col.start) } } else { right_gap(mut out, mut cur, k, col.start, col.width, n) }
         out.push_bytes(col.head)
         cur += n
+        if p.ask.aix && col.left && n < col.width { put_blanks(mut out, col.width - n) }
     }
     out.push_byte('\n')
 }
@@ -415,11 +416,14 @@ priv fn Ps.row(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.bytes.Byt
             if k > 0 { advance(mut out, mut cur, start) }
             // The last column may be as long as it likes, up to the edge of the screen. When the columns
             // before it went past the edge, there is none.
-            let room: u64 = if k + 1 < count { width } else if p.limit == 0 { std.u64.MAX } else if p.limit > cur { p.limit - cur } else if p.limit == cur { 1 } else { std.u64.MAX }
+            // AIX %c keeps its fixed width and trailing blanks even at the end.
+            let room: u64 = if p.ask.aix || k + 1 < count { width } else if p.limit == 0 { std.u64.MAX } else if p.limit > cur { p.limit - cur } else if p.limit == cur { 1 } else { std.u64.MAX }
             // The lines of the tree lose whole levels where they don't fit.
             let step: u64 = if p.ask.forest == 'H' { 2 } else { 4 }
             let lines = branch[0..(if branch.len() <= room { branch.len() } else { room / step * step })]
-            cur += p.left_cell(mut out, kind, q, text, lines, room)
+            let used = p.left_cell(mut out, kind, q, text, lines, room)
+            cur += used
+            if p.ask.aix && used < width { put_blanks(mut out, width - used) }
             continue
         }
         p.cell.clear()

@@ -73,7 +73,7 @@ def partial(binary):
             return p.returncode, re.sub(rb"top - \d\d:\d\d:\d\d", b"top - NOW", p.stdout), p.stderr
         count = 0
         # Full-width fields leave only the literal space between the AIX directives.
-        write(proc, [dict(pid=3456789, comm="large", ppid=2345678)])
+        write(proc, [dict(pid=3456789, comm="a (b) long name here", args="different", ppid=2345678)])
         for cmd in ["ps -o %p", "ps -p 25 -o %p", "ps -p 3456789 -o %p",
                     "ps -p 20,25 -o %p", "ps -p 25,20 -o %p", "ps -q 25,20,25 -o %p",
                     "ps -p 99 -o %p", "ps -p 99 --no-headers -o %p",
@@ -81,14 +81,21 @@ def partial(binary):
                     'ps -o "%p %P"', 'ps -p 25 -o "%p %P"', 'ps -p 3456789 -o "%p %P"',
                     'ps -p 20,25 -o "%p %P"', 'ps -q 25,20,25 -o "%p %P"',
                     'ps -p 99 -o "%p %P"', 'ps --no-headers -p 25 -o "%p %P"',
-                    'ps -eo "%p %P" --sort=pid', "ps -p 25 -o %cpu"]:
+                    'ps -eo "%p %P" --sort=pid', "ps -p 25 -o %cpu",
+                    "ps -o %c", "ps -p 25 -o %c --no-headers", "ps -p 3456789 -o %c --cols 5",
+                    "ps -p 3456789 -ww -o %c", "ps -p 99 -o %c", 'ps -o "%p %c"',
+                    'ps -p 3456789 --cols 12 -o "%p %c"', 'ps -p 25 --no-headers -o "%p %c"',
+                    'ps -p 20,25 -o "%p %c"', 'ps -q 25,20,25 -o "%p %c"',
+                    'ps -eo "%p %c" --sort=pid', 'ps -p 99 -o "%p %c"']:
             expected, actual = run(cmd, False), run(cmd, True)
             if expected != actual or actual[2]:
                 raise AssertionError((cmd, expected, actual))
             count += 1
         for fmt in ["%U", "%p,%c", "%p=ID", "%p -o comm", "comm -o %p", "%p -o %p",
                     "%P=ID", "%P,%p", "%P -o %p", "comm -o %P", "%p -o %P",
-                    '"%p %P" -o comm', 'comm -o "%p %P"', '"%p %P %c"', '"%p  %P"', '"%p%P"']:
+                    '"%p %P" -o comm', 'comm -o "%p %P"', '"%p %P %c"', '"%p  %P"', '"%p%P"',
+                    '"%p  %c"', '"%p%c"', '"%p:%c"', '%p -o %c', 'pid -o %c',
+                    '%c -o pid', '"%p %c" -o comm', 'comm -o "%p %c"']:
             code, out, err = run("ps -p 25 -o " + fmt, True)
             if code != 127 or out or b"to the original" not in err:
                 raise AssertionError((fmt, code, out, err))
