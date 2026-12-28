@@ -83,11 +83,25 @@ def partial(binary):
             if expected != actual or actual[2]:
                 raise AssertionError((cmd, expected, actual))
             count += 1
-        for fmt in ["%U", "%p,%c", "%p=ID", "%p -o comm", "comm -o %p", "%p -o %p"]:
+        for fmt in ["%U", "%p,%c", "%p=ID", "%p -o comm", "comm -o %p", "%p -o %p",
+                    "%P=ID", "%P,%p", "%P -o %p", "comm -o %P"]:
             code, out, err = run("ps -p 25 -o " + fmt, True)
             if code != 127 or out or b"to the original" not in err:
                 raise AssertionError((fmt, code, out, err))
         shutil.rmtree(proc / "3456789")
+        # The recorded parent can outlive its directory. Then reparent the same task.
+        for parent in (3456789, 20, 0, 1):
+            write(proc, [dict(pid=25, comm="testjob", ppid=parent)])
+            cmds = ["ps -p 25 -o %P"]
+            if parent == 3456789:
+                cmds += ["ps -o %P", "ps -p 20,25 -o %P", "ps -q 25,20,25 -o %P",
+                         "ps -eo %P --sort=pid", "ps -o %P -p 25 --no-headers",
+                         "ps -p 99 -o %P", "ps -p 99 --no-headers -o %P"]
+            for cmd in cmds:
+                expected, actual = run(cmd, False), run(cmd, True)
+                if expected != actual or actual[2]:
+                    raise AssertionError((parent, cmd, expected, actual))
+                count += 1
         # Give the surrounding rows distinct values so reusing status would be visible.
         for pid in (1, 20, 25, 30):
             status = proc / str(pid) / "status"

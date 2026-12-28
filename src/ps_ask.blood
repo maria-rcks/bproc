@@ -275,8 +275,12 @@ priv fn PsAsk.terminals(mut a: PsAsk, v: [u8]) -> bool needs { Sys } {
 
 /// `pid,user:20,comm=NAME`
 priv fn PsAsk.format(mut a: PsAsk, v: [u8]) -> bool {
-    // A single AIX %p has the same heading and padding as pid.
-    if same(v, b"%p") { a.aix_pid = true; a.add("pid"); return true }
+    // Standalone AIX PID fields have the same headings and padding as pid and ppid.
+    if same(v, b"%p") || same(v, b"%P") {
+        a.aix_pid = true
+        a.add(if v[1] == 'p' { "pid" } else { "ppid" })
+        return true
+    }
     if std.bytes.find_byte(v, 0, v.len(), '%') < v.len() {
         // `%cpu` is a word, `%p` one of AIX's codes.
         for k in 0..v.len() { if v[k] == '%' && !starts(v[k..], b"%cpu") && !starts(v[k..], b"%mem") { return false } }
