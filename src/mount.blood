@@ -252,34 +252,80 @@ pub fn Ask.read(mut a: Ask, words: Vec<std.bytes.Bytes>) -> bool {
     true
 }
 
+priv fn unusual_path(path: [u8]) -> bool {
+    let at = plain_end(path, 0, path.len())
+    while at < path.len() {
+        if !(path[at] is '\t' | '\n') { return true }
+        at = plain_end(path, at + 1, path.len())
+    }
+    false
+}
+
 /// The table, as `SOURCE on PLACE type KIND (OPTIONS)`.
 priv fn list_mounts(mut c: Ctx, kinds: std.bytes.Bytes) -> bool needs { Sys, Mounts } {
     if user_table() && has_original(c.tool) { return c.pass(b"mounts with notes in /run/mount/utab") }
-    let .Some(all) = mounted() else { return c.pass(b"/proc/self/mountinfo can't be read") }
+    let table = std.bytes.Bytes.new()
+    if slurp(AT_CWD, b"/proc/self/mountinfo\0", mut table) != 0 { return c.pass(b"/proc/self/mountinfo can't be read") }
+    let d: [u8] = table.view_of()
     let k: [u8] = kinds.view_of()
     // `no` in front turns the whole list around.
     let not = starts(k, b"no")
     let names = if not { k[2..] } else { k }
-    for m in all {
+    // Listing only needs the current line. Filter on the kind before decoding paths.
+    let next: u64 = 0
+    while next < d.len() {
+        let start = next
+        let end = std.bytes.find_byte(d, start, d.len(), '\n')
+        next = end + 1
+        // ID PARENT DEVICE ROOT PLACE OPTIONS [TAG]... - KIND SOURCE OPTIONS
+        let fields: [u64; 7] = [0; 7]
+        fields[0] = start
+        for i in 0..6 {
+            if fields[i] >= end { break }
+            fields[i + 1] = std.bytes.find_byte(d, fields[i], end, ' ') + 1
+        }
+        if fields[6] == 0 || fields[6] >= end { continue }
+        let dash = std.bytes.find(d, fields[6] - 1, end, b" - ")
+        if dash >= end { continue }
+        let kind_end = std.bytes.find_byte(d, dash + 3, end, ' ')
+        if kind_end >= end { continue }
+        let kind = d[dash + 3..kind_end]
         if k.len() > 0 {
             let hit = false
             let at: u64 = 0
             while at < names.len() {
                 let e = std.bytes.find_byte(names, at, names.len(), ',')
-                if same(names[at..e], m.kind) { hit = true }
+                if same(names[at..e], kind) { hit = true }
                 at = e + 1
             }
             if hit == not { continue }
         }
-        if plain_end(m.to, 0, m.to.len()) < m.to.len() || plain_end(m.from, 0, m.from.len()) < m.from.len() || starts(m.from, b"/dev/loop") || same(m.from, b"/dev/root") || std.bytes.find(m.to, 0, m.to.len(), b"deleted") < m.to.len() { if has_original(c.tool) { return c.pass(b"an unusual mount") } }
+        let source_end = std.bytes.find_byte(d, kind_end + 1, end, ' ')
+        if source_end >= end { continue }
+        let raw_from = d[kind_end + 1..source_end]
+        let raw_to = d[fields[4]..fields[5] - 1]
+        let from_buf = if std.bytes.find_byte(raw_from, 0, raw_from.len(), '\\') < raw_from.len() { unescaped(raw_from) } else { std.bytes.Bytes.new() }
+        let to_buf = if std.bytes.find_byte(raw_to, 0, raw_to.len(), '\\') < raw_to.len() { unescaped(raw_to) } else { std.bytes.Bytes.new() }
+        let from: [u8] = if from_buf.len() > 0 { from_buf.view_of() } else { raw_from }
+        let to: [u8] = if to_buf.len() > 0 { to_buf.view_of() } else { raw_to }
+        if unusual_path(to) || unusual_path(from) || starts(from, b"/dev/loop") || same(from, b"/dev/root") || std.bytes.find(to, 0, to.len(), b"deleted") < to.len() {
+            if has_original(c.tool) { return c.pass(b"an unusual mount") }
+        }
         // The kernel made this name up, and knows the real one elsewhere.
-        if same(m.from, b"/dev/root") && root_disk(m.number) is .Some(real) { c.out.push_bytes(real) } else { c.out.push_bytes(m.from) }
+        if same(from, b"/dev/root") && root_disk(d[fields[2]..fields[3] - 1]) is .Some(real) { c.out.push_bytes(real) } else { c.out.push_bytes(from) }
         c.out.push_str(" on ")
-        c.out.push_bytes(m.to)
+        // util-linux replaces controls in the target only.
+        if plain_end(to, 0, to.len()) == to.len() { c.out.push_bytes(to) } else {
+            for b in to { c.out.push_byte(if b is '\t' | '\n' { '?' } else { b }) }
+        }
         c.out.push_str(" type ")
-        c.out.push_bytes(m.kind)
+        c.out.push_bytes(kind)
         c.out.push_str(" (")
-        c.out.push_bytes(m.options)
+        let mine = d[fields[5]..fields[6] - 1]
+        let its = d[source_end + 1..end]
+        if std.bytes.find_byte(its, 0, its.len(), '\\') < its.len() {
+            put_merged(mut c.out, mine, unescaped(its))
+        } else { put_merged(mut c.out, mine, its) }
         c.out.push_str(")\n")
     }
     true

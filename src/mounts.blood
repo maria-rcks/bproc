@@ -398,12 +398,16 @@ pub fn unescaped(d: [u8]) -> std.bytes.Bytes {
 /// The options of the mount, then those of its file system. It is read-only when either says so.
 priv fn merged(mine: [u8], its: [u8]) -> std.bytes.Bytes {
     let b = std.bytes.Bytes.new()
+    put_merged(mut b, mine, its)
+    b
+}
+
+pub fn put_merged(mut b: std.bytes.Bytes, mine: [u8], its: [u8]) {
     let ro = starts_word(mine, b"ro") || starts_word(its, b"ro")
     b.push_str(if ro { "ro" } else { "rw" })
     for list in [mine, its] {
         if list.len() > 2 { b.push_bytes(list[2..]) }
     }
-    b
 }
 
 priv fn starts_word(d: [u8], w: [u8]) -> bool { starts(d, w) && (d.len() == w.len() || d[w.len()] == ',') }
