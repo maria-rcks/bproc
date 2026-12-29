@@ -254,6 +254,14 @@ int bproc_has_original(const char *tool, const char *self) {
 
 /* Becomes the original called `tool`, always by its full path, or returns when there is none. */
 void bproc_hand_over(const char *tool, char **argv, const char *self) {
+  /* The CPU gate, allocation failures and ordinary handovers all meet here.
+     Match the whole setting without libc or allocation, before looking for a tool. */
+  static const char only[] = "BPROC_NATIVE_ONLY=1";
+  for (char **v = environ; v && *v; v++) {
+    long k = 0;
+    while (only[k] && (*v)[k] == only[k]) k++;
+    if (!only[k] && !(*v)[k]) for (;;) call3(231, (void *)125, 0, 0);
+  }
   char path[LONG];
   for (int i = find(tool, self, 0, path); i >= 0; i = find(tool, self, i + 1, path)) call3(59, path, argv, environ);
 }

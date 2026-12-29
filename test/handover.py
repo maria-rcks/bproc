@@ -23,20 +23,28 @@ def put(text=None, copy=None, mode=0o755, run=None):
     if run: subprocess.run(run, check=True)
 
 def check(what, good, user=0, call=("/opt/handover/bin/ps", "--version"), env={}):
-    """`good`: the original has to answer. Else the call ends soon, with 127 and a message."""
+    """Expect the original, a missing original, or an explicit refusal to hand over."""
     global bad, count
     count += 1
     drop = (lambda: (os.setgid(user), os.setuid(user))) if user else None
     try: r = subprocess.run(call, capture_output=True, text=True, timeout=20, preexec_fn=drop, env={"PATH": "/opt/handover/bin:/usr/bin:/bin", "HOME": "/opt/handover/home", **env})
     except subprocess.TimeoutExpired: bad += 1; print("WRONG, never ends:", what); return
+    if env.get("BPROC_NATIVE_ONLY") == "1":
+        if r.returncode != 125 or r.stdout:
+            bad += 1; print(f"WRONG: {what}: exit {r.returncode} {r.stdout[:80]!r}")
+        return
     out = r.stdout.replace("real-ps", "ps")
     if (out == want and r.returncode == 0) if good else (r.returncode == 127 and "no other ps" in r.stderr): return
     bad += 1; print(f"WRONG: {what}: exit {r.returncode} {r.stdout[:80]!r} {r.stderr[:120]!r}")
 
 for user in (0, 1234):
     put(copy=REAL); check("the original", True, user); check("bproc ps", True, user, (ours, "ps", "--version"))
+    check("native only", False, user, env={"BPROC_NATIVE_ONLY": "1"})
+    check("native only by subcommand", False, user, (ours, "ps", "--version"), {"BPROC_NATIVE_ONLY": "1"})
+    check("native only requires exactly 1", True, user, env={"BPROC_NATIVE_ONLY": "10"})
     for mode in (0o711, 0o111): put(copy=REAL, mode=mode); check(f"an original of mode {mode:o}", True, user)
     put(); check("nothing there", False, user)
+    check("native only without original", False, user, env={"BPROC_NATIVE_ONLY": "1"})
     put(copy=ours); check("a copy", False, user)
     for mode in (0o711, 0o111): put(copy=ours, mode=mode); check(f"a copy of mode {mode:o}", False, user)
     put(run=["ln", "-s", ours, PLACE]); check("a link", False, user)

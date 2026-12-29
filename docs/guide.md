@@ -16,6 +16,10 @@ ln -s "$PWD/bproc" ~/bin/ps       # or start it through a link with the tool's n
 
 It runs on Linux x86-64. The originals stay installed: bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, then in `/usr/local`, the folders of NixOS and `PATH`. Where there is none, an unknown form ends with a message and status 127. Keep them in place, too: a script put there that starts bproc in a roundabout way would go round for ever on a form that bproc hands over. `BPROC_WHY=1` says why a call was handed over, and `BLOOD_TOOLS_OFF=1` hands over everything.
 
+For native-only measurements, set `BPROC_NATIVE_ONLY=1` in the environment of the timer so every timed child inherits it. Run the tool directly. On any attempted handover, including an unsupported CPU or an early allocation failure, bproc exits with status 125 before searching for the original. This also takes precedence over `BLOOD_TOOLS_OFF=1`. Other values and an unset variable leave handover enabled.
+
+Check the child status in every timer result, even when the timer itself succeeds and discards stderr. Reject 125 and require the workload’s expected status (normally 0, or 1 for a `pgrep` search with no matches). Native commands keep their own exit statuses. `BPROC_WHY=1` is optional for diagnostics.
+
 ## What it answers
 
 - `ps aux`, `ps -ef` and the other usual formats, `-o` with 149 words, `--sort`, trees, and every selection
