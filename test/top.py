@@ -345,6 +345,26 @@ def partial(binary):
                 count += 1
             if change not in ("intact", "gone"):
                 path.write_bytes(saved)
+        # stat and status can sample different sizes. Reverse their order and omit
+        # VmSize on an exiting task whose status still supplies its other fields.
+        write(proc, [dict(pid=20, comm="first", vsz=2048, rss=203),
+                     dict(pid=25, comm="testjob", vsz=4096, ppid=1),
+                     dict(pid=30, comm="last", vsz=8192, rss=61)])
+        stat = proc / "stat"
+        stat.write_text(re.sub(r"btime \d+", f"btime {boot}", stat.read_text()))
+        for pid, size in [(20, 8192), (25, 2048), (30, None)]:
+            status = proc / str(pid) / "status"
+            value = f"VmSize:\t{size} kB\n" if size else ""
+            text = re.sub(r"VmSize:.*\n", value, status.read_text())
+            status.write_text(text.replace("VmRSS:", "VmLck:\t8 kB\nVmRSS:"))
+        for cmd in ["ps aux", "ps aux --sort=vsz", "ps -eo pid,vsz,sz,rss,drs --sort=sz",
+                    "ps -eo pid,drs,vsz,sz --sort=pid", "ps -p 25 -o pid,vsz,sz,drs,rss,args",
+                    "ps -p 30 -o pid,vsz,sz,drs,rss,args", "ps -eo pid,drs",
+                    "ps -q 30,20 -o pid,sz,vsz", "ps -eo pid,vsz --sort=-vsz", "ps -ef"]:
+            expected, actual = run(cmd, False), run(cmd, True)
+            if expected != actual or actual[2]:
+                raise AssertionError((cmd, expected, actual))
+            count += 1
         print(f"{count} partial /proc comparisons matched without handover")
 
 

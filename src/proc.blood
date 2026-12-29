@@ -11,7 +11,7 @@ pub const NEED_COMM: u32 = 16
 pub const NEED_ENV: u32 = 32
 /// Direct PID and full ps searches can still use stat when status disappears.
 pub const ALLOW_MISSING_STATUS: u32 = 64
-/// The BSD user format needs only Tgid, effective UID, VmLck and VmRSS from status.
+/// The BSD user format needs only Tgid, effective UID, VmSize, VmLck and VmRSS from status.
 pub const AUX_STATUS: u32 = 128
 
 /// One process or thread. Text lies in a buffer beside it, as ranges.
@@ -37,8 +37,8 @@ pub struct Proc {
     nice: i64
     threads: u64
     start: u64
-    vsize: u64
-    rss: u64
+    vsize: u64  // stat, in bytes, for DRS
+    vm_kib: u64  // status VmSize, for VSZ and SZ
     startcode: u64
     endcode: u64
     stack: u64
@@ -71,7 +71,7 @@ pub struct Proc {
 }
 
 pub fn no_proc() -> Proc {
-    Proc { pid: 0, tgid: 0, state: '?', ppid: 0, pgrp: 0, sid: 0, tty: 0, tpgid: 0, flags: 0, minflt: 0, majflt: 0, utime: 0, stime: 0, cutime: 0, cstime: 0, prio: 0, nice: 0, threads: 0, start: 0, vsize: 0, rss: 0, startcode: 0, endcode: 0, stack: 0, esp: 0, eip: 0, wchan: 0, cpu: 0, rtprio: 0, policy: 0, euid: 0, ruid: 0, suid: 0, fuid: 0, egid: 0, rgid: 0, sgid: 0, fgid: 0, locked: 0, data: 0, resident: 0, stk: 0, sigpnd: 0, shdpnd: 0, sigblk: 0, sigign: 0, sigcgt: 0, comm: (0, 0), args: (0, 0), env: (0, 0) }
+    Proc { pid: 0, tgid: 0, state: '?', ppid: 0, pgrp: 0, sid: 0, tty: 0, tpgid: 0, flags: 0, minflt: 0, majflt: 0, utime: 0, stime: 0, cutime: 0, cstime: 0, prio: 0, nice: 0, threads: 0, start: 0, vsize: 0, vm_kib: 0, startcode: 0, endcode: 0, stack: 0, esp: 0, eip: 0, wchan: 0, cpu: 0, rtprio: 0, policy: 0, euid: 0, ruid: 0, suid: 0, fuid: 0, egid: 0, rgid: 0, sgid: 0, fgid: 0, locked: 0, data: 0, resident: 0, stk: 0, sigpnd: 0, shdpnd: 0, sigblk: 0, sigign: 0, sigcgt: 0, comm: (0, 0), args: (0, 0), env: (0, 0) }
 }
 
 /// A process as 424 bytes and back, for the way between two copies of this program.
@@ -99,7 +99,7 @@ pub fn Proc.push(q: Proc, mut out: std.bytes.Bytes) {
     out.push_u64_le(q.threads)
     out.push_u64_le(q.start)
     out.push_u64_le(q.vsize)
-    out.push_u64_le(q.rss)
+    out.push_u64_le(q.vm_kib)
     out.push_u64_le(q.startcode)
     out.push_u64_le(q.endcode)
     out.push_u64_le(q.stack)
@@ -157,7 +157,7 @@ pub fn unpacked(d: [u8], at: u64) -> Proc {
         threads: std.bytes.load_u64_le(d, at + 136),
         start: std.bytes.load_u64_le(d, at + 144),
         vsize: std.bytes.load_u64_le(d, at + 152),
-        rss: std.bytes.load_u64_le(d, at + 160),
+        vm_kib: std.bytes.load_u64_le(d, at + 160),
         startcode: std.bytes.load_u64_le(d, at + 168),
         endcode: std.bytes.load_u64_le(d, at + 176),
         stack: std.bytes.load_u64_le(d, at + 184),
@@ -457,7 +457,7 @@ pub fn parse_stat(d: [u8], mut text: std.bytes.Bytes, mut q: Proc) -> bool {
     let _ = next_u64(d, mut at)
     q.start = next_u64(d, mut at)
     q.vsize = next_u64(d, mut at)
-    q.rss = next_u64(d, mut at)
+    let _ = next_u64(d, mut at) // stat RSS, not the VmRSS that ps displays
     let _ = next_u64(d, mut at)
     q.startcode = next_u64(d, mut at)
     q.endcode = next_u64(d, mut at)
@@ -484,18 +484,19 @@ pub fn parse_status(d: [u8], mut q: Proc, aux: bool) {
         at = end + 1
         if line.len() < 6 { continue }
         if aux {
-            // Stop only when all four fields are present. Kernel threads may omit VmLck and VmRSS.
+            // Stop when all five fields are present. Kernel threads may omit memory fields.
             match line[0] {
                 'T' => if starts(line, b"Tgid:\t") { let k: u64 = 6; q.tgid = take_u64(line, mut k); found = found | 1 }
                 'U' => if starts(line, b"Uid:\t") { let v = four(line); q.euid = v[1]; found = found | 2 }
                 'V' => {
-                    if starts(line, b"VmLck:\t") { q.locked = after_blanks(line, 7); found = found | 4 }
+                    if starts(line, b"VmSize:\t") { q.vm_kib = after_blanks(line, 8); found = found | 16 }
+                    else if starts(line, b"VmLck:\t") { q.locked = after_blanks(line, 7); found = found | 4 }
                     else if starts(line, b"VmRSS:\t") { q.resident = after_blanks(line, 7); found = found | 8 }
                 }
                 'S' => if starts(line, b"SigCgt:\t") { break }
                 _ => {}
             }
-            if found == 15 { break }
+            if found == 31 { break }
             continue
         }
         match line[0] {
@@ -503,7 +504,8 @@ pub fn parse_status(d: [u8], mut q: Proc, aux: bool) {
             'G' => if starts(line, b"Gid:\t") { let v = four(line); q.rgid = v[0]; q.egid = v[1]; q.sgid = v[2]; q.fgid = v[3] }
             'T' => if starts(line, b"Tgid:\t") { let k: u64 = 6; q.tgid = take_u64(line, mut k) }
             'V' => {
-                if starts(line, b"VmLck:\t") { q.locked = after_blanks(line, 7) } else if starts(line, b"VmRSS:\t") { q.resident = after_blanks(line, 7) } else if starts(line, b"VmData:\t") { q.data = after_blanks(line, 8) } else if starts(line, b"VmStk:\t") { q.stk = after_blanks(line, 7) }
+                if starts(line, b"VmSize:\t") { q.vm_kib = after_blanks(line, 8) }
+                else if starts(line, b"VmLck:\t") { q.locked = after_blanks(line, 7) } else if starts(line, b"VmRSS:\t") { q.resident = after_blanks(line, 7) } else if starts(line, b"VmData:\t") { q.data = after_blanks(line, 8) } else if starts(line, b"VmStk:\t") { q.stk = after_blanks(line, 7) }
             }
             'S' => {
                 if starts(line, b"SigPnd:\t") { q.sigpnd = hex_of(line[8..]) } else if starts(line, b"ShdPnd:\t") { q.shdpnd = hex_of(line[8..]) } else if starts(line, b"SigBlk:\t") { q.sigblk = hex_of(line[8..]) } else if starts(line, b"SigIgn:\t") { q.sigign = hex_of(line[8..]) } else if starts(line, b"SigCgt:\t") { q.sigcgt = hex_of(line[8..]); break }
