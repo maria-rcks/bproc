@@ -68,13 +68,13 @@ def partial(binary):
         for name in ("ps", "top"):
             shutil.copy(binary, root / name)
         subprocess.run(["mount", "--bind", proc, "/proc"], check=True)
-        def run(cmd, ours):
+        def run(cmd, ours, native_only=True):
             # Both tools run as PID 1 so a full scan needs no extra entry for the reader.
             tool, *args = shlex.split(cmd)
             start = ["/usr/bin/unshare", "-pf"]
             start += ["-R", root, "/" + tool] if ours else ["/usr/bin/" + tool]
             p = subprocess.run([*start, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
-                               env=dict(LC_ALL="C", HOME="/root", BPROC_WHY="1"))
+                               env=dict(LC_ALL="C", HOME="/root", BPROC_WHY="1", BPROC_NATIVE_ONLY="1" if native_only else "0"))
             return p.returncode, re.sub(rb"top - \d\d:\d\d:\d\d", b"top - NOW", p.stdout), p.stderr
         count = 0
         # Full-width fields leave only the literal space between the AIX directives.
@@ -175,7 +175,7 @@ def partial(binary):
                     '"%p %P %t" -o comm', 'pid -o "%p %P %t"',
                     '"%p %P  %t %a"', '"%p %P %t%c"', '"%p %P %t %c" -o args', 'pid -o "%p %P %t %a"',
                     '"%p  %t %a"', '"%p %t%a"', '"%p %t %a" -o comm', 'pid -o "%p %t %a"']:
-            code, out, err = run("ps -p 25 -o " + fmt, True)
+            code, out, err = run("ps -p 25 -o " + fmt, True, native_only=False)
             if code != 127 or out or b"to the original" not in err:
                 raise AssertionError((fmt, code, out, err))
         # An uncertain owner must hand off before even the header reaches stdout.
@@ -183,7 +183,7 @@ def partial(binary):
         saved = nss.read_bytes()
         nss.write_text("passwd: external files\n")
         for cmd in ["ps -eo %U", 'ps -eo "%p %U"']:
-            code, out, err = run(cmd, True)
+            code, out, err = run(cmd, True, native_only=False)
             if code != 127 or out or b"to the original" not in err:
                 raise AssertionError(("uncertain owner", cmd, code, out, err))
         nss.write_bytes(saved)
@@ -268,6 +268,29 @@ def partial(binary):
                 if expected != actual or actual[2]:
                     raise AssertionError((parent, cmd, expected, actual))
                 count += 1
+        stat = proc / "stat"
+        stat.write_text(re.sub(r"btime \d+", f"btime {boot}", stat.read_text()))
+        # Keep directory and status owners consistent. A readable stat still supplies DRS
+        # and the command name after status and then cmdline disappear.
+        status = proc / "25/status"
+        cmdline = proc / "25/cmdline"
+        saved_status, saved_args = status.read_bytes(), cmdline.read_bytes()
+        for change in ["intact", "empty status", "missing status", "missing status and cmdline"]:
+            if change == "empty status":
+                status.write_bytes(b"")
+            elif change == "missing status":
+                status.unlink()
+            elif change == "missing status and cmdline":
+                cmdline.unlink()
+            for cmd in ["ps aux", "ps aux --sort=pid", "ps -ef", "ps -q 25 -o pid,vsz",
+                        "ps -p 25 -o pid,user,uid,ppid,stat,vsz,rss,sz,drs,comm,args",
+                        "ps -e -o pid,vsz", "ps -e -o pid,sz --sort=sz", "ps aux --sort=vsz"]:
+                expected, actual = run(cmd, False), run(cmd, True)
+                if expected != actual or actual[2]:
+                    raise AssertionError((change, cmd, expected, actual))
+                count += 1
+        status.write_bytes(saved_status)
+        cmdline.write_bytes(saved_args)
         # Give the surrounding rows distinct values so reusing status would be visible.
         for pid in (1, 20, 25, 30):
             status = proc / str(pid) / "status"

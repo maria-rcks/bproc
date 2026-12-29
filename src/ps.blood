@@ -223,7 +223,7 @@ priv fn kind_needs(k: Kind) -> u32 {
         .Comm | .Fname => NEED_COMM
         .Euid | .Euser | .Egid | .Egroup => NEED_OWNER
         .Ruid | .Suid | .Fuid | .Ruser | .Suser | .Fuser | .Rgid | .Sgid | .Fgid | .Rgroup | .Sgroup | .Fgroup | .SigBlk | .SigCgt | .SigIgn | .SigPnd | .Size | .Rss | .Pmem => NEED_STATUS
-        .Stat => NEED_STATUS | NEED_STAT
+        .Stat | .Vsz | .Sz => NEED_STATUS | NEED_STAT
         _ => NEED_STAT
     }
 }
@@ -266,7 +266,7 @@ priv fn Ps.needs(p: Ps) -> u32 {
     if a.lists.len() > 0 && a.only_pids() { n = n | NEED_STAT | NEED_STATUS | ALLOW_MISSING_STATUS }
     if n & NEED_STATUS != 0 {
         n = n & ~NEED_OWNER
-        if a.all { n = n | ALLOW_MISSING_STATUS }
+        if a.all || (a.bsd_a && a.bsd_x) { n = n | ALLOW_MISSING_STATUS }
     }
     if n & NEED_STAT != 0 { n = n & ~NEED_COMM }
     // The folder alone can be seen also where nothing in it may be read, and then the original skips it.
@@ -713,9 +713,10 @@ priv fn Ps.right_cell(mut p: Ps, kind: Kind, q: Proc) needs { Sys } {
         .Rgid => p.cell.push_u64(q.rgid.to_u64())
         .Sgid => p.cell.push_u64(q.sgid.to_u64())
         .Fgid => p.cell.push_u64(q.fgid.to_u64())
-        .Vsz => p.cell.push_u64(q.vsize / 1024)
+        // With no status, procps still uses stat for DRS but prints zero for VSZ and SZ.
+        .Vsz => p.cell.push_u64(if q.missing_status { 0 } else { q.vsize / 1024 })
         .Rss => p.cell.push_u64(q.resident)
-        .Sz => p.cell.push_u64(q.vsize / 4096)
+        .Sz => p.cell.push_u64(if q.missing_status { 0 } else { q.vsize / 4096 })
         .Size => p.cell.push_u64(q.data + q.stk)
         .Trs => p.cell.push_u64(text_size(q) / 1024)
         .Drs => p.cell.push_u64(if q.vsize > text_size(q) { (q.vsize - text_size(q)) / 1024 } else { 0 })
@@ -877,7 +878,7 @@ priv fn Ps.number_of(mut p: Ps, k: Kind, q: Proc) -> f64 needs { Sys } {
         .Rgid => q.rgid.to_f64()
         .Sgid => q.sgid.to_f64()
         .Fgid => q.fgid.to_f64()
-        .Vsz | .Sz => q.vsize.to_f64()
+        .Vsz | .Sz => if q.missing_status { 0.0 } else { q.vsize.to_f64() }
         .Rss | .Pmem => q.resident.to_f64()
         .Size => (q.data + q.stk).to_f64()
         .Minflt => q.minflt.to_f64()
