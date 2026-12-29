@@ -201,8 +201,11 @@ __blood_drop_t_fe1537a59e0ef622743857365d403783
 blood$bproc_bproc.Ask.read
 blood$bproc_bproc.libmount_settings
 blood$bproc_bproc.mount
-blood$bproc_bproc.mounted
+blood$bproc_bproc.list_mounts
+blood$bproc_bproc.unusual_path
+blood$bproc_bproc.put_merged
 blood$bproc_bproc.unescaped
+blood$bproc_bproc.mounted
 blood$bproc_bproc.user_table
 blood$bproc_bproc.kill
 blood$bproc_bproc.reason
