@@ -889,9 +889,8 @@ priv fn Ps.number_of(mut p: Ps, k: Kind, q: Proc) -> f64 needs { Sys } {
         .Cuc => p.share(q.utime + q.stime + q.cutime + q.cstime, q)
         .Cuu => p.share(q.utime + q.stime, q)
         .Flags => q.flags.to_f64()
-        .Trs => text_size(q).to_f64()
-        // drs and dsiz sort on the full byte count in stat, before subtracting code.
-        .Drs => q.vsize.to_f64()
+        // procps sorts text and data columns by the total virtual bytes in stat.
+        .Trs | .Drs => q.vsize.to_f64()
         .Stack => q.stack.to_f64()
         .Esp => q.esp.to_f64()
         .Eip => q.eip.to_f64()

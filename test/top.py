@@ -398,6 +398,30 @@ def partial(binary):
             if expected != actual or actual[2]:
                 raise AssertionError((cmd, expected, actual))
             count += 1
+        # Vary the code addresses independently of the span and the total size.
+        for pid, start, end in [(1, 8192, 9215), (20, 4096, 8192), (25, 2048, 8192),
+                                (30, 12288, 11264), (35, 4096, 4097), (40, 8192, 8192),
+                                (45, 16384, 18432)]:
+            stat = proc / str(pid) / "stat"
+            fields = stat.read_text().split()
+            fields[25:27] = [str(start), str(end)]
+            stat.write_text(" ".join(fields) + "\n")
+            status = proc / str(pid) / "status"
+            status.write_text(status.read_text().replace("VmStk:", f"VmExe:\t{pid * 4} kB\nVmStk:"))
+            statm = proc / str(pid) / "statm"
+            fields = statm.read_text().split()
+            fields[3] = str(50 - pid)
+            statm.write_text(" ".join(fields) + "\n")
+        commands = ["ps -eo pid,trs,trss,tsiz,drs,vsz --sort=pid"]
+        for alias in ("trs", "trss", "tsiz"):
+            commands.extend([f"ps -eo pid --sort={alias}", f"ps -eo pid,{alias} --sort=-{alias}",
+                             f"ps -eo pid,trs,trss,tsiz --sort=+{alias},pid",
+                             f"ps -p 20,25,30,35,40,45 -o pid,{alias},vsz --sort=-{alias},-pid"])
+        for cmd in commands:
+            expected, actual = run(cmd, False), run(cmd, True)
+            if expected != actual or actual[2]:
+                raise AssertionError((cmd, expected, actual))
+            count += 1
         print(f"{count} partial /proc comparisons matched without handover")
 
 
