@@ -365,6 +365,39 @@ def partial(binary):
             if expected != actual or actual[2]:
                 raise AssertionError((cmd, expected, actual))
             count += 1
+        # Both aliases sort by raw stat vsize, even when the printed sizes disagree.
+        # pid, stat size in KiB, code bytes, VmSize, VmData, VmStk, statm data pages
+        samples = [(1, 1000, 0, 1000, 88, 8, 32),
+                   (20, 2048, 1048576, 8192, 40, 16, 13),
+                   (25, 4096, 3670016, 2048, 20, 128, 11),
+                   (30, 8192, 8388609, 4096, 20, 8, 14),
+                   (35, 1024, 1, 16384, 40, 16, 12),
+                   (40, 1024, 1023, 1024, 60, 4, 10),
+                   (45, 1024, -1024, 512, 40, 16, 10)]
+        write(proc, [dict(pid=pid, comm=f"job{pid}", vsz=vsz, data=data)
+                     for pid, vsz, _, _, _, _, data in samples])
+        for pid, _, code, vm, data, stack, _ in samples:
+            statm = proc / str(pid) / "statm"
+            statm.write_text(str(2000 - pid) + " " + statm.read_text().split(" ", 1)[1])
+            stat = proc / str(pid) / "stat"
+            fields = stat.read_text().split()
+            # Separate one byte from a tie, with no change to the whole KiB.
+            if pid == 35:
+                fields[22] = str(int(fields[22]) + 1)
+            fields[25:27] = ["4096", str(4096 + code)]
+            stat.write_text(" ".join(fields) + "\n")
+            status = proc / str(pid) / "status"
+            memory = f"VmSize:\t{vm} kB\nVmData:\t{data} kB\nVmStk:\t{stack} kB\n"
+            status.write_text(re.sub(r"VmSize:.*\n", memory, status.read_text()))
+        for cmd in ["ps -eo pid --sort=drs", "ps -eo pid,comm --sort=-dsiz",
+                    "ps -eo pid,vsz,drs,dsiz,trs,size --sort=drs,pid",
+                    "ps -eo pid,dsiz --sort=-drs,-pid", "ps -eo pid,drs --sort=dsiz,-pid",
+                    "ps -p 20,25,30,35,40,45 -o pid,drs --sort=-dsiz,pid",
+                    "ps -eo pid,dsiz,drs --sort=drs,vsz", "ps -eo pid,drs --sort=pid"]:
+            expected, actual = run(cmd, False), run(cmd, True)
+            if expected != actual or actual[2]:
+                raise AssertionError((cmd, expected, actual))
+            count += 1
         print(f"{count} partial /proc comparisons matched without handover")
 
 

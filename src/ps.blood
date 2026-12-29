@@ -718,7 +718,7 @@ priv fn Ps.right_cell(mut p: Ps, kind: Kind, q: Proc) needs { Sys } {
         .Sz => p.cell.push_u64(q.vm_kib / 4)
         .Size => p.cell.push_u64(q.data + q.stk)
         .Trs => p.cell.push_u64(text_size(q) / 1024)
-        .Drs => p.cell.push_u64(if q.vsize > text_size(q) { (q.vsize - text_size(q)) / 1024 } else { 0 })
+        .Drs => p.cell.push_u64(q.vsize.wrapping_sub(text_size(q)) / 1024)
         .Minflt => p.cell.push_u64(q.minflt)
         .Majflt => p.cell.push_u64(q.majflt)
         .Psr => p.cell.push_u64(q.cpu)
@@ -786,7 +786,8 @@ priv fn push_thousandths(mut out: std.bytes.Bytes, per_mille: f64) {
     put_zeros(mut out, v % 1000, 3)
 }
 
-priv fn text_size(q: Proc) -> u64 { if q.endcode > q.startcode { q.endcode - q.startcode } else { 0 } }
+// procps subtracts unsigned byte counts before rounding to KiB, even for inconsistent spans.
+priv fn text_size(q: Proc) -> u64 { q.endcode.wrapping_sub(q.startcode) }
 
 priv fn put_octal(mut out: std.bytes.Bytes, v: u64) {
     if v >= 8 { put_octal(mut out, v / 8) }
@@ -889,7 +890,8 @@ priv fn Ps.number_of(mut p: Ps, k: Kind, q: Proc) -> f64 needs { Sys } {
         .Cuu => p.share(q.utime + q.stime, q)
         .Flags => q.flags.to_f64()
         .Trs => text_size(q).to_f64()
-        .Drs => (q.vsize - text_size(q)).to_f64()
+        // drs and dsiz sort on the full byte count in stat, before subtracting code.
+        .Drs => q.vsize.to_f64()
         .Stack => q.stack.to_f64()
         .Esp => q.esp.to_f64()
         .Eip => q.eip.to_f64()
