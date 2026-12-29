@@ -8,6 +8,9 @@ CASES = [{"1": TEXT % c} for c in ("user", "user-early", "user-incomplete", "use
 CASES += [{"1": "UID=1000\n"}, {"1": ""}, {"1": TEXT % "user" + "CLASS=manager\n"}, {"1": TEXT % "manager" + "CLASS=user\n"}, {"1": "  CLASS=user"}, {"1": "#CLASS=user\n"}, {"1": "XCLASS=user\n"}, {"1": "CLASS =user\n"}, {"1": (TEXT % "user").replace("\n", "\r\n")},
           {"1": TEXT % "user", "c2": TEXT % "user", "3.ref": TEXT % "user", ".#x": TEXT % "user"}, {n: TEXT % "user" for n in ("a-b", "a_b", "a b", "\u00e9", "5~", "Z9")}, {"1": TEXT % "user", "2": TEXT % "manager", "c3": TEXT % "user"}, {}]
 
+# More than one 4 KiB directory read, with both login and manager records.
+CASES.append({str(i): TEXT % ("user" if i % 2 else "manager") for i in range(182)})
+
 os.makedirs("/run/systemd/system", exist_ok=True); link = "/tmp/logins-uptime"
 if os.path.lexists(link): os.unlink(link)
 os.symlink(os.path.abspath(sys.argv[1]), link)

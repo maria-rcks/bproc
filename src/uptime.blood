@@ -87,15 +87,11 @@ priv fn pretty(mut out: std.bytes.Bytes, up: u64) {
 }
 
 /// Whether a session of systemd is somebody's login, and not the manager behind it or a greeter.
-priv fn is_login(name: [u8]) -> bool needs { Sys } {
-    if name.len() == 0 { return false }
+priv fn is_login(fd: i32, path: [u8], mut b: std.bytes.Bytes) -> bool needs { Sys } {
+    let name = path[0..path.len() - 1]
     // Names are letters and digits; `c2.ref` only belongs to `c2`.
     for b in name { if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')) { return false } }
-    let p = own(b"/run/systemd/sessions/")
-    p.push_bytes(name)
-    p.push_byte(0)
-    let b = std.bytes.Bytes.new()
-    if slurp(AT_CWD, p, mut b) != 0 { return false }
+    if slurp(fd, path, mut b) != 0 { return false }
     let d: [u8] = b.view_of()
     let login = false
     let at: u64 = 0
@@ -118,30 +114,60 @@ priv fn is_login(name: [u8]) -> bool needs { Sys } {
     login
 }
 
-/// Sessions known to systemd, or logins in `utmp` where it doesn't run.
+/// sd_get_sessions skips hidden and backup files, but even a manager or a
+/// reference file keeps procps from consulting utmp.
+priv fn session_file(fd: i32, path: [u8], kind: u8) -> bool needs { Sys } {
+    let name = path[0..path.len() - 1]
+    if name.len() == 0 || name[0] == '.' { return false }
+    if kind == 0 {
+        let st = std.sys.zero_stat()
+        if Sys.sys_statat(fd, path, mut st, 0x100) != 0 { return false }
+        let mode = std.sys.stat_mode(st).to_u32() & 0xf000
+        if !(mode is 0x8000 | 0xa000) { return false }
+    } else if !(kind is 8 | 10) { return false }
+    if name[name.len() - 1] == '~' { return false }
+    if std.bytes.rfind_byte(name, '.') is .Some(dot) {
+        for suffix in ["bak", "old", "new", "swp", "rpmnew", "rpmsave", "rpmorig", "dpkg-old", "dpkg-new", "dpkg-dist", "dpkg-tmp", "ucf-new", "ucf-old", "ucf-dist"] {
+            if same(name[dot + 1..], suffix) { return false }
+        }
+    }
+    true
+}
+
+/// Sessions known to systemd, or logins in `utmp` if none are listed.
 priv fn count_users(mut b: std.bytes.Bytes) -> u64 needs { Sys } {
     let n: u64 = 0
     if Sys.sys_access(b"/run/systemd/system/\0", 0) == 0 {
         let fd = Sys.sys_openat(AT_CWD, b"/run/systemd/sessions/\0", O_DIR, 0)
-        if fd < 0 { return 0 }
-        b.clear()
-        b.resize(32768, 0)
+        if fd < 0 { return utmp_users(mut b) }
+        let found = false
+        let entries: [u8; 4096] = [0; 4096]
         loop {
-            let got = Sys.sys_getdents(fd, mut b.slice_mut(0, 32768))
+            let got = Sys.sys_getdents(fd, mut entries)
             if got <= 0 { break }
-            let d = b.view_range(0, got.to_u64())
+            let d = entries[0..got.to_u64()]
             let at: u64 = 0
             while at + 19 < d.len() {
                 let len = std.bytes.load_u16_le(d, at + 16).to_u64()
                 let end = std.bytes.find_byte(d, at + 19, at + len, 0)
-                if is_login(d[at + 19..end]) { n += 1 }
+                // getdents already gives us a nul-terminated name for openat.
+                let path = d[at + 19..end + 1]
+                if session_file(fd, path, d[at + 18]) {
+                    found = true
+                    if is_login(fd, path, mut b) { n += 1 }
+                }
                 at += len
             }
             continue()
         }
         let _ = Sys.sys_close(fd)
-        return n
+        if found { return n }
     }
+    utmp_users(mut b)
+}
+
+priv fn utmp_users(mut b: std.bytes.Bytes) -> u64 needs { Sys } {
+    let n: u64 = 0
     if slurp(AT_CWD, b"/var/run/utmp\0", mut b) != 0 { return 0 }
     let d: [u8] = b.view_of()
     let at: u64 = 0
