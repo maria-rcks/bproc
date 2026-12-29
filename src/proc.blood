@@ -513,7 +513,7 @@ pub fn parse_status(d: [u8], mut q: Proc, aux: bool) {
     }
 }
 
-priv fn after_blanks(d: [u8], from: u64) -> u64 {
+pub fn after_blanks(d: [u8], from: u64) -> u64 {
     let k = from
     while k < d.len() && (d[k] == ' ' || d[k] == '\t') { k += 1 }
     take_u64(d, mut k)

@@ -87,14 +87,35 @@ pub fn free(mut c: Ctx) -> bool needs { Sys } {
     loop {
         if slurp_short(AT_CWD, b"/proc/meminfo\0", mut b) != 0 { return c.pass(b"/proc/meminfo can't be read") }
         // The last two are only for `-v`. A small kernel may not have them.
-        let m: Vec<u64> = []
-        for k in 0..(if committed { MEMINFO.len() } else { MEMINFO.len() - 2 }) {
-            if value_of(b, MEMINFO[k]) is .Some(x) { m.push(x); continue }
+        let needed = if committed { MEMINFO.len() } else { MEMINFO.len() - 2 }
+        // Scan once per refresh. Keep the first occurrence regardless of field order.
+        let d: [u8] = b.view_of()
+        let m: [u64; 11] = [0; 11]
+        let seen: [bool; 11] = [false; 11]
+        let low = false
+        let at: u64 = 0
+        while at < d.len() {
+            let end = std.bytes.find_byte(d, at, d.len(), '\n')
+            let line = d[at..end]
+            at = end + 1
+            if line.len() == 0 { continue }
+            if line[0] == 'L' && starts(line, b"LowTotal:") { low = true }
+            if !(line[0] is 'M' | 'B' | 'C' | 'S') { continue }
+            for k in 0..needed {
+                if !seen[k] && line[0] == MEMINFO[k].byte(0) && starts(line, MEMINFO[k]) {
+                    m[k] = after_blanks(line, MEMINFO[k].len())
+                    seen[k] = true
+                    break
+                }
+            }
+        }
+        for k in 0..needed {
+            if seen[k] { continue }
             let why = own(b"/proc/meminfo has no ")
             why.push_bytes(MEMINFO[k][0..MEMINFO[k].len() - 1])
             return c.pass(why)
         }
-        if value_of(b, b"LowTotal:") is .Some(_) || m[2] > m[0] || m[1] > m[0] { return c.pass(b"an unusual /proc/meminfo") }
+        if low || m[2] > m[0] || m[1] > m[0] { return c.pass(b"an unusual /proc/meminfo") }
         let used = m[0] - m[2]
         let cache = m[4] + m[5]
         let swapped = m[7] - (if m[8] < m[7] { m[8] } else { m[7] })
