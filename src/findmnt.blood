@@ -1,0 +1,86 @@
+/// Pick mounts by exact source or mountpoint, or the deepest mount containing --target.
+namespace bproc
+
+priv fn mount_row(mut t: Table, m: Mounted, level: u64, no_root: bool) {
+    let row: Vec<std.bytes.Bytes> = []
+    for key in t.cols {
+        let v = own(b"")
+        if same(key, b"TARGET") { v.push_bytes(m.to) }
+        if same(key, b"SOURCE") || same(key, b"SOURCES") {
+            v.push_bytes(m.from)
+            if !no_root && !same(m.root, b"/") { v.push_byte('['); v.push_bytes(m.root); v.push_byte(']') }
+        }
+        if same(key, b"FSROOT") { v.push_bytes(m.root) }
+        if same(key, b"FSTYPE") { v.push_bytes(m.kind) }
+        if same(key, b"OPTIONS") { v.push_bytes(m.options) }
+        if same(key, b"MAJ:MIN") { v.push_bytes(m.number) }
+        if same(key, b"ID") { v.push_u64(m.id) }
+        if same(key, b"PARENT") { v.push_u64(m.parent) }
+        if same(key, b"PROPAGATION") { v.push_str(if m.shared { "shared" } else { "private" }) }
+        row.push(move v)
+    }
+    t.rows.push(move row); t.depth.push(level)
+}
+
+priv fn mount_children(mut t: Table, all: Vec<Mounted>, chosen: Vec<u64>, parent: u64, depth: u64, no_root: bool) {
+    for i in chosen {
+        let m = all[i]
+        if m.parent != parent || m.id == parent { continue }
+        mount_row(mut t, m, depth, no_root)
+        if depth < 128 { mount_children(mut t, all, chosen, m.id, depth + 1, no_root) }
+    }
+}
+
+pub fn findmnt(mut c: Ctx) -> bool needs { Sys, Mounts } {
+    let .Some(o) = options(mut c, b"TMSotnrlJPfabROv", b"TMSotO", ["target","mountpoint","source","output","types","noheadings","raw","list","json","pairs","first-only","ascii","bytes","submounts","options","nofsroot"], 1) else { return true }
+    let t = Table.new(o, false, b"TARGET,SOURCE,FSTYPE,OPTIONS")
+    for col in t.cols {
+        if !includes(b"TARGET,SOURCE,SOURCES,FSTYPE,FSROOT,OPTIONS,MAJ:MIN,ID,PARENT,PROPAGATION", col) {
+            let msg = own(b"unknown column: "); msg.push_bytes(col); return problem(mut c, 1, msg)
+        }
+    }
+    let .Some(all) = mounted() else { return problem(mut c, 1, b"cannot read /proc/self/mountinfo") }
+    let target = option_value(o, 'T', b"")
+    let point = option_value(o, 'M', b"")
+    let source = option_value(o, 'S', b"")
+    let kind = option_value(o, 't', b"")
+    let opts = option_value(o, 'O', b"")
+    let any = own(b"")
+    if o.at < c.words.len() {
+        any = own(c.words[o.at])
+        if o.at + 1 < c.words.len() { point = own(c.words[o.at + 1]) }
+    }
+    if o.has('T') {
+        if Sys.sys_access(c_path(target), 0) != 0 { c.status = 1; return true }
+        let path = real_path(target)
+        for m in all {
+            if m.to.len() < point.len() { continue }
+            if same(path, m.to) || same(m.to, b"/") || (starts(path, m.to) && path.view_of()[m.to.len()] == '/') { point = own(m.to) }
+        }
+    }
+    if point.len() > 0 { point = real_path(point) }
+    let chosen: Vec<u64> = []
+    let ids: Vec<u64> = []
+    for i in 0..all.len() {
+        let m = all[i]
+        if any.len() > 0 && !same(any, m.from) && !same(any, m.to) && !same(any, m.number) { continue }
+        if point.len() > 0 && !same(point, m.to) { continue }
+        if source.len() > 0 && !same(source, m.from) && !same(source, m.number) { continue }
+        if kind.len() > 0 && !includes(kind, m.kind) { continue }
+        if opts.len() > 0 && !includes(m.options, opts) { continue }
+        chosen.push(i); ids.push(m.id)
+        if o.has('f') { break }
+    }
+    if chosen.len() == 0 { c.status = 1; return true }
+    let children: Vec<u64> = []
+    if o.has('R') { for i in 0..all.len() { children.push(i) } }
+    for i in chosen {
+        let m = all[i]
+        if t.tree && ids.contains(m.parent) && m.parent != m.id { continue }
+        mount_row(mut t, m, 0, o.has('v'))
+        if o.has('R') { mount_children(mut t, all, children, m.id, 1, o.has('v')) }
+        else if t.tree { mount_children(mut t, all, chosen, m.id, 1, o.has('v')) }
+    }
+    t.print(mut c.out)
+    true
+}

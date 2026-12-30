@@ -1,0 +1,124 @@
+/// Collect stdout and stderr in one pipe. Drain even after the visible screen is full.
+namespace bproc
+
+priv fn watch_once(mut c: Ctx, words: Vec<std.bytes.Bytes>, mut frame: std.bytes.Bytes, limit: u64) -> u8 needs { Sys, Kids } {
+    let pipe: [i32; 2] = [-1, -1]
+    if Kids.kid_pipe(mut pipe, 0x80000) < 0 { let _ = problem(mut c, 2, b"pipe failed"); return 2 }
+    let pid = Kids.kid_fork()
+    if pid < 0 { let _ = problem(mut c, 3, b"fork failed"); return 3 }
+    if pid == 0 {
+        let _ = Sys.sys_close(pipe[0])
+        for fd in 1..3 {
+            if Sys.sys_call(33, pipe[1].to_i64(), fd.to_i64(), 0) < 0 { Sys.sys_exit(4) }
+        }
+        if pipe[1] > 2 { let _ = Sys.sys_close(pipe[1]) }
+        let _ = execute(mut c, words)
+        Sys.sys_exit(c.status.to_i32())
+    }
+    let _ = Sys.sys_close(pipe[1])
+    let buf: [u8; 4096] = [0; 4096]
+    loop {
+        let n = Sys.sys_read(pipe[0], mut buf)
+        if n < 0 && errno() == 4 { continue() }
+        if n <= 0 { break }
+        if frame.len() < limit {
+            let room = limit - frame.len()
+            frame.push_bytes(buf[0..(if n.to_u64() > room { room } else { n.to_u64() })])
+        }
+        continue()
+    }
+    let _ = Sys.sys_close(pipe[0])
+    child_status(pid)
+}
+
+priv fn watch_time() -> i64 needs { Sys } {
+    let t = std.os.Timespec { sec: 0, nsec: 0 }
+    let _ = Sys.sys_clock(1, mut t)
+    t.sec * 1000000000 + t.nsec
+}
+
+pub fn watch(mut c: Ctx) -> bool needs { Sys, Kids } {
+    let .Some(o) = options(mut c, b"bcCdegqnprtwx", b"qn", ["beep","color","no-color","differences","errexit","chgexit","equexit","interval","precise","no-rerun","no-title","no-wrap","exec"], 1) else { return true }
+    if o.at >= c.words.len() { return usage_error(mut c, 1, b"no command specified") }
+    let interval = option_value(o, 'n', b"2")
+    let .Some(ns) = duration_ns(interval) else {
+        let m = own(b"failed to parse argument: '"); m.push_bytes(interval); m.push_str("': Invalid argument")
+        return problem(mut c, 1, m)
+    }
+    if ns < 100000000 { ns = 100000000 }
+    let cycles = option_value(o, 'q', b"0")
+    let .Some(same_count) = given_u64(cycles) else { return quoted_error(mut c, 1, b"invalid count", cycles) }
+    let .Some(term) = env_get("TERM\0") else { c.err(b"Error opening terminal: unknown.\n"); c.status = 1; return true }
+    let ansi = !same(term, b"dumb")
+    let cmd = own(b"")
+    for i in o.at..c.words.len() { if i != o.at { cmd.push_byte(' ') }; cmd.push_bytes(c.words[i]) }
+    let words: Vec<std.bytes.Bytes> = if o.has('x') { c.words.slice(o.at, c.words.len()) } else { [own(b"/bin/sh"), own(b"-c"), own(cmd)] }
+    let last = own(b"")
+    let first = true
+    let equal: u64 = 0
+    loop {
+        let start = watch_time()
+        let size: [u8; 8] = [0; 8]
+        let _ = Sys.sys_ioctl(1, 0x5413, mut size)
+        let rows = std.bytes.load_u16_le(size, 0).to_u64()
+        let cols = std.bytes.load_u16_le(size, 2).to_u64()
+        if rows == 0 { rows = 24 }
+        if cols == 0 { cols = 80 }
+        let frame = own(b"")
+        let status = watch_once(mut c, words, mut frame, rows * cols * 4)
+        if c.status != 0 { return true }
+        let changed = !first && !same(last, frame)
+        if first || changed { equal = 0 } else { equal += 1 }
+        if ansi { c.out.push_str("\x1b[H\x1b[2J") }
+        let row: u64 = 0
+        if !o.has('t') {
+            c.out.push_str("Every "); c.out.push_u64(ns / 1000000000); c.out.push_byte('.'); c.out.push_u64(ns / 100000000 % 10)
+            c.out.push_str("s: "); c.out.push_bytes(cmd); c.out.push_str("  "); put_clock(mut c.out, local_time(time_now()), true)
+            c.out.push_str("\n\n"); row = 2
+        }
+        let col: u64 = 0
+        let d = frame.view_of()
+        let i: u64 = 0
+        while i < d.len() && row < rows {
+            let b = d[i]
+            i += 1
+            if b == '\n' { c.out.push_byte(b); row += 1; col = 0; continue }
+            if b == 27 && i < d.len() && d[i] == '[' {
+                let begin = i - 1; i += 1
+                while i < d.len() && (is_digit(d[i]) || d[i] == ';') { i += 1 }
+                if i < d.len() {
+                    if d[i] == 'm' && o.has('c') && !o.has('C') { c.out.push_bytes(d[begin..i + 1]) }
+                    i += 1
+                }
+                continue
+            }
+            if b < 32 && b != '\t' { continue }
+            if col >= cols {
+                if o.has('w') { continue }
+                row += 1; col = 0
+                if row >= rows { break }
+            }
+            let mark = ansi && changed && o.has('d') && (i > last.len() || last.view_of()[i - 1] != b)
+            if mark { c.out.push_str("\x1b[7m") }
+            c.out.push_byte(b)
+            if mark { c.out.push_str("\x1b[27m") }
+            if b == '\t' { col = (col / 8 + 1) * 8 } else if b < 128 || b >= 192 { col += 1 }
+        }
+        if status != 0 && o.has('b') { c.out.push_byte(7) }
+        if ansi { c.out.push_str("\x1b[0m") } else { c.out.push_byte('\r') }
+        c.flush()
+        if status != 0 && o.has('e') { c.status = 8; break }
+        if c.lost != 0 || (changed && o.has('g')) || (same_count > 0 && equal >= same_count) { break }
+        last = move frame
+        first = false
+        let wait = ns.to_i64()
+        if o.has('p') { wait -= watch_time() - start }
+        if wait > 0 {
+            let nap = std.os.Timespec { sec: wait / 1000000000, nsec: wait % 1000000000 }
+            let left = std.os.Timespec { sec: 0, nsec: 0 }
+            let _ = Sys.sys_nanosleep(nap, mut left)
+        }
+        continue()
+    }
+    true
+}

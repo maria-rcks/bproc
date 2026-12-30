@@ -1,0 +1,196 @@
+/// The kernel publishes block device attributes in /sys/class/block, sizes in 512-byte sectors.
+namespace bproc
+
+priv fn attr(base: [u8], key: [u8]) -> std.bytes.Bytes needs { Sys } {
+    let path = own(base); path.push_byte('/'); path.push_bytes(key); path.push_byte(0)
+    let v = own(b"")
+    let _ = slurp_line(path, mut v)
+    while v.len() > 0 && v.view_of()[v.len() - 1] <= ' ' { v.truncate(v.len() - 1) }
+    v
+}
+
+priv fn block_names() -> Vec<std.bytes.Bytes> needs { Sys } {
+    let names: Vec<std.bytes.Bytes> = []
+    let fd = Sys.sys_openat(AT_CWD, b"/sys/class/block\0", O_DIR, 0)
+    if fd < 0 { return names }
+    let buf: [u8; 8192] = [0; 8192]
+    loop {
+        let n = Sys.sys_getdents(fd, mut buf)
+        if n <= 0 { break }
+        let i: u64 = 0
+        while i + 19 < n.to_u64() {
+            let len = std.bytes.load_u16_le(buf, i + 16).to_u64()
+            if buf[i + 19] != '.' { names.push(own(buf[i + 19..std.bytes.find_byte(buf, i + 19, i + len, 0)])) }
+            i += len
+        }
+        continue()
+    }
+    let _ = Sys.sys_close(fd)
+    names.sort_by { a, b => a.view_of().cmp(b.view_of()) }
+    names
+}
+
+priv fn disk_size(mut v: std.bytes.Bytes, size: u64, bytes: bool) {
+    if bytes { v.push_u64(size); return }
+    let unit: u64 = 1
+    let power: u64 = 0
+    while size / unit >= 1024 && power < 6 { unit *= 1024; power += 1 }
+    let tenths = (size / unit) * 10 + ((size % unit) * 10 + unit / 2) / unit
+    v.push_u64(tenths / 10)
+    if tenths % 10 != 0 { v.push_byte('.'); v.push_u64(tenths % 10) }
+    let units: [u8] = b"BKMGTPE"
+    v.push_byte(units[power])
+}
+
+struct Block {
+    name: std.bytes.Bytes
+    path: std.bytes.Bytes
+    base: std.bytes.Bytes
+    number: std.bytes.Bytes
+    parent: std.bytes.Bytes
+    size: u64
+}
+
+priv fn block_row(mut t: Table, b: Block, parent: [u8], mounts: Vec<Mounted>, swaps: [u8], paths: bool, depth: u64) needs { Sys } {
+    let row: Vec<std.bytes.Bytes> = []
+    let name = b.name.view_of()
+    let part = b.parent.len() > 0
+    let dm = attr(b.base, b"dm/name")
+    let pretty = if dm.len() > 0 { dm.view_of() } else { name }
+    let path = if dm.len() > 0 { own(b"/dev/mapper/") } else { own(b"/dev/") }
+    path.push_bytes(pretty)
+    let points = own(b"")
+    let kind = own(b"")
+    let i = mounts.len()
+    while i > 0 {
+        i -= 1
+        if same(mounts[i].number, b.number) {
+            if points.len() > 0 { points.push_byte('\n') }
+            points.push_bytes(mounts[i].to)
+            if kind.len() == 0 { kind = own(mounts[i].kind) }
+        }
+    }
+    let swap = own(path); swap.push_byte(' ')
+    if std.bytes.find(swaps, 0, swaps.len(), swap) < swaps.len() { points = own(b"[SWAP]"); kind = own(b"swap") }
+    let disk = own(b.base)
+    if part { disk.push_str("/..") }
+    for key in t.cols {
+        let v = own(b"")
+        if same(key, b"NAME") || same(key, b"PATH") { v = if paths || same(key, b"PATH") { own(path) } else { own(pretty) } }
+        if same(key, b"KNAME") { v = if paths { own(b.path) } else { own(name) } }
+        if same(key, b"PKNAME") { v = own(parent) }
+        if same(key, b"MAJ:MIN") { v = own(b.number) }
+        if same(key, b"SIZE") { disk_size(mut v, b.size, t.bytes) }
+        if same(key, b"RO") { v = attr(b.base, b"ro") }
+        if same(key, b"RO") && v.len() == 0 {
+            let fd = Sys.sys_openat(AT_CWD, c_path(b.path), O_READ | 2048, 0)
+            if fd >= 0 {
+                let data: [u8; 4] = [0; 4]
+                if Sys.sys_ioctl(fd, 0x125e, mut data) == 0 { v.push_u64(std.bytes.load_u32_le(data, 0).to_u64()) }
+                let _ = Sys.sys_close(fd)
+            }
+        }
+        if same(key, b"RM") { v = attr(disk, b"removable") }
+        if same(key, b"ROTA") { v = attr(disk, b"queue/rotational") }
+        if same(key, b"MODEL") && !part { v = attr(disk, b"device/model") }
+        if same(key, b"SERIAL") && !part { v = attr(disk, b"device/serial") }
+        if same(key, b"TYPE") {
+            v.push_str(if part { "part" } else if starts(name, b"loop") { "loop" } else if starts(name, b"sr") { "rom" } else if dm.len() > 0 { "dm" } else { "disk" })
+        }
+        if same(key, b"MOUNTPOINTS") { v = own(points) }
+        if same(key, b"MOUNTPOINT") { v = own(points.view_range(0, std.bytes.find_byte(points, 0, points.len(), '\n'))) }
+        if same(key, b"FSTYPE") || same(key, b"UUID") || same(key, b"LABEL") {
+            let code: i32 = 0
+            let seen = look_at_disk(b.path, mut code)
+            if seen.found.len() > 0 {
+                if same(key, b"UUID") { v = own(seen.found[0].uuid) }
+                else if same(key, b"LABEL") { v = own(seen.found[0].label) }
+                else { v = own(seen.found[0].kind) }
+            } else if same(key, b"FSTYPE") { v = own(kind) }
+        }
+        row.push(move v)
+    }
+    t.rows.push(move row); t.depth.push(depth)
+}
+
+pub fn lsblk(mut c: Ctx) -> bool needs { Sys } {
+    let .Some(o) = options(mut c, b"abdeilnoPprJfI", b"eoI", ["all","bytes","nodeps","exclude","ascii","list","noheadings","output","pairs","paths","raw","json","fs","include"], 1) else { return true }
+    let defaults = if o.has('f') { "NAME,FSTYPE,LABEL,UUID,MOUNTPOINTS" } else { "NAME,MAJ:MIN,RM,SIZE,RO,TYPE,MOUNTPOINTS" }
+    let t = Table.new(o, true, defaults)
+    for col in t.cols {
+        if !includes(b"NAME,KNAME,PKNAME,PATH,MAJ:MIN,RM,SIZE,RO,TYPE,MOUNTPOINTS,MOUNTPOINT,MODEL,SERIAL,ROTA,FSTYPE,UUID,LABEL", col) {
+            let m = own(b"unknown column: "); m.push_bytes(col); return problem(mut c, 1, m)
+        }
+    }
+    let exclude = option_value(o, 'e', b"")
+    let include = option_value(o, 'I', b"")
+    let mounts: Vec<Mounted> = if mounted() is .Some(m) { move m } else { [] }
+    let swaps = own(b"")
+    let _ = slurp(AT_CWD, b"/proc/swaps\0", mut swaps)
+    let blocks: Vec<Block> = []
+    for name in block_names() {
+        let base = own(b"/sys/class/block/"); base.push_bytes(name)
+        let path = own(b"/dev/"); path.push_bytes(name)
+        let .Some(sectors) = all_u64(attr(base, b"size")) else { continue }
+        if !o.has('a') && (sectors == 0 || starts(name, b"ram")) { continue }
+        let number = attr(base, b"dev")
+        let major = number.view_range(0, std.bytes.find_byte(number, 0, number.len(), ':'))
+        if includes(exclude, major) || (include.len() > 0 && !includes(include, major)) { continue }
+        let parent = if attr(base, b"partition").len() > 0 { attr(base, b"../dev") } else { own(b"") }
+        blocks.push(Block { name: own(name), path: move path, base: move base, number: move number, parent: move parent, size: sectors * 512 })
+    }
+    if blocks.len() == 0 { partition_list(mut blocks, exclude, include) }
+    for k in o.at..(if o.at == c.words.len() { o.at + 1 } else { c.words.len() }) {
+        let found = false
+        for b in blocks {
+            if k < c.words.len() {
+                if !same(c.words[k], b.path) { continue }
+            } else if b.parent.len() > 0 { continue }
+            found = true
+            block_row(mut t, b, b"", mounts, swaps, o.has('p'), 0)
+            if !o.has('d') {
+                for child in blocks {
+                    if same(child.parent, b.number) { block_row(mut t, child, b.name, mounts, swaps, o.has('p'), if t.tree { 1 } else { 0 }) }
+                }
+            }
+        }
+        if !found && k < c.words.len() {
+            let m = own(c.words[k]); m.push_str(": not a block device")
+            let _ = problem(mut c, 32, m)
+        }
+    }
+    if c.status == 32 && t.rows.len() > 0 { c.status = 64 }
+    if t.rows.len() > 0 || c.status == 0 { t.print(mut c.out) }
+    true
+}
+
+/// Bernel publishes /proc/partitions and the block ioctls without a sysfs block class.
+priv fn partition_list(mut blocks: Vec<Block>, exclude: [u8], include: [u8]) needs { Sys } {
+    let buf = own(b"")
+    if slurp(AT_CWD, b"/proc/partitions\0", mut buf) != 0 { return }
+    for line in parts(buf, '\n') {
+        let w = fields(line)
+        if w.len() != 4 || all_u64(w[0]) is .None { continue }
+        if includes(exclude, w[0]) || (include.len() > 0 && !includes(include, w[0])) { continue }
+        let .Some(kib) = all_u64(w[2]) else { continue }
+        let name = w[3].view_of()
+        let number = own(w[0]); number.push_byte(':'); number.push_bytes(w[1])
+        let path = own(b"/dev/"); path.push_bytes(name)
+        let size = kib * 1024
+        let fd = Sys.sys_openat(AT_CWD, c_path(path), O_READ | 2048, 0)
+        if fd >= 0 {
+            let data: [u8; 8] = [0; 8]
+            if Sys.sys_ioctl(fd, 0x80081272, mut data) == 0 { size = std.bytes.load_u64_le(data, 0) }
+            let _ = Sys.sys_close(fd)
+        }
+        let parent = own(b"")
+        for disk in blocks {
+            if disk.parent.len() != 0 || !starts(name, disk.name) { continue }
+            let suffix = name[disk.name.len()..]
+            if starts(suffix, b"p") { suffix = suffix[1..] }
+            if all_u64(suffix) is .Some(_) { parent = own(disk.number) }
+        }
+        let base = own(b"/sys/class/block/"); base.push_bytes(name)
+        blocks.push(Block { name: own(name), path: move path, base: move base, number: move number, parent: move parent, size })
+    }
+}

@@ -1,0 +1,176 @@
+/// Render a process hierarchy from one snapshot, including threads from each task directory.
+namespace bproc
+
+struct Tree {
+    rows: Vec<Proc>
+    text: std.bytes.Bytes
+    options: Options
+    ancestors: Vec<u64>
+    unicode: bool
+}
+
+priv fn Tree.index(t: Tree, pid: u64) -> Option<u64> {
+    for i in 0..t.rows.len() { if t.rows[i].pid == pid { return .Some(i) } }
+    .None
+}
+
+priv fn Tree.label(t: Tree, q: Proc) -> std.bytes.Bytes {
+    let v = own(b"")
+    let thread = q.tgid != q.pid
+    if thread { v.push_byte('{') }
+    clean_all(mut v, t.text.view_range(q.comm.0, q.comm.1), true, true)
+    if thread { v.push_byte('}') }
+    let args = t.options.has('a')
+    if t.options.has('p') || t.options.has('g') {
+        v.push_byte(if args { ',' } else { '(' })
+        if t.options.has('p') { v.push_u64(q.pid); if t.options.has('g') { v.push_byte(',') } }
+        if t.options.has('g') { v.push_u64(q.pgrp) }
+        if !args { v.push_byte(')') }
+    }
+    if args && !thread {
+        let d = t.text.view_range(q.args.0, q.args.1)
+        let at = std.bytes.find_byte(d, 0, d.len(), 0)
+        let end = d.len()
+        if end > 0 && d[end - 1] == 0 { end -= 1 }
+        if at + 1 < end { v.push_byte(' '); let _ = put_words(mut v, d[at + 1..end], true, true, 131072) }
+    }
+    v
+}
+
+priv fn Tree.draw(t: Tree, mut out: std.bytes.Bytes, i: u64, prefix: [u8], depth: u64) {
+    let q = t.rows[i]
+    let label = t.label(q)
+    out.push_bytes(label)
+    if depth >= 256 { out.push_byte('\n'); return }
+    let kids: Vec<u64> = []
+    for k in 0..t.rows.len() {
+        if t.rows[k].ppid != q.pid || k == i { continue }
+        if t.ancestors.len() > 0 && q.pid != t.ancestors[0] && t.ancestors.contains(q.pid) && !t.ancestors.contains(t.rows[k].pid) { continue }
+        kids.push(k)
+    }
+    if kids.len() == 0 { out.push_byte('\n'); return }
+    if t.options.has('n') { kids.sort_by { a, b => t.rows[a].pid.cmp(t.rows[b].pid) } }
+    else { kids.sort_by { a, b => t.label(t.rows[a]).view_of().cmp(t.label(t.rows[b]).view_of()) } }
+    let args = t.options.has('a')
+    let pad = own(prefix)
+    if args { out.push_byte('\n'); pad.push_str("  ") } else { put_blanks(mut pad, label.len()) }
+    let j: u64 = 0
+    while j < kids.len() {
+        let start = j
+        let child = kids[j]
+        j += 1
+        if !t.options.has('c') && !t.options.has('p') && !t.options.has('g') && !args {
+            let leaf = true
+            for r in t.rows { if r.ppid == t.rows[child].pid { leaf = false; break } }
+            while leaf && j < kids.len() && same(t.label(t.rows[child]), t.label(t.rows[kids[j]])) {
+                for r in t.rows { if r.ppid == t.rows[kids[j]].pid { leaf = false; break } }
+                if leaf { j += 1 }
+            }
+        }
+        let more = j < kids.len()
+        if start != 0 || args { out.push_bytes(pad) }
+        let next = own(pad)
+        if !args {
+            out.push_str(if start > 0 { " " } else if t.unicode { "─" } else { "-" })
+            next.push_byte(' ')
+        }
+        if t.unicode {
+            out.push_str(if start == 0 && !args { if more { "┬─" } else { "──" } } else if more { "├─" } else { "└─" })
+        } else {
+            out.push_str(if start == 0 && !args { if more { "+-" } else { "--" } } else if more { "|-" } else { "`-" })
+        }
+        if more { next.push_str(if t.unicode { "│ " } else { "| " }) } else { next.push_str("  ") }
+        if j > start + 1 {
+            out.push_u64(j - start); out.push_str("*["); out.push_bytes(t.label(t.rows[child])); out.push_str("]\n")
+        } else { t.draw(mut out, child, next, depth + 1) }
+    }
+}
+
+pub fn pstree(mut c: Ctx) -> bool needs { Sys } {
+    let .Some(o) = options(mut c, b"aAcglnpstTU", b"", ["arguments","ascii","compact-not","show-pgids","long","numeric-sort","show-pids","show-parents","thread-names","hide-threads","unicode"], 1) else { return true }
+    let pid: u64 = 1
+    let user: Option<u32> = .None
+    if o.at < c.words.len() {
+        if all_u64(c.words[o.at]) is .Some(n) { pid = n }
+        else {
+            let users = Names.new(false)
+            user = users.number(c.words[o.at])
+            if user is .None { let msg = own(b"No such user name: "); msg.push_bytes(c.words[o.at]); msg.push_byte('\n'); c.err(msg); c.status = 1; return true }
+        }
+    }
+    let dir = ProcDir.open()
+    let unicode = o.has('U') || (!o.has('A') && utf8_locale() == .Some(true))
+    let t = Tree { rows: [], text: own(b""), options: move o, ancestors: [], unicode }
+    let need: u32 = NEED_STAT | (if t.options.has('a') { NEED_ARGS } else { 0 }) | (if user is .Some(_) { NEED_OWNER } else { 0 })
+    for id in dir.pids() {
+        let q = no_proc()
+        if !dir.load(id, 0, need, mut t.text, mut q) { continue }
+        t.rows.push(q)
+        if t.options.has('T') || q.threads < 2 { continue }
+        dir.at(id, b"/task\0")
+        let fd = Sys.sys_openat(dir.fd, dir.path, O_DIR, 0)
+        if fd < 0 { continue }
+        let tids: Vec<u64> = []
+        numbers_in(fd, mut dir.buf, mut tids)
+        let _ = Sys.sys_close(fd)
+        for tid in tids {
+            if tid == id { continue }
+            let r = q
+            r.pid = tid; r.ppid = id
+            if t.options.has('t') && dir.read(id, tid, b"/comm\0") == 0 && dir.buf.len() > 0 {
+                let start = t.text.len()
+                t.text.push_bytes(dir.buf.view_range(0, dir.buf.len() - 1)); r.comm = (start, t.text.len())
+            }
+            t.rows.push(r)
+        }
+    }
+    if user is .Some(uid) {
+        for i in 0..t.rows.len() {
+            let r = t.rows[i]
+            if r.euid != uid { continue }
+            if t.index(r.ppid) is .Some(k) && t.rows[k].euid == uid { continue }
+            t.draw(mut c.out, i, b"", 0)
+        }
+        return true
+    }
+    let .Some(root) = t.index(pid) else {
+        if t.options.has('s') { c.err("Process $pid not found.\n"); c.status = 1 }
+        return true
+    }
+    if t.options.has('s') {
+        while t.index(t.rows[root].ppid) is .Some(k) {
+            if t.ancestors.contains(t.rows[k].pid) { break }
+            t.ancestors.push(t.rows[root].pid); root = k
+        }
+        if t.ancestors.len() > 0 { t.ancestors.push(t.rows[root].pid) }
+    }
+    t.draw(mut c.out, root, b"", 0)
+    if !t.options.has('l') {
+        let size: [u8; 8] = [0; 8]
+        let _ = Sys.sys_ioctl(1, 0x5413, mut size)
+        let width = std.bytes.load_u16_le(size, 2).to_u64()
+        if width == 0 && env_get("COLUMNS\0") is .Some(v) { width = given_u64(v) ?? 0 }
+        if width == 0 { width = 132 }
+        let full = std.mem.take(mut c.out)
+        let d = full.view_of()
+        let at: u64 = 0
+        while at < d.len() {
+            let end = std.bytes.find_byte(d, at, d.len(), '\n')
+            let i = at
+            let cells: u64 = 0
+            let cut = at
+            while i < end && cells <= width {
+                let u: u32 = 0
+                let n = char_at(d, i, mut u)
+                if cells < width { cut = i }
+                i += if n == 0 { 1 } else { n }
+                cells += if n == 0 { 1 } else { cells_of(u).to_u64() }
+            }
+            if cells > width { c.out.push_bytes(d[at..cut]); c.out.push_byte('+') }
+            else { c.out.push_bytes(d[at..end]) }
+            c.out.push_byte('\n')
+            at = end + 1
+        }
+    }
+    true
+}

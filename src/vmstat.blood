@@ -1,0 +1,127 @@
+/// vmstat reports counters since boot first, then changes between successive samples.
+namespace bproc
+
+@derive(Copy)
+struct Sample { cpu: [u64; 10], mem: [u64; 10], events: [u64; 8], running: u64, blocked: u64 }
+
+priv fn number(d: [u8], key: [u8]) -> u64 {
+    if value_of(d, key) is .Some(n) { n } else { 0 }
+}
+
+priv fn sample(mut s: Sample) -> bool needs { Sys } {
+    let b = own(b"")
+    if slurp(AT_CWD, b"/proc/stat\0", mut b) != 0 { return false }
+    let first = fields(b.view_range(0, std.bytes.find_byte(b, 0, b.len(), '\n')))
+    for i in 0..10 { if i + 1 < first.len() && all_u64(first[i + 1]) is .Some(n) { s.cpu[i] = n } }
+    s.running = number(b, b"procs_running ")
+    if s.running > 0 { s.running -= 1 }
+    s.blocked = number(b, b"procs_blocked ")
+    s.events[4] = number(b, b"intr ")
+    s.events[5] = number(b, b"ctxt ")
+    s.events[6] = number(b, b"btime ")
+    s.events[7] = number(b, b"processes ")
+    if slurp(AT_CWD, b"/proc/vmstat\0", mut b) != 0 { return false }
+    s.events[0] = number(b, b"pgpgin "); s.events[1] = number(b, b"pgpgout ")
+    s.events[2] = number(b, b"pswpin "); s.events[3] = number(b, b"pswpout ")
+    if slurp(AT_CWD, b"/proc/meminfo\0", mut b) != 0 { return false }
+    let keys = ["MemTotal:", "MemAvailable:", "Active:", "Inactive:", "MemFree:", "Buffers:", "Cached:", "SwapTotal:", "SwapFree:"]
+    for i in 0..keys.len() { s.mem[i] = number(b, keys[i]) }
+    s.mem[6] += number(b, b"SReclaimable:")
+    s.mem[1] = delta(s.mem[0], s.mem[1])
+    s.mem[9] = s.mem[8]; s.mem[8] = delta(s.mem[7], s.mem[9])
+    true
+}
+
+priv fn delta(now: u64, old: u64) -> u64 { if now >= old { now - old } else { 0 } }
+
+priv fn summary(mut out: std.bytes.Bytes, s: Sample, unit: u64, letter: u8) {
+    let mem = ["total memory","used memory","active memory","inactive memory","free memory","buffer memory","swap cache","total swap","used swap","free swap"]
+    let cpu = ["non-nice user","nice user","system","idle","IO-wait","IRQ","softirq","stolen","non-nice guest","nice guest"]
+    let event = ["K paged in","K paged out","pages swapped in","pages swapped out","interrupts","CPU context switches","boot time","forks"]
+    for i in 0..10 {
+        put_right(mut out, s.mem[i] * 1024 / unit, 13); out.push_byte(' '); out.push_byte(letter); out.push_byte(' '); out.push_str(mem[i]); out.push_byte('\n')
+    }
+    for i in 0..10 { put_right(mut out, s.cpu[i], 13); out.push_byte(' '); out.push_str(cpu[i]); out.push_str(" cpu ticks\n") }
+    for i in 0..8 { put_right(mut out, s.events[i], 13); out.push_byte(' '); out.push_str(event[i]); out.push_byte('\n') }
+}
+
+priv fn vm_header(mut out: std.bytes.Bytes, wide: bool, active: bool, stamp: bool) {
+    out.push_str(if wide { "--procs-- -----------------------memory---------------------- ---swap-- -----io---- -system-- ----------cpu----------" } else { "procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------" })
+    if stamp { out.push_str(" -----timestamp-----") }
+    out.push_str(if wide { "\n   r    b         swpd         free" } else { "\n r  b   swpd   free" })
+    if wide { out.push_str(if active { "        inact       active" } else { "         buff        cache" }) }
+    else { out.push_str(if active { "  inact active" } else { "   buff  cache" }) }
+    out.push_str("   si   so    bi    bo   in   cs")
+    out.push_str(if wide { "  us  sy  id  wa  st  gu" } else { " us sy id wa st gu" })
+    if stamp { out.push_str("                 UTC") }
+    out.push_byte('\n')
+}
+
+pub fn vmstat(mut c: Ctx) -> bool needs { Sys } {
+    let .Some(o) = options(mut c, b"afnsSwty", b"S", ["active","forks","one-header","stats","unit","wide","timestamp","no-first"], 1) else { return true }
+    let scale = option_value(o, 'S', b"K")
+    if scale.len() != 1 || !includes(b"k,K,m,M", scale) { return problem(mut c, 1, b"-S requires k, K, m or M (default is KiB)") }
+    let letter = scale.view_of()[0]
+    let unit: u64 = match letter { 'k' => 1000, 'm' => 1000000, 'M' => 1048576, _ => 1024 }
+    let delay: u64 = 1
+    let count: u64 = 1
+    for i in o.at..c.words.len() {
+        let arg = own(c.words[i])
+        let .Some(n) = given_u64(arg) else { return quoted_error(mut c, 1, b"failed to parse argument", arg) }
+        if i == o.at {
+            if n == 0 { return problem(mut c, 1, b"delay must be positive integer") }
+            delay = n; count = 0
+        } else { count = n }
+    }
+    let s = Sample { cpu: [0; 10], mem: [0; 10], events: [0; 8], running: 0, blocked: 0 }
+    let old = s
+    let wide = o.has('w')
+    let active = o.has('a')
+    let stamp = o.has('t')
+    let first = true
+    let lines: u64 = 0
+    loop {
+        if !sample(mut s) { return problem(mut c, 1, b"cannot read virtual memory statistics") }
+        if o.has('f') { put_right(mut c.out, s.events[7], 13); c.out.push_str(" forks\n"); return true }
+        if o.has('s') { summary(mut c.out, s, unit, letter); return true }
+        if !first || !o.has('y') {
+            if lines == 0 || (!o.has('n') && lines % 22 == 0) { vm_header(mut c.out, wide, active, stamp) }
+            let secs = if first { uptime_now().to_u64() } else { delay }
+            if secs == 0 { secs = 1 }
+            put_right(mut c.out, s.running, if wide { 4 } else { 2 }); c.out.push_byte(' ')
+            put_right(mut c.out, s.blocked, if wide { 4 } else { 2 })
+            for i in [8u64,4u64,if active { 3u64 } else { 5u64 },if active { 2u64 } else { 6u64 }] {
+                c.out.push_byte(' '); put_right(mut c.out, s.mem[i] * 1024 / unit, if wide { 12 } else { 6 })
+            }
+            let ticks: [u64; 10] = [0; 10]
+            let total: u64 = 0
+            for i in 0..10 { ticks[i] = delta(s.cpu[i], old.cpu[i]); if i < 8 { total += ticks[i] } }
+            if total == 0 { total = 1 }
+            for i in [2u64,3u64,0u64,1u64,4u64,5u64] {
+                let n = delta(s.events[i], old.events[i])
+                if i == 2 || i == 3 { n = n * 4096 / unit }
+                // The first cs value on procps 4.0.4 is per aggregate CPU tick.
+                let divisor = if first && i == 5 { total } else { secs }
+                c.out.push_byte(' '); put_right(mut c.out, n / divisor, if i < 2 { 5 } else { 4 })
+            }
+            let guest = ticks[8] + ticks[9]
+            for v in [delta(ticks[0] + ticks[1], guest), ticks[2] + ticks[5] + ticks[6], ticks[3], ticks[4], ticks[7], guest] {
+                c.out.push_byte(' '); put_right(mut c.out, (v * 100 + total / 2) / total, if wide { 3 } else { 2 })
+            }
+            if stamp {
+                let tm = local_time(time_now())
+                c.out.push_byte(' '); c.out.push_i64(tm.f[5].to_i64() + 1900); c.out.push_byte('-')
+                put_zeros(mut c.out, tm.f[4].to_u64() + 1, 2); c.out.push_byte('-'); put_zeros(mut c.out, tm.f[3].to_u64(), 2)
+                c.out.push_byte(' '); put_clock(mut c.out, tm, true)
+            }
+            c.out.push_byte('\n'); c.flush()
+            lines += 1
+            if lines == count || c.lost != 0 { break }
+        }
+        first = false; old = s
+        let left = std.os.Timespec { sec: 0, nsec: 0 }
+        let _ = Sys.sys_nanosleep(std.os.Timespec { sec: delay.to_i64(), nsec: 0 }, mut left)
+        continue()
+    }
+    true
+}

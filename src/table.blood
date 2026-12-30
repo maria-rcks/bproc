@@ -1,0 +1,176 @@
+/// Tabular output shared by the mount and block-device lists.
+namespace bproc
+
+pub struct Table {
+    cols: Vec<std.bytes.Bytes>
+    rows: Vec<Vec<std.bytes.Bytes>>
+    depth: Vec<u64>
+    raw: bool
+    pairs: bool
+    json: bool
+    tree: bool
+    headings: bool
+    bytes: bool
+    disks: bool
+    ascii: bool
+}
+
+pub fn option_value(o: Options, letter: u8, fallback: [u8]) -> std.bytes.Bytes {
+    let k = o.flags.len()
+    while k > 0 { k -= 1; if o.flags.view_of()[k] == letter { return own(o.values[k]) } }
+    own(fallback)
+}
+
+pub fn parts(d: [u8], separator: u8) -> Vec<std.bytes.Bytes> {
+    let all: Vec<std.bytes.Bytes> = []
+    let at: u64 = 0
+    while at <= d.len() {
+        let end = std.bytes.find_byte(d, at, d.len(), separator)
+        all.push(own(d[at..end]))
+        at = end + 1
+    }
+    all
+}
+
+pub fn includes(list: [u8], key: [u8]) -> bool {
+    for item in parts(list, ',') { if same(item, key) { return true } }
+    false
+}
+
+pub fn Table.new(o: Options, disks: bool, defaults: [u8]) -> Table {
+    let names = option_value(o, 'o', defaults)
+    let cols: Vec<std.bytes.Bytes> = []
+    for name in parts(names, ',') {
+        let col = own(b"")
+        for b in name.view_of() { col.push_byte(if b >= 'a' && b <= 'z' { b - 32 } else { b }) }
+        cols.push(move col)
+    }
+    Table { cols: move cols, rows: [], depth: [], raw: o.has('r'), pairs: o.has('P'), json: o.has('J'),
+        tree: !o.has('l') && !o.has('r') && !o.has('P') && (!disks || includes(names, b"NAME") || includes(names, b"name")),
+        headings: !o.has('n'), bytes: o.has('b'), disks, ascii: if disks { o.has('i') } else { o.has('a') } }
+}
+
+priv fn quote_cell(mut out: std.bytes.Bytes, s: [u8], json: bool, raw: bool) {
+    if !raw { out.push_byte('"') }
+    for b in s {
+        if json && (b == '"' || b == 92) { out.push_byte(92); out.push_byte(b) }
+        else if b < 32 || (!json && (b == '"' || b == 92 || (raw && b == ' '))) {
+            out.push_str(if json { "\\u00" } else { "\\x" }); put_hex(mut out, b.to_u64(), 2)
+        } else { out.push_byte(b) }
+    }
+    if !raw { out.push_byte('"') }
+}
+
+priv fn Table.json_rows(t: Table, mut out: std.bytes.Bytes, mut i: u64, level: u64) {
+    let indent = 6 + level * 6
+    put_blanks(mut out, indent)
+    while i < t.rows.len() && t.depth[i] == level {
+        out.push_str("{\n")
+        for j in 0..t.cols.len() {
+            let key = t.cols[j].view_of()
+            let val = t.rows[i][j].view_of()
+            put_blanks(mut out, indent + 3)
+            out.push_byte('"')
+            for b in key { out.push_byte(if b >= 'A' && b <= 'Z' { b + 32 } else { b }) }
+            out.push_str("\": ")
+            if same(key, b"MOUNTPOINTS") {
+                out.push_byte('[')
+                if val.len() > 0 {
+                    out.push_byte('\n'); put_blanks(mut out, indent + 7)
+                    let first = true
+                    for s in parts(val, '\n') {
+                        if !first { out.push_str(", ") }
+                        quote_cell(mut out, s, true, false); first = false
+                    }
+                    out.push_byte('\n'); put_blanks(mut out, indent + 3)
+                }
+                out.push_byte(']')
+            } else if val.len() == 0 { out.push_str("null") }
+            else if t.disks && includes(b"RO,RM,ROTA,HOTPLUG", key) { out.push_str(if same(val, b"1") { "true" } else { "false" }) }
+            else if (t.bytes && same(key, b"SIZE")) || includes(b"ID,PARENT", key) { out.push_bytes(val) }
+            else { quote_cell(mut out, val, true, false) }
+            if j + 1 != t.cols.len() { out.push_byte(',') }
+            out.push_byte('\n')
+        }
+        i += 1
+        if i < t.rows.len() && t.depth[i] > level {
+            out.truncate(out.len() - 1); out.push_str(",\n"); put_blanks(mut out, indent + 3)
+            out.push_str("\"children\": [\n")
+            t.json_rows(mut out, mut i, level + 1)
+            put_blanks(mut out, indent + 3); out.push_str("]\n")
+        }
+        put_blanks(mut out, indent); out.push_byte('}')
+        if i < t.rows.len() && t.depth[i] == level { out.push_byte(',') } else { out.push_byte('\n') }
+    }
+}
+
+priv fn Table.branch(t: Table, mut out: std.bytes.Bytes, i: u64) {
+    for depth in 1..t.depth[i] + 1 {
+        let k = i + 1
+        while k < t.depth.len() && t.depth[k] > depth { k += 1 }
+        let more = k < t.depth.len() && t.depth[k] == depth
+        if depth == t.depth[i] {
+            if t.ascii { out.push_str(if more { "|-" } else { "`-" }) }
+            else { out.push_str(if more { "├─" } else { "└─" }) }
+        } else if more { out.push_str(if t.ascii { "| " } else { "│ " }) }
+        else { out.push_str("  ") }
+    }
+}
+
+pub fn Table.print(t: Table, mut out: std.bytes.Bytes) {
+    if t.json {
+        out.push_str(if t.disks { "{\n   \"blockdevices\": [\n" } else { "{\n   \"filesystems\": [\n" })
+        let at: u64 = 0
+        if t.rows.len() > 0 { t.json_rows(mut out, mut at, 0) }
+        out.push_str("   ]\n}\n")
+        return
+    }
+    let widths: Vec<u64> = []
+    let branch = if t.disks { "NAME" } else { "TARGET" }
+    for j in 0..t.cols.len() {
+        let width: u64 = if t.headings { t.cols[j].len() } else { 0 }
+        if same(t.cols[j], b"MAJ:MIN") { width = 7 }
+        for i in 0..t.rows.len() {
+            let cell = t.rows[i][j].view_of()
+            let n = std.bytes.find_byte(cell, 0, cell.len(), '\n') + (if same(t.cols[j], branch) { t.depth[i] * 2 } else { 0 })
+            if width < n { width = n }
+        }
+        widths.push(width)
+    }
+    for k in 0..t.rows.len() + 1 {
+        if k == 0 && (!t.headings || t.pairs) { continue }
+        let extra = own(b"")
+        let offset: u64 = 0
+        let pos: u64 = 0
+        for j in 0..t.cols.len() {
+            let key = t.cols[j].view_of()
+            let v = if k == 0 { key } else { t.rows[k - 1][j].view_of() }
+            if j > 0 { out.push_byte(' '); pos += 1 }
+            if t.raw || t.pairs {
+                if t.pairs { out.push_bytes(key); out.push_byte('=') }
+                quote_cell(mut out, v, false, t.raw)
+                continue
+            }
+            if k > 0 && same(key, b"MAJ:MIN") {
+                let colon = std.bytes.find_byte(v, 0, v.len(), ':')
+                if colon < 3 { put_blanks(mut out, 3 - colon) }
+                out.push_bytes(v)
+                if v.len() - colon < 4 { put_blanks(mut out, 4 - (v.len() - colon)) }
+                pos += widths[j]
+                continue
+            }
+            let end = std.bytes.find_byte(v, 0, v.len(), '\n')
+            if end < v.len() { extra = own(v[end + 1..]); offset = pos }
+            let tree = k > 0 && same(key, branch)
+            let n = end + (if tree { t.depth[k - 1] * 2 } else { 0 })
+            let right = t.disks && includes(b"SIZE,RM,RO,ROTA,HOTPLUG", key)
+            if right { put_blanks(mut out, widths[j] - n) }
+            if tree { t.branch(mut out, k - 1) }
+            out.push_bytes(v[0..end])
+            if !right && j + 1 < t.cols.len() { put_blanks(mut out, widths[j] - n) }
+            pos += widths[j]
+        }
+        out.push_byte('\n')
+        if extra.len() > 0 { for s in parts(extra, '\n') { put_blanks(mut out, offset); out.push_bytes(s); out.push_byte('\n') } }
+    }
+}

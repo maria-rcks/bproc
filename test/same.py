@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Runs each form through the original and through bproc, and compares output, errors and exit code.
 
+usage: same.py BPROC --controls   on Linux without root, with the system tools installed
 usage: same.py BPROC FORMS [-v] [-k TEXT] [-s N/M] [-u USER]
                     as root in the throwaway container that runs zoo.py
 
@@ -167,11 +168,14 @@ def compare(real, link, words, env, made):
 def controls(ours):
     """Compare commands without root. Only change a private child's priority and affinity."""
     import fcntl, subprocess
-    env = dict(os.environ, LC_ALL="C", BPROC_NATIVE_ONLY="1", BPROC_WHY="1")
+    env = dict(os.environ, LC_ALL="C", PATH="/usr/bin:/bin", BPROC_NATIVE_ONLY="1", BPROC_WHY="1")
     count = 0
     cpu = min(os.sched_getaffinity(0))
-    with tempfile.TemporaryDirectory() as d, open(d + "/lock", "w") as lock, \
-            subprocess.Popen(["sleep", "90"], start_new_session=True) as child:
+    with tempfile.TemporaryDirectory() as d, open(d + "/lock", "w") as lock:
+        # Other users' short-lived sleep processes must not change the result between reads.
+        name = "bp-" + os.path.basename(d)
+        os.symlink("/usr/bin/sleep", d + "/" + name)
+        child = subprocess.Popen([d + "/" + name, "300"], start_new_session=True, env=env)
         try:
             pid = child.pid
             os.sched_setaffinity(pid, {cpu})
@@ -181,6 +185,7 @@ def controls(ours):
                 f"taskset -p {1 << cpu:x} {pid}", f"taskset -c {cpu}-{cpu}:2 sh -c 'grep Cpus_allowed_list /proc/self/status'",
                 f"taskset 0x{1 << cpu:x} sh -c 'exit 23'", "taskset -c bad true", "taskset -p nope",
                 "taskset -p 99999999", "taskset -p 0", "taskset 0xyz true",
+                f"taskset -c 0{cpu} true", "flock -w -1 888", "flock -E -1 888",
                 "flock", "flock bad", "flock 99999", "flock -w bad 3", "flock -E 256 3",
                 f"flock -x {d} true", f"flock -s {lock.name} -c 'exit 42'", f"flock -o {lock.name} false",
                 f"flock -F {lock.name} sh -c 'exit 32'", f"flock {lock.name} does-not-exist-bproc",
@@ -191,9 +196,19 @@ def controls(ours):
                 "renice 15 -u bproc-does-not-exist", "renice xyz -p 99999999", "renice 15 -p abc",
                 "ionice", f"ionice -p {pid}", f"ionice -P {pid}", f"ionice -u {os.getuid()}",
                 "ionice -c idle ionice", "ionice -c2 -n3 ionice", "ionice -p 99999999", "ionice -p nope",
+                f"pstree {pid}", f"pstree -p {pid}", f"pstree -ap {pid}", f"pstree -pg {pid}",
+                f"pstree -sp {pid}", "pstree -s 99999999", "pstree 99999999",
+                "ps -C sleep -o", "ps -C sleep -o INVALID", "ps -C sleep --sort BAD",
+                "ps -C sleep --ppid foo", "ps -C sleep --ppid 0", "ps -C '' -o pid",
+                "vmstat bad", "vmstat 0", "vmstat -S X", "watch -n bad true",
+                "findmnt -rn -o TARGET,SOURCE,FSTYPE", "findmnt -n -o FSTYPE -T /proc/self/status",
+                "findmnt -J -T /tmp -o TARGET,SOURCE,FSTYPE", "findmnt -o BAD",
+                "lsblk -rno NAME,MAJ:MIN,TYPE", "lsblk -dn -o NAME,SIZE,TYPE", "lsblk -o BAD",
+                f"fuser {lock.name}", f"fuser -s {lock.name}", f"fuser -u {lock.name}",
             ]
-            for select in ("-C nosuch-bproc", "-C sleep", "-C nosuch-bproc -C sleep", f"-C nosuch-bproc --ppid {pid}"):
-                for fmt in ("pid=", "pid,ppid,comm --sort=-pid", "pid=,args= --sort pid"):
+            for select in ("-C nosuch-bproc", f"-C {name}", f"-C nosuch-bproc -C {name}", f"-C {name} --ppid {pid}"):
+                for fmt in ("pid=", "pid,ppid,comm --sort=-pid", "pid=,args= --sort pid",
+                            "pid= --sort size", "pid= --sort fgid"):
                     forms.append(f"ps {select} -o {fmt}")
             for form in forms:
                 args = shlex.split(form)
@@ -223,8 +238,46 @@ def controls(ours):
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     fcntl.flock(lock, fcntl.LOCK_UN)
             count += 12
+            for prefix in ([], [ours]):
+                with open(d + "/private", "w") as target:
+                    holder = subprocess.Popen(["sleep", "60"], stdout=target, env=env)
+                try:
+                    r = subprocess.run(prefix + ["fuser", "-k", "-TERM", target.name],
+                                       capture_output=True, env=env, timeout=10)
+                    assert r.returncode == 0 and r.stdout.split() == [str(holder.pid).encode()], r
+                    assert holder.wait(timeout=3) == -15
+                finally:
+                    holder.terminate()
+                    holder.wait()
+            count += 1
+            # Screen control sequences differ. Compare the command's effects and the exit cause.
+            for flags, command, runs, code in [
+                (["-q", "1"], "echo stable", 2, 0),
+                (["-g"], "wc -l < runs", 2, 0),
+                (["-e"], "exit 5", 1, 8),
+            ]:
+                for prefix in ([], [ours]):
+                    with open(d + "/runs", "w"):
+                        pass
+                    r = subprocess.run(prefix + ["watch", "-t", "-n", ".1"] + flags +
+                                       ["echo x >> runs; " + command], cwd=d, capture_output=True,
+                                       stdin=subprocess.DEVNULL, env=dict(env, TERM="dumb"), timeout=8)
+                    with open(d + "/runs") as log:
+                        assert (r.returncode, r.stderr, log.readlines()) == (code, b"", ["x\n"] * runs), r
+                count += 1
+            # Live counters change between reads. Compare headers and require all 18 sample fields.
+            for flags in ([], ["-a"], ["-w"], ["-S", "M"], ["-y", "1", "1"]):
+                a, b = [subprocess.run(prefix + ["vmstat"] + flags, capture_output=True, env=env,
+                                      timeout=8) for prefix in ([], [ours])]
+                assert a.returncode == b.returncode == 0 and a.stderr == b.stderr == b""
+                assert a.stdout.splitlines()[:2] == b.stdout.splitlines()[:2]
+                for result in (a, b):
+                    values = list(map(int, result.stdout.splitlines()[2].split()))
+                    assert len(values) == 18 and 96 <= sum(values[-6:]) <= 104, result
+                count += 1
         finally:
             child.terminate()
+            child.wait()
     print(count, "control comparisons passed")
 
 if __name__ == "__main__": sys.exit(main())

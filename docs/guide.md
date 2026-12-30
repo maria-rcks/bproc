@@ -1,6 +1,19 @@
 # bproc in detail
 
-The Linux tools that look at processes, sockets, memory and mounts, written in [Blood](https://blood-lang.org) as one small static program. It answers to `ps`, `ss`, `lsof`, `free`, `kill`, `pgrep`, `pkill`, `uptime`, `top`, `mount` and `umount` with the same output, errors and exit codes as Debian 13's own, and hands every form it doesn't know to them.
+Linux process, scheduling, network and storage tools written in [Blood](https://blood-lang.org) as one static program.
+
+## Running without system copies
+
+The following commands handle their own options and errors. They work with `BPROC_NATIVE_ONLY=1` and ignore `BLOOD_TOOLS_OFF`.
+
+- `taskset -pc PID` reads affinity. Supply a list before the PID to change it, use `-a` for all threads, or omit `-c` for hexadecimal masks.
+- `flock -w 2 -E 75 /path/to/lock COMMAND` waits up to two seconds. Children inherit the lock unless you use `-o`. A descriptor number alone locks the caller's open file description until unlock or last close.
+- `setsid -fw COMMAND` starts a separate session and waits. `renice` and `ionice` work on processes, process groups and users. The kernel must implement `ioprio_get` and `ioprio_set` for I/O priorities.
+- `ps -C NAME -o pid,comm --sort pid` accepts repeated names and `--ppid`. `pstree -sp PID` includes ancestors. `fuser` looks up files and TCP or UDP ports and uses pidfds for signals.
+- `findmnt -T PATH` reads mountinfo. `lsblk` uses sysfs or the kernel partition list. Both accept `-o` for columns, `-r` for raw output and `-J` for JSON.
+- `netstat -lntup` lists listening sockets and owners. `netstat -rn` reads the IPv4 routing table. `vmstat 1 5` prints five samples. `watch -n 1 COMMAND` repeats a shell command, or use `-x` for direct execution.
+
+These implementations cover common forms. They do not implement every option of the Debian tools. Run `uv run --no-project test/same.py ./bproc --controls` on Linux to compare with the installed commands without root.
 
 ## Benchmarks
 
@@ -14,7 +27,7 @@ The [December 26 results](numbers.md) cover 34 workloads for `c7cdd31`. BusyBox 
 ln -s "$PWD/bproc" ~/bin/ps       # or start it through a link with the tool's name
 ```
 
-It runs on Linux x86-64. The originals stay installed: bproc looks for them in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, then in `/usr/local`, the folders of NixOS and `PATH`. Where there is none, an unknown form ends with a message and status 127. Keep them in place, too: a script put there that starts bproc in a roundabout way would go round for ever on a form that bproc hands over. `BPROC_WHY=1` says why a call was handed over, and `BLOOD_TOOLS_OFF=1` hands over everything.
+It runs on Linux x86-64. For commands that still allow handoff, bproc looks in `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, then in `/usr/local`, the folders of NixOS and `PATH`. Where there is no copy, an unsupported form ends with a message and status 127. `BPROC_WHY=1` says why a call was handed over. `BLOOD_TOOLS_OFF=1` forces handoff for these commands.
 
 For native-only measurements, set `BPROC_NATIVE_ONLY=1` in the environment of the timer so every timed child inherits it. Run the tool directly. On any attempted handover, including an unsupported CPU or an early allocation failure, bproc exits with status 125 before searching for the original. This also takes precedence over `BLOOD_TOOLS_OFF=1`. Other values and an unset variable leave handover enabled.
 
@@ -32,7 +45,7 @@ Check the child status in every timer result, even when the timer itself succeed
 - `top -b -n 1` for one snapshot in a terminal or a log. Add `-p PID` for one process or `-c -w 160` for longer command lines. Interactive `top` stays with the original.
 - `mount` and `umount` for file systems, bind mounts and remounts. On a machine with nothing else on it also from fstab, by label, and for ext and FAT disks without `-t`; there it refuses every disk or line that it isn't sure of
 
-Everything else becomes the original before anything is printed or changed. `pkill`, `kill`, `mount` and `umount` can't be taken back, so whatever might do more here than the original would goes there too. [docs/coverage.md](coverage.md) has the details.
+For these older commands, handoff happens before anything is printed or changed. [docs/coverage.md](coverage.md) has the details.
 
 ## Tests
 

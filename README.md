@@ -3,7 +3,9 @@
   <img src="logo/wordmark-light.svg" alt="bproc" height="56">
 </picture>
 
-`ps`, `ss`, `lsof`, `free`, `kill`, `pgrep`, `pkill`, `uptime`, `top`, `mount` and `umount` for Linux, written in [Blood](https://blood-lang.org) as one small program. The same output as Debian 13's own; forms it doesn't know go to them.
+Linux process, scheduling, network and storage tools written in [Blood](https://blood-lang.org) as one static program. Run `bproc NAME` or link the binary under any of its 23 names.
+
+`taskset`, `flock`, `renice`, `setsid`, `ionice`, `fuser`, `findmnt`, `lsblk`, `netstat`, `pstree`, `vmstat`, `watch` and command-name selections with `ps -C` run without a system copy.
 
 ## Benchmarks for `c7cdd31`
 
@@ -21,7 +23,7 @@ Fastest in 26 of 34 tests, tied in 6, behind in 2. BusyBox led on `ps aux` with 
 ln -s "$PWD/bproc" ~/bin/ps       # start it through a link with the tool's name
 ```
 
-Leave the originals installed.
+Other forms of `ps` and some calls to `ss`, `lsof`, `free`, `kill`, `pgrep`, `pkill`, `uptime`, `top`, `mount` and `umount` can still hand off to a system copy.
 
 [In detail](docs/guide.md)
 

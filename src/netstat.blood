@@ -1,0 +1,168 @@
+/// /proc/net prints addresses one native-endian 32-bit word at a time.
+namespace bproc
+
+pub fn fields(d: [u8]) -> Vec<std.bytes.Bytes> {
+    let row: Vec<std.bytes.Bytes> = []
+    let i: u64 = 0
+    while i < d.len() {
+        if d[i] <= ' ' { i += 1; continue }
+        let start = i
+        while i < d.len() && d[i] > ' ' { i += 1 }
+        row.push(own(d[start..i]))
+    }
+    row
+}
+
+priv fn padded(mut out: std.bytes.Bytes, v: [u8], width: u64) {
+    out.push_bytes(v)
+    if v.len() < width { put_blanks(mut out, width - v.len()) }
+}
+
+priv fn endpoint(d: [u8], numeric: bool) -> std.bytes.Bytes {
+    let end = std.bytes.find_byte(d, 0, d.len(), ':')
+    let addr = own(b"")
+    for i in 0..end / 8 { addr.push_u32_le(hex_of(d[i * 8..i * 8 + 8]).to_u32()) }
+    let v = own(b"")
+    if addr.len() == 4 { put_ip4(mut v, addr) }
+    if addr.len() == 16 { put_ip6(mut v, addr) }
+    if !numeric && (same(v, b"127.0.0.1") || same(v, b"::1")) { v = own(b"localhost") }
+    if end < d.len() {
+        let port = hex_of(d[end + 1..])
+        v.push_byte(':')
+        if port == 0 { v.push_byte('*') } else { v.push_u64(port) }
+    }
+    v
+}
+
+priv fn routes(mut c: Ctx) -> bool needs { Sys } {
+    let buf = own(b"")
+    if slurp(AT_CWD, b"/proc/net/route\0", mut buf) != 0 { return problem(mut c, 1, b"cannot read /proc/net/route") }
+    c.out.push_str("Kernel IP routing table\nDestination     Gateway         Genmask         Flags   MSS Window  irtt Iface\n")
+    for line in parts(buf, '\n') {
+        let w = fields(line)
+        if w.len() < 11 || same(w[0], b"Iface") { continue }
+        let flags = hex_of(w[3])
+        if flags & 1 == 0 { continue }
+        let reject = flags & 512 != 0
+        padded(mut c.out, endpoint(w[1], true), 16)
+        if reject { padded(mut c.out, b"-", 16) } else { padded(mut c.out, endpoint(w[2], true), 16) }
+        padded(mut c.out, endpoint(w[7], true), 16)
+        if reject { c.out.push_str("!         - -          - -\n"); continue }
+        let f = own(b"U")
+        if flags & 2 != 0 { f.push_byte('G') }
+        if flags & 4 != 0 { f.push_byte('H') }
+        padded(mut c.out, f, 6)
+        if all_u64(w[8]) is .Some(mtu) { put_right(mut c.out, mtu, 5) }
+        c.out.push_byte(' '); padded(mut c.out, w[9], 7)
+        if all_u64(w[10]) is .Some(rtt) { put_right(mut c.out, rtt, 5) }
+        c.out.push_byte(' '); c.out.push_bytes(w[0]); c.out.push_byte('\n')
+    }
+    true
+}
+
+priv fn socket_owners(mut owners: Map<u64, std.bytes.Bytes>) -> bool needs { Sys } {
+    let dir = ProcDir.open()
+    let missed = false
+    for pid in dir.pids() {
+        dir.at(pid, b"/fd\0")
+        let fd = Sys.sys_openat(dir.fd, dir.path, O_DIR, 0)
+        if fd < 0 { if errno() == 13 { missed = true }; continue }
+        let ids: Vec<u64> = []
+        numbers_in(fd, mut dir.buf, mut ids)
+        let name = own(b"")
+        for n in ids {
+            let link: [u8; 64] = [0; 64]
+            let got = Sys.sys_readlinkat(fd, "$n\0", mut link)
+            if got < 10 { continue }
+            let ino = socket_inode(link[0..got.to_u64()])
+            if ino == 0 || owners.contains(ino) { continue }
+            if name.len() == 0 {
+                name.push_u64(pid); name.push_byte('/')
+                if dir.read(pid, 0, b"/cmdline\0") == 0 { name.push_bytes(base_of(dir.buf.view_range(0, std.bytes.find_byte(dir.buf, 0, dir.buf.len(), 0)))) }
+                if name.len() > 19 { name.truncate(19) }
+            }
+            owners.insert(ino, own(name))
+        }
+        let _ = Sys.sys_close(fd)
+    }
+    missed
+}
+
+priv fn net_owner(mut out: std.bytes.Bytes, owners: Map<u64, std.bytes.Bytes>, d: [u8]) {
+    if all_u64(d) is .Some(n) && owners.get_cloned(n) is .Some(v) { padded(mut out, v, 20) }
+    else { padded(mut out, b"-", 20) }
+}
+
+pub fn netstat(mut c: Ctx) -> bool needs { Sys } {
+    let .Some(o) = options(mut c, b"tuxalnp46rW", b"", ["tcp","udp","unix","all","listening","numeric","program","inet","inet6","route","wide"], 1) else { return true }
+    if o.has('r') { return routes(mut c) }
+    let owners: Map<u64, std.bytes.Bytes> = Map.new()
+    if o.has('p') && socket_owners(mut owners) { c.err(b"(Not all processes could be identified, non-owned process info\n will not be shown, you would have to be root to see it all.)\n") }
+    let both = !o.has('t') && !o.has('u') && !o.has('x')
+    let title = if o.has('a') { "servers and established" } else if o.has('l') { "only servers" } else { "w/o servers" }
+    let buf = own(b"")
+    if both || o.has('t') || o.has('u') {
+        c.out.push_str("Active Internet connections ($title)\nProto Recv-Q Send-Q ")
+        let width: u64 = 24
+        padded(mut c.out, b"Local Address", width); padded(mut c.out, b"Foreign Address", width)
+        c.out.push_str("State      ")
+        if o.has('p') { c.out.push_str(" PID/Program name    ") }
+        c.out.push_byte('\n')
+        for proto in ["tcp","tcp6","udp","udp6"] {
+            let tcp = starts(proto, b"tcp")
+            let six = proto.len() == 4
+            if !both && !o.has(if tcp { 't' } else { 'u' }) { continue }
+            if (six && o.has('4')) || (!six && o.has('6')) { continue }
+            if slurp(AT_CWD, "/proc/net/$proto\0", mut buf) != 0 { continue }
+            for line in parts(buf, '\n') {
+                let w = fields(line)
+                if w.len() < 10 || same(w[0], b"sl") { continue }
+                let state = hex_of(w[3])
+                let listening = if tcp { state == 10 } else { state == 7 }
+                if !o.has('a') && o.has('l') != listening { continue }
+                let q = parts(w[4], ':')
+                if q.len() != 2 { continue }
+                padded(mut c.out, proto, 5)
+                put_right(mut c.out, hex_of(q[1]), 7); put_right(mut c.out, hex_of(q[0]), 7); c.out.push_byte(' ')
+                for k in 1..3 {
+                    let addr = endpoint(w[k], o.has('n'))
+                    if !o.has('W') && addr.len() >= width && std.bytes.rfind_byte(addr, ':') is .Some(colon) {
+                        let port = own(addr.view_of()[colon..])
+                        addr.truncate(width - 1 - port.len()); addr.push_bytes(port)
+                    }
+                    padded(mut c.out, addr, width)
+                }
+                let status = match state {
+                    1 => "ESTABLISHED", 2 => "SYN_SENT", 3 => "SYN_RECV", 4 => "FIN_WAIT1", 5 => "FIN_WAIT2",
+                    6 => "TIME_WAIT", 7 => if tcp { "CLOSE" } else { "" }, 8 => "CLOSE_WAIT", 9 => "LAST_ACK",
+                    10 => "LISTEN", 11 => "CLOSING", _ => "UNKNOWN"
+                }
+                padded(mut c.out, status, 11)
+                if o.has('p') { c.out.push_byte(' '); net_owner(mut c.out, owners, w[9]) }
+                c.out.push_byte('\n')
+            }
+        }
+    }
+    if (both && !o.has('4') && !o.has('6')) || o.has('x') {
+        c.out.push_str("Active UNIX domain sockets ($title)\nProto RefCnt Flags       Type       State         I-Node   ")
+        if o.has('p') { c.out.push_str("PID/Program name     ") }
+        c.out.push_str("Path\n")
+        let _ = slurp(AT_CWD, b"/proc/net/unix\0", mut buf)
+        for line in parts(buf, '\n') {
+            let w = fields(line)
+            if w.len() < 7 || same(w[0], b"Num") { continue }
+            let listen = hex_of(w[3]) & 65536 != 0
+            if !o.has('a') && o.has('l') != listen { continue }
+            let refs = hex_of(w[1])
+            c.out.push_str("unix  "); padded(mut c.out, "$refs", 7)
+            padded(mut c.out, if listen { "[ ACC ]" } else { "[ ]" }, 12)
+            padded(mut c.out, match hex_of(w[4]) { 1 => "STREAM", 2 => "DGRAM", 5 => "SEQPACKET", _ => "UNKNOWN" }, 11)
+            padded(mut c.out, match hex_of(w[5]) { 1 => if listen { "LISTENING" } else { "" }, 2 => "CONNECTING", 3 => "CONNECTED", 4 => "DISCONNECTING", _ => "UNKNOWN" }, 14)
+            padded(mut c.out, w[6], 8); c.out.push_byte(' ')
+            if o.has('p') { net_owner(mut c.out, owners, w[6]); c.out.push_byte(' ') }
+            if w.len() > 7 { let at = std.bytes.find(line, 0, line.len(), w[7]); c.out.push_bytes(line.view_of()[at..]) }
+            c.out.push_byte('\n')
+        }
+    }
+    true
+}
