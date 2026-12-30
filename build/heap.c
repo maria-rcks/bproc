@@ -192,12 +192,17 @@ static void deadline(int sig) { (void)sig; expired = 1; }
 int bproc_lock(int fd, int op, uint64_t ns) {
   begun = 1;
   struct sigaction old, act = { .sa_handler = deadline };
+  sigset_t alarm_set, saved;
   struct itimerval timer = {0};
   if (ns) {
     uint64_t us = (ns + 999) / 1000;
     timer.it_value.tv_sec = us / 1000000;
     timer.it_value.tv_usec = us % 1000000;
+    /* Cover a deadline delivered between arming the timer and entering flock. */
+    timer.it_interval.tv_usec = 1000;
     sigemptyset(&act.sa_mask);
+    sigemptyset(&alarm_set); sigaddset(&alarm_set, SIGALRM);
+    if (sigprocmask(SIG_UNBLOCK, &alarm_set, &saved)) return errno;
     if (sigaction(SIGALRM, &act, &old) || setitimer(ITIMER_REAL, &timer, 0)) return errno;
   }
   int e;
@@ -205,6 +210,7 @@ int bproc_lock(int fd, int op, uint64_t ns) {
   if (ns) {
     setitimer(ITIMER_REAL, &(struct itimerval){0}, 0);
     sigaction(SIGALRM, &old, 0);
+    sigprocmask(SIG_SETMASK, &saved, 0);
   }
   return expired && e == EINTR ? EAGAIN : e;
 }

@@ -1,20 +1,26 @@
 /// Linux represents the CPU set as a little-endian bitmap on x86-64.
 namespace bproc
 
+priv fn cpu_index(d: [u8], mut i: u64) -> Option<u64> {
+    let start = i
+    while i < d.len() && is_digit(d[i]) { i += 1 }
+    all_u64(d[start..i])
+}
+
 priv fn cpu_list(d: [u8], mut bits: [u8]) -> bool {
     let i: u64 = 0
     while i < d.len() {
-        let .Some(first) = take_given(d, mut i) else { return false }
+        let .Some(first) = cpu_index(d, mut i) else { return false }
         let last = first
         let step: u64 = 1
         if i < d.len() && d[i] == '-' {
             i += 1
-            let .Some(n) = take_given(d, mut i) else { return false }
+            let .Some(n) = cpu_index(d, mut i) else { return false }
             if n < first { return false }
             last = n
             if i < d.len() && d[i] == ':' {
                 i += 1
-                let .Some(s) = take_given(d, mut i) else { return false }
+                let .Some(s) = cpu_index(d, mut i) else { return false }
                 if s == 0 { return false }
                 step = s
             }
@@ -79,7 +85,7 @@ pub fn taskset(mut c: Ctx) -> bool needs { Sys } {
     if (by_pid && (left < 1 || left > 2)) || (!by_pid && left < 2) { return usage_error(mut c, 1, b"bad usage") }
     let pid = Sys.sys_getpid().to_u64()
     if by_pid {
-        let .Some(n) = given_u64(c.words[c.words.len() - 1]) else { let arg = own(c.words[c.words.len() - 1]); return quoted_error(mut c, 1, b"invalid PID argument", arg) }
+        let .Some(n) = all_u64(c.words[c.words.len() - 1]) else { let arg = own(c.words[c.words.len() - 1]); return quoted_error(mut c, 1, b"invalid PID argument", arg) }
         if n == 0 || n > 2147483647 { return usage_error(mut c, 1, b"bad usage") }
         pid = n
     }

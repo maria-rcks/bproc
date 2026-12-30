@@ -81,11 +81,16 @@ pub fn execute(mut c: Ctx, words: Vec<std.bytes.Bytes>) -> bool needs { Sys } {
     problem(mut c, if same(c.tool, b"flock") { 69 } else if e == 2 { 127 } else { 126 }, m)
 }
 
-pub fn child_status(pid: i32) -> u8 needs { Sys } {
+pub fn wait_status(pid: i32) -> i32 needs { Sys } {
     let status: [i32; 1] = [0]
-    while Sys.sys_wait(pid, mut status, 0) < 0 { if errno() != 4 { return 1 } }
-    let sig = status[0] & 127
-    if sig != 0 { (128 + sig).to_u8() } else { (status[0] >> 8).to_u8() }
+    while Sys.sys_wait(pid, mut status, 0) < 0 { if errno() != 4 { return 256 } }
+    status[0]
+}
+
+pub fn child_status(pid: i32) -> u8 needs { Sys } {
+    let status = wait_status(pid)
+    let sig = status & 127
+    if sig != 0 { (128 + sig).to_u8() } else { (status >> 8).to_u8() }
 }
 
 pub fn quoted_error(mut c: Ctx, code: u8, msg: [u8], arg: [u8]) -> bool needs { Sys } {

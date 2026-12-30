@@ -8,7 +8,15 @@ pub fn setsid(mut c: Ctx) -> bool needs { Sys, Kids } {
         let pid = Kids.kid_fork()
         if pid < 0 { let why = reason(errno()); return problem(mut c, 1, "fork failed: $why") }
         if pid > 0 {
-            if o.has('w') { c.status = child_status(pid) }
+            if o.has('w') {
+                let status = wait_status(pid)
+                let sig = status & 127
+                if sig != 0 {
+                    let error = reason(errno())
+                    return problem(mut c, sig.to_u8(), "child $pid did not exit normally: $error")
+                }
+                c.status = (status >> 8).to_u8()
+            }
             return true
         }
     }
@@ -33,11 +41,13 @@ pub fn flock(mut c: Ctx) -> bool needs { Sys, Kids } {
             'x' => op = 2
             'u' => op = 8
             'w' => {
+                if starts(v, b"-") && duration_ns(v[1..]) is .Some(n) && n > 0 { return problem(mut c, 71, b"cannot set up timer: Invalid argument") }
                 let .Some(ns) = duration_ns(v) else { return quoted_error(mut c, 64, b"invalid timeout value", v) }
                 timeout = ns
                 if ns == 0 { nonblock = true }
             }
             'E' => {
+                if starts(v, b"-") && all_u64(v[1..]) is .Some(_) { return problem(mut c, 64, b"exit code out of range (expected 0 to 255)") }
                 let .Some(n) = all_u64(v) else { return quoted_error(mut c, 64, b"invalid exit code", v) }
                 if n > 255 { return problem(mut c, 64, b"exit code out of range (expected 0 to 255)") }
                 conflict = n.to_u8()
