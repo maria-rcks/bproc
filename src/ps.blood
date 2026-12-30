@@ -3,6 +3,7 @@ namespace bproc
 
 /// What every row needs to know.
 struct Ps {
+    named: bool
     ask: PsAsk
     users: Names
     groups: Names
@@ -28,8 +29,10 @@ struct Ps {
 }
 
 pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
+    let named = false
+    for i in 1..c.words.len() { if starts(c.words[i], b"-C") { named = true } }
     for name in ["PS_FORMAT\0", "PS_PERSONALITY\0", "CMD_ENV\0", "I_WANT_A_BROKEN_PS\0", "POSIXLY_CORRECT\0", "POSIX2\0", "UNIX95\0", "_XPG\0", "LIBPROC_HIDE_KERNEL\0", "PS_COLORS\0"] {
-        if env_get(name) is .Some(_) { return c.pass(b"the environment asks for another kind of ps") }
+        if !named && env_get(name) is .Some(_) { return c.pass(b"the environment asks for another kind of ps") }
     }
     let users = Names.new(false)
     let groups = Names.new(true)
@@ -38,6 +41,7 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
     // The original counts them in some columns and not in others, and never when it sorts.
     if ask.cumulative { return c.pass(b"the time of dead children") }
     let p = Ps {
+        named,
         ask: move ask, users: move users, groups: move groups, dir: ProcDir.open(), utf8: utf8_locale(), odd: false, limit: 0,
         now: uptime_now(), epoch: 0, boot: 0, today: Tm { f: [0, 0, 0, 0, 0, 0, 0, 0, 0], pad: 0, offset: 0, zone: 0 }, memory: 0, euid: Sys.sys_geteuid(), my_tty: 0, ttys: [], tty_names: [], cell: std.bytes.Bytes.new(),
     }
@@ -107,7 +111,7 @@ pub fn ps(mut c: Ctx) -> bool needs { Sys, Kids } {
         if p.ask.forest != 0 { p.tree(mut c.out, all, order, text) } else { for k in order { p.row(mut c.out, all[k], text, b"") } }
         if p.unsure { return ps_give_up(mut c, p) }
     }
-    if !c.wrote && (p.users.unsure() || p.groups.unsure()) { c.out.clear(); return c.pass(b"a user from outside /etc/passwd, or a line there that isn't plain") }
+    if !named && !c.wrote && (p.users.unsure() || p.groups.unsure()) { c.out.clear(); return c.pass(b"a user from outside /etc/passwd, or a line there that isn't plain") }
     if !any && !p.dir.alive() { c.out.clear(); return c.pass(b"/proc can't be read") }
     c.status = if any { 0 } else { 1 }
     true
@@ -466,7 +470,7 @@ priv fn put_part(mut out: std.bytes.Bytes, d: [u8], room: u64) -> u64 {
 /// Text of a stranger, in the characters of the locale.
 priv fn Ps.clean(mut p: Ps, mut out: std.bytes.Bytes, d: [u8], room: u64) -> u64 {
     let utf8 = p.utf8 ?? false
-    if p.utf8 is .None {
+    if !p.named && p.utf8 is .None {
         for b in d { if b < 32 || b > 126 { p.unsure = true; p.odd = true } }
     }
     let reached: u64 = 0
@@ -590,7 +594,7 @@ priv fn Ps.args_cell(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.byt
 
 /// Words that end in a NUL each, with blanks between them.
 priv fn Ps.words_cell(mut p: Ps, mut out: std.bytes.Bytes, d: [u8], room: u64) -> u64 {
-    if p.utf8 is .None {
+    if !p.named && p.utf8 is .None {
         for b in d { if (b < 32 && b != 0 && b != '\n') || b > 126 { p.unsure = true; p.odd = true } }
     }
     put_words(mut out, d, p.utf8 ?? false, true, room)
@@ -622,7 +626,7 @@ priv fn Ps.tty_name(mut p: Ps, dev: u32) -> u64 needs { Sys } {
         path.push_bytes(name)
         path.push_byte(0)
         let st = std.sys.zero_stat()
-        if name.len() == 0 { p.unsure = true } else if Sys.sys_statat(AT_CWD, path, mut st, 0) != 0 || std.sys.stat_rdev(st) != dev.to_u64() {
+        if name.len() == 0 { if p.named { name.push_byte('?') } else { p.unsure = true } } else if Sys.sys_statat(AT_CWD, path, mut st, 0) != 0 || std.sys.stat_rdev(st) != dev.to_u64() {
             // A terminal of another container has no name here.
             name.clear()
             name.push_byte('?')
@@ -652,7 +656,7 @@ priv fn Ps.share(p: Ps, ticks: u64, q: Proc) -> f64 {
 /// With three places. Past 100 the original stops counting.
 priv fn Ps.push_share(mut p: Ps, ticks: u64, q: Proc) {
     let share = p.share(ticks, q)
-    if share > 999.9 { p.unsure = true }
+    if share > 999.9 && !p.named { p.unsure = true }
     push_thousandths(mut p.cell, share)
 }
 
@@ -917,7 +921,7 @@ priv fn Ps.number_of(mut p: Ps, k: Kind, q: Proc) -> f64 needs { Sys } {
 priv fn Ps.text_of(mut p: Ps, k: Kind, q: Proc, text: std.bytes.Bytes) -> std.bytes.Bytes needs { Sys } {
     // `fname` shows eight characters and sorts by all of them.
     let k = if k == .Fname { Kind.Comm } else { k }
-    if k is .Comm | .Args {
+    if !p.named && k is .Comm | .Args {
         // Order goes by the bytes as they are, not as they are shown. The original knows that better.
         for r in [q.comm, q.args] { for b in text.view_range(r.0, r.1) { if (b < 32 && b != 0) || b > 126 { p.unsure = true; p.odd = true } } }
     }

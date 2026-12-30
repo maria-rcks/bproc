@@ -359,10 +359,9 @@ priv fn PsAsk.order(mut a: PsAsk, v: [u8]) -> bool {
         let w: [u8] = item.view_of()
         let signed = w[0] == '-' || w[0] == '+'
         let .Some(k) = word_at(if signed { w[1..] } else { w }) else { return false }
-        // Sorted by something else than what the column shows.
-        if word_kind(k) is .Fgid | .Size { return false }
+        // The size key orders by virtual memory, even though the column shows data and stack.
         // The original takes `vsize` as a key and then leaves the order alone.
-        let kind = if same(if signed { w[1..] } else { w }, b"vsize") { Kind.Addr } else { word_kind(k) }
+        let kind = if word_kind(k) == .Size { Kind.Vsz } else if same(if signed { w[1..] } else { w }, b"vsize") { Kind.Addr } else { word_kind(k) }
         a.sort.push(SortKey { kind, down: w[0] == '-' })
     }
     true
@@ -445,4 +444,31 @@ priv fn PsAsk.unix_columns(mut a: PsAsk) {
     // A BSD letter anywhere brings the state along, a shorter time and the whole command.
     a.add(if a.bsd && !long { "tname stat bsdtime" } else if a.bsd { "tname bsdtime" } else { "tname time" })
     a.add(if full || (long && a.bsd) { "cmd" } else if a.bsd { "args" } else { "ucmd" })
+}
+
+/// Keep a malformed command-name selection local, too.
+pub fn ps_selection_error(mut c: Ctx) -> bool needs { Sys } {
+    let msg = own(c.why)
+    for i in 1..c.words.len() {
+        let arg = c.words[i].view_of()
+        let empty = i + 1 == c.words.len() || c.words[i + 1].len() == 0
+        if same(arg, b"-C") && empty { msg = own(b"list of command names must follow -C"); break }
+        if same(arg, b"-o") {
+            if empty { msg = own(b"format specification must follow -o"); break }
+            let v = c.words[i + 1].view_of()
+            let stop = std.bytes.find_byte(v, 0, v.len(), '=')
+            let key = v[0..std.bytes.find_byte(v, 0, stop, ',')]
+            if word_at(key) is .None {
+                msg = own(b"unknown user-defined format specifier \""); msg.push_bytes(key); msg.push_byte('"'); break
+            }
+        }
+        if same(arg, b"--ppid") {
+            msg = own(if !empty && same(c.words[i + 1], b"0") { "process ID out of range" } else { "process ID list syntax error" })
+        }
+        if starts(arg, b"--sort") { msg = own(b"unknown sort specifier") }
+    }
+    let m = own(b"error: "); m.push_bytes(msg)
+    m.push_str("\n\nUsage:\n ps [options]\n\n Try 'ps --help <simple|list|output|threads|misc|all>'\n  or 'ps --help <s|l|o|t|m|a>'\n for additional help text.\n\nFor more details see ps(1).\n")
+    c.err(m); c.status = 1
+    true
 }
