@@ -447,9 +447,14 @@ priv fn Ps.row(mut p: Ps, mut out: std.bytes.Bytes, q: Proc, text: std.bytes.Byt
         out.push_bytes(p.cell)
         cur += n
     }
+    // For plain rows ending in arguments, procps counts the preceding columns
+    // against its 128 KiB limit. The newline goes outside that limit.
+    if out.len() - began >= 130900 {
+        if count > 0 && p.ask.cols[count - 1].kind == .Args && p.limit == 0 && !p.ask.aix && !p.ask.environ && p.ask.forest == 0 && plain_end(out, began, out.len()) == out.len() {
+            if out.len() - began > 131072 { out.truncate(began + 131072) }
+        } else { p.unsure = true }
+    }
     out.push_byte('\n')
-    // The original has room for 128 KiB in a line, and shares it out in ways of its own.
-    if out.len() - began > 130900 { p.unsure = true }
 }
 
 priv fn put_part(mut out: std.bytes.Bytes, d: [u8], room: u64) -> u64 {

@@ -422,6 +422,31 @@ def partial(binary):
             if expected != actual or actual[2]:
                 raise AssertionError((cmd, expected, actual))
             count += 1
+        # The command input and the formatted row have separate 128 KiB limits.
+        # Put a separator on either side of the output boundary as well as at EOF.
+        limit = 131072
+        tails = [b"", b"\0", b"\0\0", b"\0job\0", b"job\0\0end\0\0",
+                 b"x" * 130900, b"x" * (limit - 2) + b"\0tail",
+                 b"x" * (limit - 1) + b"\0", b"x" * limit + b"tail",
+                 b"\0" * limit + b"hidden"]
+        tails += [b"job\0" + b"x" * (limit - prefix - 4 + offset) + b"\0end\0"
+                  for prefix in (8, 52, 67) for offset in (-1, 0, 1)]
+        write(proc, [dict(pid=100 + i, comm="job", args=data.decode("ascii"))
+                     for i, data in enumerate(tails)])
+        stat = proc / "stat"
+        stat.write_text(re.sub(r"btime \d+", f"btime {boot}", stat.read_text()))
+        # An open failure and a read failure both leave the task name available.
+        (proc / "20/cmdline").unlink()
+        (proc / "25/cmdline").unlink()
+        (proc / "25/cmdline").mkdir()
+        for cmd in ["ps -ef", "ps aux", "ps -ef --cols 88", "ps -eo pid,args --sort=pid",
+                    "ps -eo args=", "ps -p 106 -o args=", "ps -p 25 -o pid,args"]:
+            expected, actual = run(cmd, False), run(cmd, True)
+            if expected != actual or actual[2]:
+                raise AssertionError((cmd, expected[0], actual[0], expected[2], actual[2],
+                                      [(len(a), a[-16:], len(b), b[-16:]) for a, b in
+                                       zip(expected[1].splitlines(), actual[1].splitlines()) if a != b]))
+            count += 1
         print(f"{count} partial /proc comparisons matched without handover")
 
 
