@@ -33,6 +33,7 @@ priv fn start() -> u8 needs { Sys, Kids, Mounts, std.sys.Env } {
         return 2
     }
     let c = Ctx { words: move words, tool: move tool, out: std.bytes.Bytes.with_capacity(1000), why: std.bytes.Bytes.new() }
+    if same(c.tool, b"fuser") { let _ = fuser(mut c); c.flush(); return c.status }
     if same(c.tool, b"taskset") { let _ = taskset(mut c); c.flush(); return c.status }
     if same(c.tool, b"renice") { let _ = renice(mut c); c.flush(); return c.status }
     if same(c.tool, b"ionice") { let _ = ionice(mut c); c.flush(); return c.status }

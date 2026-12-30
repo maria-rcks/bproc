@@ -1,0 +1,176 @@
+/// Match the object, even through another name. A socket inode is meaningful only on socketfs.
+namespace bproc
+
+struct Target { dev: u64, ino: u64, sockets: Vec<u64>, network: bool, mount: bool }
+
+priv fn Target.matches(t: Target, dir: i32, path: [u8]) -> bool needs { Sys } {
+    let st = std.sys.zero_stat()
+    if Sys.sys_statat(dir, path, mut st, 0) != 0 { return false }
+    if t.network { return (std.sys.stat_mode(st).to_u32() & 0xf000) == 0xc000 && t.sockets.contains(std.sys.stat_ino(st)) }
+    std.sys.stat_dev(st) == t.dev && (t.mount || std.sys.stat_ino(st) == t.ino)
+}
+
+priv fn Target.mapped(t: Target, d: [u8]) -> bool {
+    let at: u64 = 0
+    while at < d.len() {
+        let end = std.bytes.find_byte(d, at, d.len(), '\n')
+        let k = at
+        at = end + 1
+        for n in 0..3 { if k < end { k = std.bytes.find_byte(d, k, end, ' ') + 1 } }
+        if k >= end { continue }
+        let colon = std.bytes.find_byte(d, k, end, ':')
+        if colon == end { continue }
+        let space = std.bytes.find_byte(d, colon, end, ' ')
+        let major = hex_of(d[k..colon])
+        let minor = hex_of(d[colon + 1..space])
+        k = space + 1
+        let ino = take_u64(d, mut k)
+        if ino != 0 && (t.mount || ino == t.ino) && (t.dev >> 8 & 0xfff | t.dev >> 32 & 0xfffff000) == major && (t.dev & 0xff | t.dev >> 12 & 0xffffff00) == minor { return true }
+    }
+    false
+}
+
+priv fn Target.access(t: Target, mut dir: ProcDir, pid: u64) -> std.bytes.Bytes needs { Sys } {
+    let marks = own(b"")
+    dir.at(pid, b"/fd\0")
+    let fd = Sys.sys_openat(dir.fd, dir.path, O_DIR, 0)
+    if fd >= 0 {
+        let ids: Vec<u64> = []
+        numbers_in(fd, mut dir.buf, mut ids)
+        for n in ids {
+            if !t.matches(fd, "$n\0") { continue }
+            let st = std.sys.zero_stat()
+            if Sys.sys_statat(fd, "$n\0", mut st, 0x100) == 0 && std.sys.stat_mode(st).to_u32() & 128 != 0 { marks = own(b"F"); break }
+            if marks.len() == 0 { marks.push_byte('f') }
+        }
+        let _ = Sys.sys_close(fd)
+    }
+    if !t.network {
+        dir.at(pid, b"/root\0")
+        if t.matches(dir.fd, dir.path) { marks.push_byte('r') }
+        dir.at(pid, b"/cwd\0")
+        if t.matches(dir.fd, dir.path) { marks.push_byte('c') }
+        dir.at(pid, b"/exe\0")
+        if t.matches(dir.fd, dir.path) { marks.push_byte('e') }
+        else if dir.read(pid, 0, b"/maps\0") == 0 && t.mapped(dir.buf) { marks.push_byte('m') }
+    }
+    marks
+}
+
+pub fn fuser(mut c: Ctx) -> bool needs { Sys } {
+    let sig: i32 = 9
+    let kill_it = false
+    let quiet = false
+    let user = false
+    let mount = false
+    let verbose = false
+    let ns = own(b"file")
+    let family: u8 = 0
+    let args: Vec<std.bytes.Bytes> = []
+    let i: u64 = 1
+    let literal = false
+    while i < c.words.len() {
+        let w = c.words[i].view_of()
+        i += 1
+        if literal || !starts(w, b"-") { args.push(own(w)); continue }
+        if same(w, b"--") { literal = true; continue }
+        if signal_of(w[1..]) is .Some(s) { sig = s; continue }
+        for b in w[1..] {
+            match b {
+                'k' => kill_it = true
+                's' => quiet = true
+                'u' => user = true
+                'm' => mount = true
+                'v' => verbose = true
+                '4' | '6' => family = b
+                'n' => {
+                    if i == c.words.len() { return problem(mut c, 1, b"missing namespace") }
+                    ns = own(c.words[i]); i += 1
+                }
+                _ => return problem(mut c, 1, b"invalid option")
+            }
+        }
+    }
+    if args.len() == 0 || !(same(ns, b"file") || same(ns, b"tcp") || same(ns, b"udp")) { return problem(mut c, 1, b"invalid arguments") }
+    let dir = ProcDir.open()
+    if !dir.own_numbers() { return problem(mut c, 1, b"cannot identify processes in /proc") }
+    let pids = dir.pids()
+    let users = Names.new(false)
+    c.status = 1
+    let header = false
+    for arg in args {
+        let label = own(arg)
+        let space = own(ns)
+        let path = arg.view_of()
+        if std.bytes.rfind_byte(path, '/') is .Some(k) && (same(path[k + 1..], b"tcp") || same(path[k + 1..], b"udp")) && all_u64(path[0..k]) is .Some(_) {
+            space = own(path[k + 1..]); path = path[0..k]
+        }
+        let t = Target { dev: 0, ino: 0, sockets: [], network: !same(space, b"file"), mount }
+        if t.network {
+            let .Some(port) = all_u64(path) else { return problem(mut c, 1, b"invalid port") }
+            if port > 65535 { return problem(mut c, 1, b"invalid port") }
+            label = own(path); label.push_byte('/'); label.push_bytes(space)
+            let fd = Sys.sys_socket(16, 0x80003, 4)
+            let all: Vec<Sock> = []
+            let buf = own(b"")
+            for six in [false, true] {
+                if (six && family == '4') || (!six && family == '6') { continue }
+                if !ask_sockets(fd, six, same(space, b"tcp"), 0xfff, mut buf, mut all) { return problem(mut c, 1, b"cannot list sockets") }
+            }
+            let _ = Sys.sys_close(fd)
+            for s in all { if s.sport.to_u64() == port && s.inode != 0 { t.sockets.push(s.inode.to_u64()) } }
+            if t.sockets.len() == 0 { continue }
+        } else {
+            let st = std.sys.zero_stat()
+            if Sys.sys_statat(AT_CWD, c_path(path), mut st, 0) != 0 {
+                let m = own(b"Specified filename "); m.push_bytes(path); m.push_str(" does not exist.\n"); c.err(m)
+                continue
+            }
+            t.dev = std.sys.stat_dev(st); t.ino = std.sys.stat_ino(st)
+        }
+        let first = true
+        for pid in pids {
+            if pid == Sys.sys_getpid().to_u64() || pid == 0 { continue }
+            // Pin the process before checking its files. A reused PID must never receive the signal.
+            let handle: i64 = if kill_it { Sys.sys_call(434, pid.to_i64(), 0, 0) } else { -1 }
+            if kill_it && handle < 0 { continue }
+            let marks = t.access(mut dir, pid)
+            if marks.len() > 0 {
+                c.status = 0
+                if !quiet {
+                    let m = own(b"")
+                    if verbose && !header { m.push_str("                     USER        PID ACCESS COMMAND\n"); header = true }
+                    if first {
+                        m.push_bytes(label); m.push_byte(':')
+                        if label.len() < 20 { put_blanks(mut m, 19 - label.len()) }
+                        else if verbose { m.push_byte('\n'); put_blanks(mut m, 20) }
+                    } else if verbose { put_blanks(mut m, 20) }
+                    let q = no_proc()
+                    let text = own(b"")
+                    if (user || verbose) && dir.load(pid, 0, NEED_OWNER | NEED_COMM, mut text, mut q) {
+                        let r = users.find(q.euid)
+                        let name = users.file.view_range(r.0, r.1)
+                        if verbose { m.push_byte(' '); m.push_bytes(name); if name.len() < 9 { put_blanks(mut m, 9 - name.len()) } }
+                        else { m.push_byte('('); m.push_bytes(name); m.push_byte(')') }
+                    }
+                    c.err(m)
+                    put_right(mut c.out, pid, 8)
+                    let suffix = own(b"")
+                    if verbose {
+                        suffix.push_byte(' ')
+                        for b in b"frcem" { suffix.push_byte(if b == 'f' && starts(marks, b"F") { 'F' } else if std.bytes.find_byte(marks, 0, marks.len(), b) < marks.len() { b } else { '.' }) }
+                        suffix.push_byte(' '); suffix.push_bytes(text); suffix.push_byte('\n')
+                    } else { for b in marks.view_of() { if b != 'f' && b != 'F' { suffix.push_byte(b) } } }
+                    c.err(suffix)
+                }
+                first = false
+                if kill_it && Sys.sys_call4(424, handle, sig.to_i64(), 0, 0) < 0 {
+                    let why = reason(errno()); c.err("Could not kill process $pid: $why\n")
+                }
+            }
+            if handle >= 0 { let _ = Sys.sys_close(handle.to_i32()) }
+        }
+        if !first && !quiet && !verbose { c.err(b"\n") }
+    }
+    true
+}

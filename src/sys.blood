@@ -26,6 +26,7 @@ pub shareable extern service Sys {
     fn sys_lock(fd: i32, op: i32, ns: u64) -> i32 = "bproc_lock";
     fn sys_execvp(@ptr path: [u8], @ptr argv: [u64]) -> i32 = "execvp";
     fn sys_call(nr: i64, ...a: i64, b: i64, d: i64) -> i64 = "bproc_syscall";
+    fn sys_call4(nr: i64, ...a: i64, b: i64, d: i64, e: i64) -> i64 = "bproc_syscall";
     fn sys_affinity(nr: i64, ...pid: i64, size: u64, @ptr mut bits: [u8]) -> i64 = "bproc_syscall";
     fn sys_wait(pid: i32, @ptr mut status: [i32], flags: i32) -> i32 = "waitpid";
     fn sys_execv(@ptr path: [u8], @ptr argv: [u64]) -> i32 = "execv";
