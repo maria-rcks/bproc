@@ -1,0 +1,131 @@
+/// Linux represents the CPU set as a little-endian bitmap on x86-64.
+namespace bproc
+
+priv fn cpu_list(d: [u8], mut bits: [u8]) -> bool {
+    let i: u64 = 0
+    while i < d.len() {
+        let .Some(first) = take_given(d, mut i) else { return false }
+        let last = first
+        let step: u64 = 1
+        if i < d.len() && d[i] == '-' {
+            i += 1
+            let .Some(n) = take_given(d, mut i) else { return false }
+            if n < first { return false }
+            last = n
+            if i < d.len() && d[i] == ':' {
+                i += 1
+                let .Some(s) = take_given(d, mut i) else { return false }
+                if s == 0 { return false }
+                step = s
+            }
+        }
+        let j = first
+        while j <= last && j < bits.len() * 8 {
+            bits[j / 8] |= 1 << (j % 8).to_u8()
+            j += step
+        }
+        if i == d.len() { return true }
+        if d[i] != ',' { return false }
+        i += 1
+    }
+    false
+}
+
+priv fn cpu_mask(d: [u8], mut bits: [u8]) -> bool {
+    let start: u64 = if starts(d, b"0x") || starts(d, b"0X") { 2 } else { 0 }
+    let i = d.len()
+    let n: u64 = 0
+    while i > start {
+        i -= 1
+        let b = d[i]
+        if b == ',' { continue }
+        let v = if is_digit(b) { b - '0' } else if b >= 'a' && b <= 'f' { b - 'a' + 10 } else if b >= 'A' && b <= 'F' { b - 'A' + 10 } else { return false }
+        if n / 2 < bits.len() { bits[n / 2] |= v << (4 * (n % 2)).to_u8() }
+        n += 1
+    }
+    n > 0
+}
+
+priv fn cpu_on(bits: [u8], i: u64) -> bool { (bits[i / 8] & (1 << (i % 8).to_u8())) != 0 }
+
+priv fn show_cpus(mut out: std.bytes.Bytes, bits: [u8], list: bool) {
+    let i = bits.len()
+    while i > 0 && bits[i - 1] == 0 { i -= 1 }
+    if !list {
+        let top = i
+        while i > 0 { i -= 1; put_hex(mut out, bits[i].to_u64(), if i + 1 == top { 1 } else { 2 }) }
+    } else {
+        let j: u64 = 0
+        let comma = false
+        while j < i * 8 {
+            if !cpu_on(bits, j) { j += 1; continue }
+            if comma { out.push_byte(',') }
+            comma = true
+            out.push_u64(j)
+            let start = j
+            while j + 1 < i * 8 && cpu_on(bits, j + 1) { j += 1 }
+            if j > start { out.push_byte('-'); out.push_u64(j) }
+            j += 1
+        }
+    }
+    out.push_byte('\n')
+}
+
+pub fn taskset(mut c: Ctx) -> bool needs { Sys } {
+    let .Some(o) = options(mut c, b"apc", b"", ["all-tasks","pid","cpu-list"], 1) else { return true }
+    let list = o.has('c')
+    let by_pid = o.has('p')
+    let left = c.words.len() - o.at
+    if (by_pid && (left < 1 || left > 2)) || (!by_pid && left < 2) { return usage_error(mut c, 1, b"bad usage") }
+    let pid = Sys.sys_getpid().to_u64()
+    if by_pid {
+        let .Some(n) = given_u64(c.words[c.words.len() - 1]) else { let arg = own(c.words[c.words.len() - 1]); return quoted_error(mut c, 1, b"invalid PID argument", arg) }
+        if n == 0 || n > 2147483647 { return usage_error(mut c, 1, b"bad usage") }
+        pid = n
+    }
+    let change = left > 1
+    let bits: [u8; 8192] = [0; 8192]
+    let current: [u8; 8192] = [0; 8192]
+    let kind = if list { "list" } else { "mask" }
+    if change {
+        let d = own(c.words[o.at])
+        if !(if list { cpu_list(d, mut bits) } else { cpu_mask(d, mut bits) }) {
+            let m = own("failed to parse CPU $kind: ")
+            m.push_bytes(d)
+            return problem(mut c, 1, m)
+        }
+    }
+    let ids: Vec<u64> = []
+    if by_pid && o.has('a') {
+        let fd = Sys.sys_openat(AT_CWD, "/proc/$pid/task\0", O_DIR, 0)
+        if fd >= 0 {
+            let buf = own(b"")
+            numbers_in(fd, mut buf, mut ids)
+            let _ = Sys.sys_close(fd)
+        }
+    }
+    if by_pid && o.has('a') && ids.len() == 0 { return true }
+    if ids.len() == 0 { ids.push(pid) }
+    for id in ids {
+        for phase in 0..2 {
+            if phase == 1 {
+                if !change { break }
+                if Sys.sys_affinity(203, id.to_i64(), bits.len(), mut bits) < 0 {
+                    let why = reason(errno())
+                    return problem(mut c, 1, "failed to set pid $id's affinity: $why")
+                }
+            }
+            if by_pid {
+                if Sys.sys_affinity(204, id.to_i64(), current.len(), mut current) < 0 {
+                    let why = reason(errno())
+                    return problem(mut c, 1, "failed to get pid $id's affinity: $why")
+                }
+                let when = if phase == 0 { "current" } else { "new" }
+                c.out.push_str("pid $id's $when affinity $kind: ")
+                show_cpus(mut c.out, current, list)
+            }
+        }
+    }
+    if !by_pid { return execute(mut c, c.words.slice(o.at + 1, c.words.len())) }
+    true
+}

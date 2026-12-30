@@ -1,0 +1,91 @@
+/// A session leader and a file lock both sometimes need a waiting parent.
+namespace bproc
+
+pub fn setsid(mut c: Ctx) -> bool needs { Sys, Kids } {
+    let .Some(o) = options(mut c, b"fwc", b"", ["fork","wait","ctty"], 1) else { return true }
+    if o.at == c.words.len() { return usage_error(mut c, 1, b"no command specified") }
+    if o.has('f') || Sys.sys_getpgid(0) == Sys.sys_getpid() {
+        let pid = Kids.kid_fork()
+        if pid < 0 { let why = reason(errno()); return problem(mut c, 1, "fork failed: $why") }
+        if pid > 0 {
+            if o.has('w') { c.status = child_status(pid) }
+            return true
+        }
+    }
+    if Sys.sys_call(112, 0, 0, 0) < 0 { let why = reason(errno()); return problem(mut c, 1, "setsid failed: $why") }
+    if o.has('c') && Sys.sys_call(16, 0, 0x540e, 1) < 0 {
+        let why = reason(errno())
+        return problem(mut c, 1, "failed to set the controlling terminal: $why")
+    }
+    execute(mut c, c.words.slice(o.at, c.words.len()))
+}
+
+pub fn flock(mut c: Ctx) -> bool needs { Sys, Kids } {
+    let .Some(o) = options(mut c, b"sxunwEoF", b"wE", ["shared","exclusive","unlock","nonblock","timeout","conflict-exit-code","close","no-fork"], 64) else { return true }
+    let op: i32 = 2
+    let conflict: u8 = 1
+    let timeout: u64 = 0
+    let nonblock = o.has('n')
+    for i in 0..o.flags.len() {
+        let v = o.values[i].view_of()
+        match o.flags.view_of()[i] {
+            's' => op = 1
+            'x' => op = 2
+            'u' => op = 8
+            'w' => {
+                let .Some(ns) = duration_ns(v) else { return quoted_error(mut c, 64, b"invalid timeout value", v) }
+                timeout = ns
+                if ns == 0 { nonblock = true }
+            }
+            'E' => {
+                let .Some(n) = all_u64(v) else { return quoted_error(mut c, 64, b"invalid exit code", v) }
+                if n > 255 { return problem(mut c, 64, b"exit code out of range (expected 0 to 255)") }
+                conflict = n.to_u8()
+            }
+            _ => {}
+        }
+    }
+    if o.has('F') && o.has('o') { return problem(mut c, 64, b"the --no-fork and --close options are incompatible") }
+    if o.at == c.words.len() { return usage_error(mut c, 64, b"not enough arguments") }
+    let file = own(c.words[o.at])
+    let words = c.words.slice(o.at + 1, c.words.len())
+    let fd: i32 = -1
+    if words.len() == 0 {
+        let .Some(n) = all_u64(file) else { return quoted_error(mut c, 64, b"bad file descriptor", file) }
+        if n > 2147483647 { return quoted_error(mut c, 64, b"bad file descriptor", file) }
+        fd = n.to_i32()
+    } else {
+        if same(words[0], b"-c") || same(words[0], b"--command") {
+            if words.len() != 2 { return problem(mut c, 64, b"-c requires exactly one command argument") }
+            let shell = if env_get("SHELL\0") is .Some(s) { move s } else { own(b"/bin/sh") }
+            let cmd = own(words[1])
+            words = [move shell, own(b"-c"), move cmd]
+        }
+        let path = c_path(file)
+        // No O_CLOEXEC. The open description survives in descendants unless -o closes their copy.
+        fd = Sys.sys_openat(AT_CWD, path, 64 | 256, 438)
+        if fd < 0 && errno() is 21 | 30 { fd = Sys.sys_openat(AT_CWD, path, 256, 0) }
+        if fd < 0 {
+            let why = reason(errno())
+            let m = own(b"cannot open lock file ")
+            m.push_bytes(file); m.push_str(": $why")
+            return problem(mut c, 66, m)
+        }
+    }
+    if nonblock { op |= 4; timeout = 0 }
+    let e = Sys.sys_lock(fd, op, timeout)
+    if e == 11 { c.status = conflict; return true }
+    if e != 0 {
+        let why = reason(e)
+        return problem(mut c, if e == 9 { 65 } else { 71 }, "$fd: $why")
+    }
+    // Never explicitly unlock here. In descriptor mode the caller still has its own reference.
+    if words.len() == 0 { return true }
+    if !o.has('F') {
+        let pid = Kids.kid_fork()
+        if pid < 0 { let why = reason(errno()); return problem(mut c, 71, "fork failed: $why") }
+        if pid > 0 { c.status = child_status(pid); return true }
+        if o.has('o') { let _ = Sys.sys_close(fd) }
+    }
+    execute(mut c, words)
+}

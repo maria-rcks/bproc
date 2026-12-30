@@ -1,0 +1,117 @@
+/// Linux getpriority returns 20 minus the nice value, so -1 is unambiguously an error here.
+namespace bproc
+
+priv fn signed_priority(v: [u8]) -> Option<i64> {
+    let neg = starts(v, b"-")
+    let d = if neg || starts(v, b"+") { v[1..] } else { v }
+    let .Some(n) = all_u64(d) else { return .None }
+    if n > 2147483647 { return .None }
+    .Some(if neg { -n.to_i64() } else { n.to_i64() })
+}
+
+pub fn renice(mut c: Ctx) -> bool needs { Sys } {
+    let i: u64 = 1
+    let relative = false
+    if i < c.words.len() {
+        let first = c.words[i].view_of()
+        relative = same(first, b"--relative") || (same(first, b"-n") && env_get("POSIXLY_CORRECT\0") is .Some(_))
+        if relative || same(first, b"-n") || same(first, b"--priority") { i += 1 }
+    }
+    if i + 1 >= c.words.len() { return usage_error(mut c, 1, b"not enough arguments") }
+    let .Some(value) = signed_priority(c.words[i]) else {
+        let m = own(b"invalid priority '"); m.push_bytes(c.words[i]); m.push_byte(39)
+        return usage_error(mut c, 1, m)
+    }
+    i += 1
+    let which: i64 = 0
+    let users = Names.new(false)
+    while i < c.words.len() {
+        let w = own(c.words[i])
+        i += 1
+        if same(w, b"-p") || same(w, b"--pid") { which = 0; continue }
+        if same(w, b"-g") || same(w, b"--pgrp") { which = 1; continue }
+        if same(w, b"-u") || same(w, b"--user") { which = 2; continue }
+        let label = if which == 0 { "process ID" } else if which == 1 { "process group ID" } else { "user ID" }
+        let id: i64 = 0
+        if all_u64(w) is .Some(n) && n <= 2147483647 { id = n.to_i64() }
+        else if which == 2 && users.number(w) is .Some(uid) { id = uid.to_i64() }
+        else {
+            let m = if which == 2 { own(b"unknown user ") } else { own("bad $label value: ") }
+            m.push_bytes(w); let _ = problem(mut c, 1, m); continue
+        }
+        let old = Sys.sys_call(140, which, id, 0)
+        if old < 0 {
+            let why = reason(errno())
+            let _ = problem(mut c, 1, "failed to get priority for $id ($label): $why")
+            continue
+        }
+        let before = 20 - old
+        let target = if relative { before + value } else { value }
+        if Sys.sys_call(141, which, id, target) < 0 {
+            let why = reason(errno())
+            let _ = problem(mut c, 1, "failed to set priority for $id ($label): $why")
+            continue
+        }
+        let after = 20 - Sys.sys_call(140, which, id, 0)
+        c.out.push_str("$id ($label) old priority $before, new priority $after\n")
+    }
+    true
+}
+
+priv const CLASSES: [str; 4] = ["none","realtime","best-effort","idle"]
+
+pub fn ionice(mut c: Ctx) -> bool needs { Sys } {
+    let .Some(o) = options(mut c, b"cnpPtu", b"cnpPu", ["class","classdata","pid","pgid","ignore","uid"], 1) else { return true }
+    let which: i64 = 1
+    let class: i64 = 2
+    let level: i64 = 4
+    let ids: Vec<std.bytes.Bytes> = []
+    for i in 0..o.flags.len() {
+        let b = o.flags.view_of()[i]
+        let v = o.values[i].view_of()
+        if b == 'c' {
+            class = -1
+            for j in 0..4 { if same(v, CLASSES[j]) { class = j.to_i64() } }
+            if all_u64(v) is .Some(n) && n < 65536 { class = n.to_i64() }
+            if class < 0 { return quoted_error(mut c, 1, b"unknown scheduling class", v) }
+            if class > 3 { let _ = problem(mut c, 0, "unknown prio class $class") }
+        } else if b == 'n' {
+            let .Some(n) = signed_priority(v) else { return quoted_error(mut c, 1, b"invalid class data argument", v) }
+            level = n
+        } else if b != 't' {
+            which = if b == 'p' { 1 } else if b == 'P' { 2 } else { 3 }
+            ids.push(own(v))
+        }
+    }
+    let command = ids.len() == 0 && o.at < c.words.len()
+    let change = o.has('c') || o.has('n') || command
+    if ids.len() == 0 {
+        if change && !command { return usage_error(mut c, 1, b"bad usage") }
+        ids.push(own(b"0"))
+    } else { for i in o.at..c.words.len() { ids.push(own(c.words[i])) } }
+    if class == 0 || class == 3 {
+        let name = CLASSES[class.to_u64()]
+        if o.has('n') { let _ = problem(mut c, 0, "ignoring given class data for $name class") }
+        level = 0
+    }
+    for arg in ids {
+        let label = if which == 1 { "PID" } else if which == 2 { "PGID" } else { "UID" }
+        let .Some(id) = all_u64(arg) else { return quoted_error(mut c, 1, "invalid $label argument", arg) }
+        if id > 2147483647 { return quoted_error(mut c, 1, "invalid $label argument", arg) }
+        if change {
+            if Sys.sys_call(251, which, id.to_i64(), (class << 13) | level) < 0 && !o.has('t') {
+                let why = reason(errno()); return problem(mut c, 1, "ioprio_set failed: $why")
+            }
+        } else {
+            let n = Sys.sys_call(252, which, id.to_i64(), 0)
+            if n < 0 { let why = reason(errno()); return problem(mut c, 1, "ioprio_get failed: $why") }
+            let k = (n >> 13).to_u64()
+            if k > 3 { return problem(mut c, 1, b"unknown scheduling class") }
+            c.out.push_str(CLASSES[k])
+            if k != 3 { c.out.push_str(": prio "); c.out.push_u64(n.to_u64() & 8191) }
+            c.out.push_byte('\n')
+        }
+    }
+    if command { return execute(mut c, c.words.slice(o.at, c.words.len())) }
+    true
+}

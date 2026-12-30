@@ -181,3 +181,30 @@ void *aligned_alloc(size_t to, size_t n) {
 }
 void *memalign(size_t to, size_t n) { return aligned_alloc(to, n); }
 size_t malloc_usable_size(void *p) { return p ? head_of(start_of(p))->size - head_of(p)->moved : 0; }
+
+#include <sys/file.h>
+#include <sys/time.h>
+
+/* A blocking flock must wake as soon as the owner lets go, even with a deadline.
+   The handler has no SA_RESTART. Restore the disposition before exec. */
+static volatile sig_atomic_t expired;
+static void deadline(int sig) { (void)sig; expired = 1; }
+int bproc_lock(int fd, int op, uint64_t ns) {
+  begun = 1;
+  struct sigaction old, act = { .sa_handler = deadline };
+  struct itimerval timer = {0};
+  if (ns) {
+    uint64_t us = (ns + 999) / 1000;
+    timer.it_value.tv_sec = us / 1000000;
+    timer.it_value.tv_usec = us % 1000000;
+    sigemptyset(&act.sa_mask);
+    if (sigaction(SIGALRM, &act, &old) || setitimer(ITIMER_REAL, &timer, 0)) return errno;
+  }
+  int e;
+  do { e = flock(fd, op) ? errno : 0; } while (e == EINTR && !expired);
+  if (ns) {
+    setitimer(ITIMER_REAL, &(struct itimerval){0}, 0);
+    sigaction(SIGALRM, &old, 0);
+  }
+  return expired && e == EINTR ? EAGAIN : e;
+}

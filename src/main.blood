@@ -33,6 +33,11 @@ priv fn start() -> u8 needs { Sys, Kids, Mounts, std.sys.Env } {
         return 2
     }
     let c = Ctx { words: move words, tool: move tool, out: std.bytes.Bytes.with_capacity(1000), why: std.bytes.Bytes.new() }
+    if same(c.tool, b"taskset") { let _ = taskset(mut c); c.flush(); return c.status }
+    if same(c.tool, b"renice") { let _ = renice(mut c); c.flush(); return c.status }
+    if same(c.tool, b"ionice") { let _ = ionice(mut c); c.flush(); return c.status }
+    if same(c.tool, b"flock") { let _ = flock(mut c); return c.status }
+    if same(c.tool, b"setsid") { let _ = setsid(mut c); return c.status }
     if env_get("BLOOD_TOOLS_OFF\0") is .Some(v) && std.bytes.eq(v, b"1") { let _ = c.pass(b"BLOOD_TOOLS_OFF is set"); return original(c) }
     // With one of these closed, the next file takes its number and what was meant for it.
     for fd in 0..3 { if Sys.sys_fd_flags(fd.to_i32(), 1) < 0 { let _ = c.pass(b"a standard stream is closed"); return original(c) } }

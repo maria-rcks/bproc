@@ -23,6 +23,11 @@ pub shareable extern service Sys {
     fn sys_rest() = "bproc_rest";
     fn sys_limit(what: i32, @ptr mut pair: [u64]) -> i32 = "getrlimit";
     fn sys_signal(number: i32, handler: u64) -> u64 = "signal";
+    fn sys_lock(fd: i32, op: i32, ns: u64) -> i32 = "bproc_lock";
+    fn sys_execvp(@ptr path: [u8], @ptr argv: [u64]) -> i32 = "execvp";
+    fn sys_call(nr: i64, ...a: i64, b: i64, d: i64) -> i64 = "bproc_syscall";
+    fn sys_affinity(nr: i64, ...pid: i64, size: u64, @ptr mut bits: [u8]) -> i64 = "bproc_syscall";
+    fn sys_wait(pid: i32, @ptr mut status: [i32], flags: i32) -> i32 = "waitpid";
     fn sys_execv(@ptr path: [u8], @ptr argv: [u64]) -> i32 = "execv";
     fn sys_exit(code: i32) = "_exit";
     fn sys_getenv(@ptr name: [u8]) -> Option<std.ffi.Ptr<u8>> = "getenv";
@@ -209,6 +214,8 @@ pub fn reason(code: i32) -> str {
         20 => "Not a directory"
         21 => "Is a directory"
         22 => "Invalid argument"
+        25 => "Inappropriate ioctl for device"
+        38 => "Function not implemented"
         24 => "Too many open files"
         28 => "No space left on device"
         32 => "Broken pipe"

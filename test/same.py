@@ -14,6 +14,8 @@ passes between two calls. A call that goes to the original counts as handed over
 import ctypes, io, json, os, random, re, shlex, sys, tarfile, tempfile, time
 
 def main():
+    if sys.argv[2:] == ["--controls"]:
+        return controls(os.path.abspath(sys.argv[1]))
     args = [a for a in sys.argv[1:] if a not in ("-v",)]
     verbose = "-v" in sys.argv
     pick = ""
@@ -161,5 +163,68 @@ def compare(real, link, words, env, made):
             text += f"\n   - {p[:170]!r}\n   + {q[:170]!r}"; n += 1
             if n == 3: break
     return "different", text
+
+def controls(ours):
+    """Compare commands without root. Only change a private child's priority and affinity."""
+    import fcntl, subprocess
+    env = dict(os.environ, LC_ALL="C", BPROC_NATIVE_ONLY="1", BPROC_WHY="1")
+    count = 0
+    cpu = min(os.sched_getaffinity(0))
+    with tempfile.TemporaryDirectory() as d, open(d + "/lock", "w") as lock, \
+            subprocess.Popen(["sleep", "90"], start_new_session=True) as child:
+        try:
+            pid = child.pid
+            os.sched_setaffinity(pid, {cpu})
+            nice = os.getpriority(os.PRIO_PROCESS, pid)
+            forms = [
+                "taskset", f"taskset -p {pid}", f"taskset -apc {pid}", f"taskset -pc {cpu} {pid}",
+                f"taskset -p {1 << cpu:x} {pid}", f"taskset -c {cpu}-{cpu}:2 sh -c 'grep Cpus_allowed_list /proc/self/status'",
+                f"taskset 0x{1 << cpu:x} sh -c 'exit 23'", "taskset -c bad true", "taskset -p nope",
+                "taskset -p 99999999", "taskset -p 0", "taskset 0xyz true",
+                "flock", "flock bad", "flock 99999", "flock -w bad 3", "flock -E 256 3",
+                f"flock -x {d} true", f"flock -s {lock.name} -c 'exit 42'", f"flock -o {lock.name} false",
+                f"flock -F {lock.name} sh -c 'exit 32'", f"flock {lock.name} does-not-exist-bproc",
+                f"flock {d}/missing/lock true", f"flock -oF {d} true",
+                "setsid", "setsid -c true", "setsid -fw sh -c 'exit 31'", "setsid -w does-not-exist-bproc",
+                "setsid -f true", "setsid -w sh -c 'test $(ps -o sid= -p $$) = $$'",
+                f"renice -n {nice} -p {pid}", f"renice --relative 0 -g {pid}", "renice 10 -p 99999999",
+                "renice 15 -u bproc-does-not-exist", "renice xyz -p 99999999", "renice 15 -p abc",
+                "ionice", f"ionice -p {pid}", f"ionice -P {pid}", f"ionice -u {os.getuid()}",
+                "ionice -c idle ionice", "ionice -c2 -n3 ionice", "ionice -p 99999999", "ionice -p nope",
+            ]
+            for select in ("-C nosuch-bproc", "-C sleep", "-C nosuch-bproc -C sleep", f"-C nosuch-bproc --ppid {pid}"):
+                for fmt in ("pid=", "pid,ppid,comm --sort=-pid", "pid=,args= --sort pid"):
+                    forms.append(f"ps {select} -o {fmt}")
+            for form in forms:
+                args = shlex.split(form)
+                a, b = [subprocess.run(prefix + args, capture_output=True, env=env, timeout=5)
+                        for prefix in ([], [ours])]
+                assert (a.returncode, a.stdout, a.stderr) == (b.returncode, b.stdout, b.stderr), (a, b)
+                count += 1
+            for prefix in ([], [ours]):
+                for op in ("-s", "-x"):
+                    for args, status in [([op, str(lock.fileno())], 0), (["-n", "-E", "47", lock.name, "true"], 47),
+                                         (["-w", ".04", "-E", "49", lock.name, "true"], 49),
+                                         (["-u", str(lock.fileno())], 0), (["-n", lock.name, "true"], 0)]:
+                        r = subprocess.run(prefix + ["flock"] + args, env=env, capture_output=True,
+                                           pass_fds=(lock.fileno(),), timeout=3)
+                        assert (r.returncode, r.stdout, r.stderr) == (status, b"", b""), r
+                for flags in ([], ["-o"]):
+                    # A live descendant retains the descriptor after the direct child exits unless -o closed it.
+                    p = subprocess.run(prefix + ["flock"] + flags + [lock.name, "sh", "-c",
+                                       "sleep 0.3 </dev/null >/dev/null 2>&1 &"], env=env, check=True)
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        assert flags
+                        fcntl.flock(lock, fcntl.LOCK_UN)
+                    except BlockingIOError:
+                        assert not flags
+                    time.sleep(.4)
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+            count += 12
+        finally:
+            child.terminate()
+    print(count, "control comparisons passed")
 
 if __name__ == "__main__": sys.exit(main())

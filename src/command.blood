@@ -1,0 +1,114 @@
+/// Options stop at the command so its flags belong to it.
+namespace bproc
+
+pub struct Options { flags: std.bytes.Bytes, values: Vec<std.bytes.Bytes>, at: u64 }
+
+pub fn Options.has(o: Options, b: u8) -> bool {
+    std.bytes.find_byte(o.flags, 0, o.flags.len(), b) < o.flags.len()
+}
+
+pub fn problem(mut c: Ctx, code: u8, msg: [u8]) -> bool needs { Sys } {
+    let m = own(c.tool)
+    m.push_str(": ")
+    m.push_bytes(msg)
+    m.push_byte('\n')
+    c.err(m)
+    c.status = code
+    true
+}
+
+pub fn usage_error(mut c: Ctx, code: u8, msg: [u8]) -> bool needs { Sys } {
+    let m = own(msg)
+    m.push_str("\nTry '")
+    m.push_bytes(c.tool)
+    m.push_str(" --help' for more information.")
+    problem(mut c, code, m)
+}
+
+pub fn options(mut c: Ctx, letters: [u8], takes: [u8], longs: [str], code: u8) -> Option<Options> needs { Sys } {
+    let o = Options { flags: own(b""), values: [], at: 1 }
+    while o.at < c.words.len() {
+        let word = own(c.words[o.at])
+        let w = word.view_of()
+        if w.len() < 2 || w[0] != '-' { break }
+        o.at += 1
+        if same(w, b"--") { break }
+        let i: u64 = 1
+        while i < w.len() {
+            let b = w[i]
+            i += 1
+            if b == '-' && i == 2 {
+                let end = std.bytes.find_byte(w, i, w.len(), '=')
+                b = 0
+                for k in 0..longs.len() { if same(w[i..end], longs[k]) { b = letters[k] } }
+                i = if end < w.len() { end + 1 } else { end }
+                if b == 0 || (end < w.len() && std.bytes.find_byte(takes, 0, takes.len(), b) == takes.len()) {
+                    let m = own(b"unrecognized option '")
+                    m.push_bytes(w); m.push_byte(39)
+                    let _ = usage_error(mut c, code, m)
+                    return .None
+                }
+            }
+            if std.bytes.find_byte(letters, 0, letters.len(), b) == letters.len() {
+                let m = own(b"invalid option -- '")
+                m.push_byte(b); m.push_byte(39)
+                let _ = usage_error(mut c, code, m)
+                return .None
+            }
+            o.flags.push_byte(b)
+            if std.bytes.find_byte(takes, 0, takes.len(), b) == takes.len() { o.values.push(own(b"")); continue }
+            if i < w.len() { o.values.push(own(w[i..])); i = w.len() }
+            else if o.at < c.words.len() { o.values.push(own(c.words[o.at])); o.at += 1 }
+            else {
+                let m = own(b"option requires an argument -- '")
+                m.push_byte(b); m.push_byte(39)
+                let _ = usage_error(mut c, code, m)
+                return .None
+            }
+        }
+    }
+    .Some(move o)
+}
+
+pub fn execute(mut c: Ctx, words: Vec<std.bytes.Bytes>) -> bool needs { Sys } {
+    c.flush()
+    let args = CWords.new(words)
+    let _ = Sys.sys_execvp(args.text, args.at)
+    let e = errno()
+    let _ = args.alive()
+    let m = own(b"failed to execute ")
+    m.push_bytes(words[0]); m.push_str(": "); m.push_str(reason(e))
+    problem(mut c, if same(c.tool, b"flock") { 69 } else if e == 2 { 127 } else { 126 }, m)
+}
+
+pub fn child_status(pid: i32) -> u8 needs { Sys } {
+    let status: [i32; 1] = [0]
+    while Sys.sys_wait(pid, mut status, 0) < 0 { if errno() != 4 { return 1 } }
+    let sig = status[0] & 127
+    if sig != 0 { (128 + sig).to_u8() } else { (status[0] >> 8).to_u8() }
+}
+
+pub fn quoted_error(mut c: Ctx, code: u8, msg: [u8], arg: [u8]) -> bool needs { Sys } {
+    let m = own(msg)
+    m.push_str(": '"); m.push_bytes(arg); m.push_byte(39)
+    problem(mut c, code, m)
+}
+
+pub fn duration_ns(d: [u8]) -> Option<u64> {
+    let dot = std.bytes.find_byte(d, 0, d.len(), '.')
+    let ns: u64 = 0
+    if dot > 0 {
+        let .Some(s) = all_u64(d[0..dot]) else { return .None }
+        if s > 2147483647 { return .None }
+        ns = s * 1000000000
+    } else if d.len() < 2 { return .None }
+    if dot < d.len() {
+        let scale: u64 = 100000000
+        for b in d[dot + 1..] {
+            if !is_digit(b) { return .None }
+            ns += (b - '0').to_u64() * scale
+            scale /= 10
+        }
+    }
+    .Some(ns)
+}
