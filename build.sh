@@ -3,7 +3,7 @@
 #
 # Blood emits LLVM IR, clang and lld link it against musl as one piece. Most calls last less than half
 # a millisecond, so the start is what counts, and the rest of this file is about that. Needs blood
-# 0.0.22, clang 16 or newer, lld and musl's development files (musl-tools on Debian and Ubuntu).
+# 0.0.28, clang 16 or newer, lld and musl's development files (musl-tools on Debian and Ubuntu).
 set -eu
 cd "$(dirname "$0")"; out=$(realpath -m "${1:-./bproc}")
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
@@ -14,10 +14,8 @@ sed -i '/^@llvm.global_ctors = /d' "$w"/ir/*.ll
 # Blood's block cache reads /proc/self/environ and maps 2 MiB before the first allocation. Start with
 # it settled as BLOOD_RT_NOCACHE=1 would leave it (0x80000000 | 0x20000000), so blocks are malloc's.
 rt=("$w"/ir/*-rt.ll)
-if grep -q '^@__blood_rt_tls = .*{ i64 4294967296, ' "${rt[@]}"; then
-  sed -i '/^@__blood_rt_tls = /s/{ i64 4294967296, /{ i64 6979321856, /' "${rt[@]}"
-elif grep -Fxq '@__blood_rt_tls = hidden thread_local(initialexec) global [512 x i8] zeroinitializer, align 16' "${rt[@]}"; then
-  # In 0.0.23 the flags still occupy the low 32 bits of slot zero, but the rest starts at zero.
+# The flags are the first word of the thread state, which starts as 512 zeroed bytes.
+if grep -Fxq '@__blood_rt_tls = hidden thread_local(initialexec) global [512 x i8] zeroinitializer, align 16' "${rt[@]}"; then
   printf -v zeros '\\\\00%.0s' {1..508}
   sed -i '/^@__blood_rt_tls = /s/zeroinitializer/c"\\00\\00\\00\\A0'"$zeros"'"/' "${rt[@]}"
 else
