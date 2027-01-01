@@ -127,10 +127,23 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
         let pid = hit.0
         if sends {
             text.clear()
+            // The search took a while, and the number may be another process's by now. So whoever has it is pinned, has to
+            // fit once more, and is the only one who can get the signal.
+            let handle = Sys.sys_call(434, pid.to_i64(), 0, 0)
+            if handle < 0 && errno() is 3 | 22 { continue }
+            // A kernel without pidfds has nothing better than the number.
+            let pinned = handle >= 0
+            if !pinned && !(errno() is 1 | 38) { found_too_many(mut c, pid); continue }
+            let again: Vec<(u64, u64)> = []
+            let judged = g.look_at(mut dir, me, [pid], 0, 1, need, look, mut pattern, utf8, locale is .None, mut again)
+            if !judged || again.len() == 0 || again[0].1 != hit.1 { if pinned { let _ = Sys.sys_close(handle.to_i32()) }; continue }
             // Without a pattern the original never learns the name, and prints none.
             q = no_proc()
             if g.echo && look && !dir.load(pid, 0, NEED_COMM, mut text, mut q) { q.comm = (0, 0) }
-            if Sys.sys_kill(pid.to_i32(), g.signal) == 0 {
+            let done = if pinned { Sys.sys_call4(424, handle, g.signal.to_i64(), 0, 0) >= 0 } else { Sys.sys_kill(pid.to_i32(), g.signal) == 0 }
+            let e = if done { 0 } else { errno() }
+            if pinned { let _ = Sys.sys_close(handle.to_i32()) }
+            if done {
                 sent += 1
                 if g.echo {
                     clean_all(mut c.out, text.view_range(q.comm.0, q.comm.1), utf8, false)
@@ -140,7 +153,6 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
                 }
                 continue
             }
-            let e = errno()
             // Whoever ended meanwhile needs no signal any more.
             if e == 3 { continue }
             let m = own(b"pkill: killing pid ")
@@ -170,6 +182,12 @@ pub fn pgrep(mut c: Ctx, sends: bool) -> bool needs { Sys, Kids } {
     if g.count { c.out.push_u64(found.len()); c.out.push_byte('\n') } else if !first { c.out.push_byte('\n') }
     c.status = if (if sends { sent } else { found.len() }) > 0 { 0 } else { 1 }
     true
+}
+
+/// With no file left to open nobody can be pinned, and then nobody gets a signal.
+priv fn found_too_many(mut c: Ctx, pid: u64) needs { Sys } {
+    let why = reason(errno())
+    c.err("pkill: killing pid $pid failed: $why\n")
 }
 
 /// Looks at `pids[from..to]`, and notes those that fit with the time they started. `false` when a

@@ -52,7 +52,7 @@ def inner(words):
     num = {str(p): f"#{i}" for i, p in enumerate(pids)}
     if os.path.basename(words[0]) == "killall":
         # Its help has words of its own, and the original's `-e` names everybody whose name was cut off, whoever was asked for.
-        err = re.sub(rb"(?s)Usage: .*", b"Usage\n", err); err = re.sub(rb"(?m)^killall: skipping partial match .*\n", b"", err)
+        err = re.sub(rb"(?s)Usage: .*", b"Usage\n", err); err = re.sub(rb"(?m)^killall: skipp(?:ing partial match|ed) .*\n", b"", err)
     say = lambda b: " ".join(num.get(w.strip("():,)"), w) for w in re.sub(r"\((\d+)\)", r" \1 ", b.decode(errors="replace")).split())
     print(json.dumps([fate, r.returncode, say(r.stdout), say(err)] + (["handed"] if b": to the original: " in r.stderr else [])))
 

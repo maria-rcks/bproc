@@ -21,7 +21,7 @@ Batch output uses the terminal width up to 512 columns. With output redirected, 
 
 **`killall`** is stricter than the original, because what it hits can't be taken back:
 
-- The kernel keeps 15 letters of a name. For a longer one the original takes any process that begins with the same 15 when it can't see the whole name. Here the whole name has to be known, from the first word of the command, the program's file or the path of a script, or the process is skipped. So `-e` is always on. A process that was started under another name is still found by the name of its file.
+- The kernel keeps 15 letters of a name. For a longer one the original takes any process that begins with the same 15 when it can't see the whole name. Here the whole name has to be known, from the first word of the command, the program's file or the path of a script, or the process is skipped. So `-e` is always on. For every process that is skipped and could have been meant there is a line on standard error, unless `-q` is given, and when nobody else was hit the exit status is 1. A process that was started under another name is still found by the name of its file.
 - Each process is pinned with a pidfd before it is looked at. If it ends and another one gets its number, that one gets no signal. A kernel without pidfds gives an error.
 - `-g` pins the leader of the group as well, on Linux 6.9 and newer. Before that, and for a group whose leader has ended, the signal goes to the group's number right after another look.
 - An empty pattern (`killall -r ""`) fits nobody, where the original takes everybody.
@@ -46,6 +46,8 @@ Batch output uses the terminal width up to 512 columns. With output redirected, 
 - `/dev/root` in the list appears by its real name.
 
 An original counts as there when anything of its name is in the usual folders, in those of NixOS, in `/usr/local`, or in `PATH`, even a script or a file that can't be read.
+
+`pkill` pins each process with a pidfd, looks at it once more and signals only that one, so a process that got the number in between is safe. On kernels without pidfds the signal goes to the number. `kill` always takes the number, which is what it was given.
 
 `pkill` and `kill` can't be taken back. A pattern that might match more here than in the original goes to the original, before anything was sent.
 

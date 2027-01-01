@@ -210,6 +210,16 @@ priv fn small_of(d: [u8]) -> std.bytes.Bytes {
     b
 }
 
+/// Whether a process could be meant of whose name only the first 15 letters are known.
+priv fn KillAll.may_be(mut k: KillAll, comm: [u8]) -> bool needs { Sys } {
+    let utf8 = utf8_locale() ?? false
+    for i in 0..k.list.len() {
+        if k.list[i].path || k.list[i].name.len() == 0 { continue }
+        if if k.regexp { k.list[i].pattern.matches(comm, utf8) } else if k.fold { starts(small_of(k.list[i].name), small_of(comm)) } else { starts(k.list[i].name, comm) } { return true }
+    }
+    false
+}
+
 /// Which of the wanted names this process has: the first that fits.
 priv fn KillAll.which(mut k: KillAll, mut dir: ProcDir, pid: u64, name: Option<std.bytes.Bytes>) -> Option<u64> needs { Sys } {
     let utf8 = utf8_locale() ?? false
@@ -311,7 +321,12 @@ priv fn KillAll.visit(mut k: KillAll, mut c: Ctx, mut dir: ProcDir, pid: u64, ha
     let at: u64 = 0
     if k.list.len() > 0 {
         let .Some(i) = k.which(mut dir, pid, name) else {
-            if k.verbose && name is .None { for w in k.list { if starts(w.name, comm) { let m = own(b"killall: skipping partial match "); clean_all(mut m, comm, utf8_locale() ?? false, false); m.push_str("($pid)\n"); c.err(m); break } } }
+            if name is .None && !k.quiet && k.may_be(comm) {
+                let m = own(b"killall: skipped ")
+                clean_all(mut m, comm, utf8_locale() ?? false, false)
+                m.push_str("($pid): its name is cut off after 15 letters, and the whole one can't be found out\n")
+                c.err(m)
+            }
             return false
         }
         at = i
