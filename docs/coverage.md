@@ -17,7 +17,19 @@ Batch output uses the terminal width up to 512 columns. With output redirected, 
 
 `top` measures for a tenth of a second before the first frame, like the original, which waits as long once more before it starts. With characters past ASCII in a name and a UTF-8 language the original answers. Without one, bproc ends with an error.
 
-`watch`, `pstree`, `fuser`, `lsblk`, `findmnt`, `netstat`, `setsid`, `flock`, `renice`, `ionice`, `taskset` and `vmstat` are names it knows and hands over for now.
+`watch`, `pstree`, `fuser`, `lsblk`, `findmnt`, `netstat`, `setsid`, `flock`, `renice`, `ionice`, `taskset`, `vmstat`, `killall`, `pmap` and `pwdx` never hand over, see [the guide](guide.md).
+
+**`killall`** is stricter than the original, because what it hits can't be taken back:
+
+- The kernel keeps 15 letters of a name. For a longer one the original takes any process that begins with the same 15 when it can't see the whole name. Here the whole name has to be known, from the first word of the command, the program's file or the path of a script, or the process is skipped. So `-e` is always on. A process that was started under another name is still found by the name of its file.
+- Each process is pinned with a pidfd before it is looked at. If it ends and another one gets its number, that one gets no signal. A kernel without pidfds gives an error.
+- `-g` pins the leader of the group as well, on Linux 6.9 and newer. Before that, and for a group whose leader has ended, the signal goes to the group's number right after another look.
+- An empty pattern (`killall -r ""`) fits nobody, where the original takes everybody.
+- `-n` with a process that isn't there is an error, where the original looks in all process spaces.
+- Every answer to `-i` is a line of its own, and `-w` ends when the processes have ended, also if nobody has collected them yet.
+- `-Z` is refused, and so are patterns that `pgrep` would hand over.
+
+**`pmap`** has all forms but the files with settings (`-c`, `-C`, `-n`, `-N`). `-A` also counts for `-X` and `-XX`, which the original ignores, and control characters in names of files are `?` there too.
 
 **A wrong call,** such as `ps -o nope`, `free -s x` or `pgrep '('`, ends with the original's own status where there is none, so a script can tell it from an answer. That is 1, for `pgrep` and `pkill` 2 and for `ss` 255. A call that is right and only not done here ends with 127. When it can't be told which of the two it is, that is 127 as well. So it is for most unknown words behind `ps -o`: `ps` knows more of them than it lists, and only those of up to four letters are all known here.
 

@@ -228,3 +228,113 @@ pkill -u +33
 pkill -u -33
 pkill -u www-data
 pkill -u www-data,root -x worker
+<Ny\n killall -i node
+<Y\n killall -i node
+<\n killall -i node
+<n\n killall -i node
+<n\nn\n killall -iv sleep
+<q\n killall -i node
+<x\ny\n killall -i node
+<y killall -i node
+<y\n killall -i -q -v vite
+<y\n killall -i -s HUP sleep
+<y\n killall -i node
+<y\n killall -iq node
+<y\n killall -iv node
+<y\nn\n killall -i sleep
+<y\ny\n killall -i -0 node
+<yes\n killall -i node
+killall ''
+killall - sleep
+killall -- -KILL sleep
+killall -- -v sleep
+killall --regex -v sl
+killall --verbose --exact sleep
+killall -0 -v sleep
+killall -9
+killall -CHLD -v sleep
+killall -CLD sleep
+killall -I -v LONG-NAME-FOR-KILL
+killall -I -v LONG-NAME-FOR-KILLALL
+killall -I -v SLEEP
+killall -INT -v sleep
+killall -IO -v sleep
+killall -IO sleep
+killall -KILL -- sleep
+killall -TERM
+killall -e
+killall -g -v server
+killall -g -v server server2
+killall -g -v vite
+killall -g sleep
+killall -i node
+killall -o 1h -v sleep
+killall -o 1s -v sleep
+killall -q -u nobody
+killall -q nosuch sleep
+killall -qv nosuch sleep
+killall -r
+killall -r -v '^long'
+killall -r -v 'killall$'
+killall -r -v 'my.app'
+killall -r -v /tmp/crowd/sleep
+killall -s '' sleep
+killall -s 0 node nosuch
+killall -s SIGTERM -v sleep
+killall -s TERM
+killall -s TERM,KILL sleep
+killall -u 0 -v sleep
+killall -u 1000 -v
+killall -u nobody -v
+killall -u root -v sleep node
+killall -uroot -v sleep
+killall -v '*'
+killall -v 'app'
+killall -v 'next-server (v1'
+killall -v 'next-server (v15)'
+killall -v -- sleep
+killall -v -1 sleep
+killall -v -I -u root SLEEP
+killall -v -I sleep Sleep
+killall -v -r 'a{2}'
+killall -v -u daemon,root sleep
+killall -v ./sleep
+killall -v /tmp/crowd
+killall -v /tmp/crowd/
+killall -v /tmp/crowd/../crowd/sleep
+killall -v /tmp/crowd/sleep
+killall -v /tmp/zoo-wait
+killall -v long-name-for-empty
+killall -v long-name-for-k
+killall -v long-name-for-kilXXXX
+killall -v long-name-for-kill
+killall -v long-name-for-killall
+killall -v long-name-for-nobody
+killall -v next-server
+killall -v renamed-to-something
+killall -v sleep
+killall -v sleep --
+killall -v sleep Sleep
+killall -v sleep node
+killall -v sleep nosuch node
+killall -v sleep sleep
+killall -v sleep/
+killall -v stubborn
+killall -v zoo-wait
+killall -vr '^(sleep|node)$'
+killall -vr 'app|node'
+killall -vr 'my\.app'
+killall -vr 'my\.app' 'node('
+killall -vr 'slee[p-z]'
+killall -vu root sleep
+killall -w -0 nosuch
+killall -y '1 h' -v sleep
+killall -y -1s -v sleep
+killall -y 1M -v sleep
+killall -y 1h
+killall -y 1h -v sleep
+killall -y 1w -v sleep
+killall -y 1y -v sleep
+killall -y 5 sleep
+killall -y 5x sleep
+killall -y x sleep

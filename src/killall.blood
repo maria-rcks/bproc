@@ -1,0 +1,354 @@
+/// `killall`: a signal to every process of a name.
+///
+/// Nobody may be hit whose name isn't exactly the one that was asked for. The kernel keeps only 15 letters of a name, so
+/// for longer ones there has to be a proof, see `name_of`. Each process is pinned before it is looked at, and the signal goes
+/// to that one and never to its number, which another process may have by then.
+namespace bproc
+
+struct Wanted {
+    name: std.bytes.Bytes
+    /// A path names the program's file, whatever the process calls itself.
+    path: bool
+    dev: u64 = 0
+    ino: u64 = 0
+    pattern: Pattern
+    hit: bool = false
+}
+
+struct KillAll {
+    signal: i32 = 15
+    list: Vec<Wanted>
+    regexp: bool = false
+    fold: bool = false
+    group: bool = false
+    ask: bool = false
+    quiet: bool = false
+    verbose: bool = false
+    wait: bool = false
+    user: Option<u32> = .None
+    /// Only this process space, if any.
+    space: std.bytes.Bytes
+    /// Seconds, or a negative number for any.
+    younger: f64 = -1.0
+    older: f64 = -1.0
+}
+
+priv const SYS_PIDFD_SIGNAL: i64 = 424
+priv const SYS_PIDFD_OPEN: i64 = 434
+/// The signal goes to the whole group that the pinned process leads. Linux has it since 6.9.
+priv const TO_GROUP: i64 = 4
+
+priv const KILLALL_SHORT: str = "eIgiqrvwsuoynVlhZ"
+priv const KILLALL_LONG: [str; 17] = ["exact", "ignore-case", "process-group", "interactive", "quiet", "regexp", "verbose", "wait", "signal", "user", "older-than", "younger-than", "ns", "version", "list", "help", "context"]
+priv const KILLALL_VALUED: str = "suoynZ"
+
+priv fn killall_usage(mut c: Ctx) -> bool needs { Sys } {
+    c.err(b"Usage: killall [OPTION]... NAME...\n  -s, --signal NAME, -NAME   this signal instead of TERM\n  -u, --user NAME            only processes of this user; then names may be left out\n  -o, --older-than TIME      only those that run longer; -y, --younger-than for shorter\n                             TIME is a number and one of s m h d w M y\n  -I, --ignore-case          small and capital letters are the same\n  -r, --regexp               each NAME is an extended regular expression\n  -n, --ns PID               only processes in the process space of PID\n  -g, --process-group        the whole group of each\n  -i, --interactive          ask before each\n  -w, --wait                 wait until they have ended\n  -v, --verbose              say who got the signal\n  -q, --quiet                don't say when nobody was found\n  -l, --list                 names of signals\n  -e, --exact                always on: a long NAME never stands for others that begin like it\nA NAME with a slash is the file of the program.\n")
+    c.status = 1
+    true
+}
+
+/// The number for `HUP`, `SIGHUP` or `1`.
+priv fn killall_signal(name: [u8]) -> Option<i32> {
+    if all_u64(name) is .Some(n) { return if n < 1000 { .Some(n.to_i32()) } else { .None } }
+    if name.len() == 0 || is_digit(name[0]) { .None } else { signal_of(name) }
+}
+
+/// `5s`, `1.5h`: the seconds.
+priv fn age_of(d: [u8]) -> Option<f64> {
+    if d.len() < 2 { return .None }
+    let .Some(ns) = duration_ns(d[0..d.len() - 1]) else { return .None }
+    let unit: f64 = match d[d.len() - 1] { 's' => 1.0, 'm' => 60.0, 'h' => 3600.0, 'd' => 86400.0, 'w' => 604800.0, 'M' => 2629746.0, 'y' => 31556952.0, _ => return .None }
+    .Some(ns.to_f64() / 1000000000.0 * unit)
+}
+
+/// Where `/proc/PID/NAME` leads, or nothing.
+priv fn ProcDir.leads(mut dir: ProcDir, pid: u64, name: [u8]) -> std.bytes.Bytes needs { Sys } {
+    dir.at(pid, name)
+    let b: [u8; 4096] = [0; 4096]
+    let n = Sys.sys_readlinkat(dir.fd, dir.path, mut b)
+    if n > 0 && n < 4096 { own(b[0..n.to_u64()]) } else { own(b"") }
+}
+
+/// The words of the command, and what is wrong with them. False when there is nothing to do any more.
+priv fn KillAll.read(mut k: KillAll, mut c: Ctx, mut dir: ProcDir) -> bool needs { Sys } {
+    let names: Vec<std.bytes.Bytes> = []
+    let i: u64 = 1
+    let literal = false
+    while i < c.words.len() {
+        let word = own(c.words[i])
+        let w = word.view_of()
+        i += 1
+        if literal || w.len() < 2 || w[0] != '-' { names.push(own(w)); continue }
+        if same(w, b"--") { literal = true; continue }
+        // `-I` is an option and `-INT` a signal.
+        if w[1] != '-' && (is_digit(w[1]) || (w[1] >= 'A' && w[1] <= 'Z')) {
+            if killall_signal(w[1..]) is .Some(n) { k.signal = n; continue }
+            if std.bytes.find_byte(KILLALL_SHORT, 0, KILLALL_SHORT.len(), w[1]) == KILLALL_SHORT.len() || (w.len() > 2 && w[2] >= 'A' && w[2] <= 'Z') { return k.no_signal(mut c, w[1..]) }
+        }
+        let at: u64 = 1
+        while at < w.len() {
+            let b = w[at]
+            at += 1
+            let given = false
+            if b == '-' && at == 2 {
+                let end = std.bytes.find_byte(w, 2, w.len(), '=')
+                b = 0
+                // A beginning is enough when it means only one.
+                let fits: u64 = 0
+                for n in 0..KILLALL_LONG.len() { if end > 2 && starts(KILLALL_LONG[n], w[2..end]) { if same(KILLALL_LONG[n], w[2..end]) { fits = 1; b = KILLALL_SHORT.byte(n); break }; fits += 1; b = KILLALL_SHORT.byte(n) } }
+                given = end < w.len()
+                if fits != 1 || (given && std.bytes.find_byte(KILLALL_VALUED, 0, KILLALL_VALUED.len(), b) == KILLALL_VALUED.len()) { let _ = killall_usage(mut c); return false }
+                at = if given { end + 1 } else { end }
+            }
+            let v = own(b"")
+            if std.bytes.find_byte(KILLALL_VALUED, 0, KILLALL_VALUED.len(), b) < KILLALL_VALUED.len() {
+                if given || at < w.len() { v.push_bytes(w[at..]) } else if i < c.words.len() { v.push_bytes(c.words[i]); i += 1 } else { let _ = killall_usage(mut c); return false }
+                at = w.len()
+            }
+            match b {
+                'e' => {}
+                'I' => k.fold = true
+                'g' => k.group = true
+                'i' => k.ask = true
+                'q' => k.quiet = true
+                'r' => k.regexp = true
+                'v' => k.verbose = true
+                'w' => k.wait = true
+                's' => { let .Some(n) = killall_signal(v) else { return k.no_signal(mut c, v) }; k.signal = n }
+                'u' => {
+                    let users = Names.new(false)
+                    let id = users.number(v)
+                    if id is .None { let m = own(b"Cannot find user "); m.push_bytes(v); m.push_byte('\n'); c.err(m); c.status = 1; return false }
+                    k.user = id
+                }
+                'o' | 'y' => {
+                    let .Some(t) = age_of(v) else { c.err(b"Invalid time format\n"); let _ = killall_usage(mut c); return false }
+                    if b == 'o' { k.older = t } else { k.younger = t }
+                }
+                'n' => {
+                    let n = all_u64(v) ?? 0
+                    if n != 0 { k.space = dir.leads(n, b"/ns/pid\0") }
+                    if n == 0 || k.space.len() == 0 { let _ = problem(mut c, 1, b"cannot tell the process space of that process"); return false }
+                }
+                'V' => { c.out.push_str("killall (bproc)\n"); return false }
+                'l' => {
+                    for n in 0..SIGNALS.len() { c.out.push_str(SIGNALS[n]); c.out.push_byte(if n == 15 || n + 1 == SIGNALS.len() { '\n' } else { ' ' }) }
+                    return false
+                }
+                // It would have to say no to everybody, or hit somebody without looking.
+                'Z' => { let _ = problem(mut c, 1, b"security contexts are not supported"); return false }
+                _ => { let _ = killall_usage(mut c); return false }
+            }
+        }
+    }
+    if names.len() == 0 && k.user is .None { let _ = killall_usage(mut c); return false }
+    for n in names {
+        let w = Wanted { name: own(n), path: !k.regexp && std.bytes.find_byte(n, 0, n.len(), '/') < n.len(), pattern: Pattern.empty() }
+        if w.path {
+            let st = std.sys.zero_stat()
+            if Sys.sys_statat(AT_CWD, c_path(n), mut st, 0) != 0 {
+                let m = own(n); m.push_str(": "); m.push_str(reason(errno())); m.push_byte('\n')
+                c.err(m); c.status = 1
+                return false
+            }
+            w.dev = std.sys.stat_dev(st); w.ino = std.sys.stat_ino(st)
+        } else if k.regexp && n.len() > 0 {
+            let .Some(p) = Pattern.new(n, utf8_locale() ?? false, k.fold, false) else {
+                let m = own(if broken_pattern(n).len() > 0 { "Bad regular expression: " } else { "this regular expression is not supported: " })
+                m.push_bytes(n)
+                let _ = problem(mut c, 1, m)
+                return false
+            }
+            w.pattern = move p
+        }
+        k.list.push(move w)
+    }
+    true
+}
+
+priv fn KillAll.no_signal(k: KillAll, mut c: Ctx, name: [u8]) -> bool needs { Sys } {
+    let _ = k.signal
+    let m = own(name)
+    m.push_str(": unknown signal; killall -l lists signals.\n")
+    c.err(m)
+    c.status = 1
+    false
+}
+
+/// The name of a process, if it is beyond doubt. Up to 14 letters that is what the kernel says. With 15 it may have cut the
+/// name off, so the whole one is taken from the first word of the command, or else from the program's file, if one of them goes
+/// on from there. For a script it is the word with the script's path, but only where the program itself is called something else.
+/// Without a proof there is no name, and nobody is hit.
+priv fn ProcDir.name_of(mut dir: ProcDir, pid: u64, comm: [u8]) -> Option<std.bytes.Bytes> needs { Sys } {
+    if comm.len() < 15 { return .Some(own(comm)) }
+    let _ = dir.read(pid, 0, b"/cmdline\0")
+    let words = own(dir.buf)
+    let d = words.view_of()
+    let end = std.bytes.find_byte(d, 0, d.len(), 0)
+    let first = base_of(d[0..end])
+    if starts(first, comm) { return .Some(move first) }
+    let exe = dir.leads(pid, b"/exe\0")
+    if exe.len() == 0 { return .None }
+    let file = base_of(exe)
+    let gone = b" (deleted)"
+    if file.len() > gone.len() && same(file.view_of()[file.len() - gone.len()..], gone) { file.truncate(file.len() - gone.len()) }
+    if starts(file, comm) { return .Some(move file) }
+    let at = end + 1
+    while at < d.len() {
+        end = std.bytes.find_byte(d, at, d.len(), 0)
+        let word = base_of(d[at..end])
+        if starts(word, comm) { return .Some(move word) }
+        at = end + 1
+    }
+    .None
+}
+
+priv fn small_of(d: [u8]) -> std.bytes.Bytes {
+    let b = own(b"")
+    for x in d { b.push_byte(if x >= 'A' && x <= 'Z' { x + 32 } else { x }) }
+    b
+}
+
+/// Which of the wanted names this process has: the first that fits.
+priv fn KillAll.which(mut k: KillAll, mut dir: ProcDir, pid: u64, name: Option<std.bytes.Bytes>) -> Option<u64> needs { Sys } {
+    let utf8 = utf8_locale() ?? false
+    for i in 0..k.list.len() {
+        if k.list[i].path {
+            let st = std.sys.zero_stat()
+            dir.at(pid, b"/exe\0")
+            if Sys.sys_statat(dir.fd, dir.path, mut st, 0) == 0 && std.sys.stat_dev(st) == k.list[i].dev && std.sys.stat_ino(st) == k.list[i].ino { return .Some(i) }
+            continue
+        }
+        if name is .Some(n) {
+            let fits = if k.list[i].name.len() == 0 { false } else if k.regexp { !k.list[i].pattern.unsure(n) && k.list[i].pattern.matches(n, utf8) } else if k.fold { same(small_of(n), small_of(k.list[i].name)) } else { same(n, k.list[i].name) }
+            if fits { return .Some(i) }
+        }
+    }
+    .None
+}
+
+/// Asks on standard output, as long as the answer is neither yes nor no. The end of the input is a no.
+priv fn KillAll.agreed(k: KillAll, mut c: Ctx, who: [u8]) -> bool needs { Sys } {
+    loop {
+        c.out.push_str(if k.signal == 15 || k.signal == 9 { "Kill " } else { "Signal " })
+        c.out.push_bytes(who)
+        c.out.push_str(" ? (y/N) ")
+        c.flush()
+        let answer: u8 = 0
+        let any = false
+        let b: [u8; 1] = [0]
+        loop {
+            let n = Sys.sys_read(0, mut b)
+            if n < 0 && errno() == 4 { continue() }
+            if n <= 0 { if !any { return false }; break }
+            any = true
+            if b[0] == '\n' { break }
+            if answer == 0 && b[0] != ' ' { answer = b[0] }
+            continue()
+        }
+        if answer is 'y' | 'Y' { return true }
+        if answer is 0 | 'n' | 'N' { return false }
+        continue()
+    }
+}
+
+pub fn killall(mut c: Ctx) -> bool needs { Sys } {
+    let dir = ProcDir.open()
+    let k = KillAll { list: [], space: own(b"") }
+    if !k.read(mut c, mut dir) { return true }
+    if !dir.own_numbers() { return problem(mut c, 1, b"cannot identify processes in /proc") }
+    let me = Sys.sys_getpid().to_u64()
+    let need: u32 = NEED_STAT | (if k.user is .Some(_) { NEED_OWNER } else { 0 })
+    let any = false
+    let groups: Vec<u64> = []
+    let waiting: Vec<i32> = []
+    for pid in dir.pids() {
+        if pid == me { continue }
+        // From here on the signal can only go to this process, whoever has its number later.
+        let handle = Sys.sys_call(SYS_PIDFD_OPEN, pid.to_i64(), 0, 0)
+        if handle < 0 {
+            let e = errno()
+            if e is 3 | 22 { continue }
+            return problem(mut c, 1, if e == 38 { "this kernel can't pin processes (pidfd_open)" } else { reason(e) })
+        }
+        if k.visit(mut c, mut dir, pid, handle, need, mut groups) {
+            any = true
+            if k.wait { waiting.push(handle.to_i32()); continue }
+        }
+        let _ = Sys.sys_close(handle.to_i32())
+    }
+    for h in waiting {
+        // Readable once the process has ended.
+        let set: [i32; 2] = [h, 1]
+        while Sys.sys_poll(mut set, 1, -1) < 0 { if errno() != 4 { break } }
+    }
+    if k.list.len() == 0 { c.status = if any { 0 } else { 1 } }
+    for w in k.list {
+        if w.hit { continue }
+        c.status = 1
+        if k.quiet { continue }
+        let m = own(w.name)
+        m.push_str(": no process found\n")
+        c.err(m)
+    }
+    true
+}
+
+/// Looks at one pinned process, and sends the signal if it is wanted. True when that went well.
+priv fn KillAll.visit(mut k: KillAll, mut c: Ctx, mut dir: ProcDir, pid: u64, handle: i64, need: u32, mut groups: Vec<u64>) -> bool needs { Sys } {
+    let text = own(b"")
+    let q = no_proc()
+    if !dir.load(pid, 0, need, mut text, mut q) { return false }
+    if k.user is .Some(u) && q.euid != u { return false }
+    if k.younger >= 0.0 || k.older >= 0.0 {
+        let age = uptime_now() - q.start.to_f64() / 100.0
+        if (k.younger >= 0.0 && age > k.younger) || (k.older >= 0.0 && age < k.older) { return false }
+    }
+    if k.space.len() > 0 && !same(dir.leads(pid, b"/ns/pid\0"), k.space) { return false }
+    let comm = text.view_range(q.comm.0, q.comm.1)
+    let name: Option<std.bytes.Bytes> = dir.name_of(pid, comm)
+    let at: u64 = 0
+    if k.list.len() > 0 {
+        let .Some(i) = k.which(mut dir, pid, name) else {
+            if k.verbose && name is .None { for w in k.list { if starts(w.name, comm) { let m = own(b"killall: skipping partial match "); clean_all(mut m, comm, utf8_locale() ?? false, false); m.push_str("($pid)\n"); c.err(m); break } } }
+            return false
+        }
+        at = i
+    }
+    let who = own(b"")
+    if name is .Some(n) { clean_all(mut who, n, utf8_locale() ?? false, false) } else { clean_all(mut who, comm, utf8_locale() ?? false, false) }
+    // A group of another process space has no number here.
+    if k.group && q.pgrp == 0 { return false }
+    let repeated = k.group && groups.contains(q.pgrp)
+    if k.group { who.push_str("(pgid "); who.push_u64(q.pgrp) } else { who.push_byte('('); who.push_u64(pid) }
+    who.push_byte(')')
+    if repeated { if k.list.len() > 0 { k.list[at].hit = true }; return true }
+    if k.ask && !k.agreed(mut c, who) { return false }
+    let sent = if k.group { groups.push(q.pgrp); signal_group(mut dir, pid, q.pgrp, handle, k.signal) } else { Sys.sys_call4(SYS_PIDFD_SIGNAL, handle, k.signal.to_i64(), 0, 0) >= 0 }
+    if !sent {
+        let e = errno()
+        // Whoever ended meanwhile needs no signal any more.
+        if e != 3 { let m = own(who); m.push_str(": "); m.push_str(reason(e)); m.push_byte('\n'); c.err(m) }
+        return false
+    }
+    if k.list.len() > 0 { k.list[at].hit = true }
+    if k.verbose { let n = k.signal; let m = own(b"Killed "); m.push_bytes(who); m.push_str(" with signal "); m.push_u64(n.to_u64()); m.push_byte('\n'); c.err(m) }
+    true
+}
+
+/// A signal to the group of the pinned process `pid`. The leader is pinned too, and then `pid` has to be in that group still.
+/// Without a leader, or on an older kernel, the number has to do: it can't change hands while `pid` lives and is in the group.
+priv fn signal_group(mut dir: ProcDir, pid: u64, group: u64, handle: i64, sig: i32) -> bool needs { Sys } {
+    let leader = Sys.sys_call(SYS_PIDFD_OPEN, group.to_i64(), 0, 0)
+    let text = own(b"")
+    let q = no_proc()
+    let still = dir.load(pid, 0, NEED_STAT, mut text, mut q) && q.pgrp == group && Sys.sys_call4(SYS_PIDFD_SIGNAL, handle, 0, 0, 0) >= 0
+    if leader >= 0 && still {
+        let sent = Sys.sys_call4(SYS_PIDFD_SIGNAL, leader, sig.to_i64(), 0, TO_GROUP) >= 0
+        let e = errno()
+        let _ = Sys.sys_close(leader.to_i32())
+        if sent || e != 22 { return sent }
+    } else if leader >= 0 { let _ = Sys.sys_close(leader.to_i32()) }
+    still && Sys.sys_kill(0 - group.to_i32(), sig) == 0
+}

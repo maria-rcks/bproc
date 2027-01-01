@@ -10,6 +10,8 @@ The following commands handle their own options and errors. They work with `BPRO
 - `flock -w 2 -E 75 /path/to/lock COMMAND` waits up to two seconds. Children inherit the lock unless you use `-o`. A descriptor number alone locks the caller's open file description until unlock or last close.
 - `setsid -fw COMMAND` starts a separate session and waits. `renice` and `ionice` work on processes, process groups and users. The kernel must implement `ioprio_get` and `ioprio_set` for I/O priorities.
 - `ps -C NAME -o pid,comm --sort pid` accepts repeated names and `--ppid`. `pstree -sp PID` includes ancestors. `fuser` looks up files and TCP or UDP ports and uses pidfds for signals.
+- `killall NAME` signals every process of exactly that name, also past the 15 letters that the kernel keeps, and returns 1 when a name fits nobody. Use `-v` to see who was hit, `-0` to only look, `-u USER`, `-o 1h` and `-y 1h` to choose by owner and age, `-r` for patterns and a path for the file of a program. [Where it is stricter](coverage.md) than the original.
+- `pmap PID` lists the memory of a process, `-x` with what is in memory and `-X` with the kernel's counts. `pwdx PID` prints its working directory.
 - `findmnt -T PATH` reads mountinfo. `lsblk` uses sysfs or the kernel partition list. Both accept `-o` for columns, `-r` for raw output and `-J` for JSON.
 - `netstat -lntup` lists listening sockets and owners. `netstat -rn` reads the IPv4 routing table. `vmstat 1 5` prints five samples. `watch -n 1 COMMAND` repeats a shell command, or use `-x` for direct execution.
 

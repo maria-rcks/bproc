@@ -6,7 +6,7 @@ pub fn main() -> u8 {
     provide { Sys, Kids, Mounts, std.sys.SystemEnv } { start() }
 }
 
-priv const TOOLS: str = " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat "
+priv const TOOLS: str = " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat killall pmap pwdx "
 
 priv fn start() -> u8 needs { Sys, Kids, Mounts, std.sys.Env } {
     let words: Vec<std.bytes.Bytes> = []
@@ -68,6 +68,9 @@ priv fn native_command(mut c: Ctx) -> bool needs { Sys, Kids, Mounts } {
             }
         }
     }
+    if same(c.tool, b"killall") { return killall(mut c) }
+    if same(c.tool, b"pmap") { return pmap(mut c) }
+    if same(c.tool, b"pwdx") { return pwdx(mut c) }
     if same(c.tool, b"fuser") { return fuser(mut c) }
     if same(c.tool, b"findmnt") { return findmnt(mut c) }
     if same(c.tool, b"lsblk") { return lsblk(mut c) }

@@ -1,0 +1,309 @@
+/// `pmap`, what the memory of a process is made of, and `pwdx`, which folder it works in.
+namespace bproc
+
+priv const PMAP_USAGE: str = "Usage: pmap [OPTION]... PID...\n  -x, --extended         with what is in memory and what was changed\n  -X, -XX                what the kernel counts, or all of it\n  -d, --device           with offsets and devices\n  -p, --show-path        files with their whole path\n  -q, --quiet            without the lines above and below\n  -A, --range=LOW[,HIGH] only what lies there\n"
+
+/// One line of `maps`, and the block behind it in `smaps`.
+struct Area { from: u64, to: u64, perm: [u8], offset: u64, major: u64, minor: u64, inode: [u8], file: [u8], rest: [u8], address: [u8], at: [u8], device: [u8] }
+
+/// Takes the area at `at`. In `smaps` lines with a name and a colon follow, which begin with a capital letter.
+priv fn next_area(d: [u8], mut at: u64) -> Option<Area> {
+    if at >= d.len() { return .None }
+    let end = std.bytes.find_byte(d, at, d.len(), '\n')
+    let line = d[at..end]
+    let cut: [u64; 6] = [0; 6]
+    let k: u64 = 0
+    // from-to perm offset device inode, and the name behind blanks
+    for i in 0..5 { k = std.bytes.find_byte(line, k, line.len(), ' '); cut[i] = k; if k < line.len() { k += 1 } }
+    while k < line.len() && line[k] == ' ' { k += 1 }
+    let dash = std.bytes.find_byte(line, 0, cut[0], '-')
+    if dash == cut[0] || cut[3] >= line.len() { return .None }
+    let device = line[cut[2] + 1..cut[3]]
+    let colon = std.bytes.find_byte(device, 0, device.len(), ':')
+    at = if end < d.len() { end + 1 } else { end }
+    let block = at
+    while at < d.len() && d[at] >= 'A' && d[at] <= 'Z' { let e = std.bytes.find_byte(d, at, d.len(), '\n'); at = if e < d.len() { e + 1 } else { e } }
+    .Some(Area { from: hex_of(line[0..dash]), to: hex_of(line[dash + 1..cut[0]]), perm: line[cut[0] + 1..cut[1]], offset: hex_of(line[cut[1] + 1..cut[2]]), major: hex_of(device[0..colon]), minor: hex_of(device[(if colon < device.len() { colon + 1 } else { colon })..]), inode: line[cut[3] + 1..cut[4]], file: line[k..], rest: d[block..at], address: line[0..dash], at: line[cut[1] + 1..cut[2]], device })
+}
+
+/// Appends a name that may come from a stranger. Like the original it knows no letters past ASCII here.
+priv fn put_name(mut out: std.bytes.Bytes, d: [u8]) {
+    for b in d { out.push_byte(if b < 32 || b > 126 { '?' } else { b }) }
+}
+
+/// What an area is called: its file, or what else it is.
+priv fn put_mapping(mut out: std.bytes.Bytes, a: Area, whole: bool) {
+    if starts(a.file, b"/SYSV") && a.major == 0 { out.push_str("  [ shmid=0x"); put_hex(mut out, all_u64(a.inode) ?? 0, 1); out.push_str(" ]"); return }
+    if !starts(a.file, b"/") { out.push_str(if same(a.file, b"[stack]") { "  [ stack ]" } else { "  [ anon ]" }); return }
+    put_name(mut out, if whole { a.file } else { a.file[(std.bytes.rfind_byte(a.file, '/') ?? 0) + 1..] })
+}
+
+struct Shown { kind: u8, every: bool, whole: bool, quiet: bool, low: u64, high: u64 }
+
+priv fn Shown.takes(s: Shown, a: Area) -> bool { a.from <= s.high && a.to > s.low }
+
+/// A number in the range, by sixteens.
+priv fn address_of(d: [u8]) -> Option<u64> {
+    let v = if starts(d, b"0x") || starts(d, b"0X") { d[2..] } else { d }
+    if v.len() == 0 || v.len() > 16 { return .None }
+    for b in v { if !(is_digit(b) || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')) { return .None } }
+    .Some(hex_of(v))
+}
+
+/// `123` or `/proc/123`. 0 for anything else.
+priv fn process_of(d: [u8]) -> u64 {
+    let v = if starts(d, b"/proc/") { d[6..] } else { d }
+    let n = if v.len() == 0 || v[0] == '0' { 0 } else { all_u64(v) ?? 0 }
+    if n > 2147483647 { 0 } else { n }
+}
+
+pub fn pmap(mut c: Ctx) -> bool needs { Sys } {
+    let s = Shown { kind: 0, every: false, whole: false, quiet: false, low: 0, high: std.u64.MAX }
+    let pids: Vec<u64> = []
+    let longs: [str; 8] = ["extended", "device", "show-path", "quiet", "range", "help", "version", "X"]
+    let letters: [u8] = b"xdpqAhVX"
+    let i: u64 = 1
+    let literal = false
+    let wrong = false
+    let why = own(b"")
+    while i < c.words.len() {
+        let word = own(c.words[i])
+        let w = word.view_of()
+        i += 1
+        if literal || w.len() < 2 || w[0] != '-' { let p = process_of(w); if p == 0 { wrong = true }; pids.push(p); continue }
+        if same(w, b"--") { literal = true; continue }
+        let at: u64 = 1
+        while at < w.len() {
+            let b = w[at]
+            at += 1
+            let given = false
+            if b == '-' && at == 2 {
+                let end = std.bytes.find_byte(w, 2, w.len(), '=')
+                b = '?'
+                for k in 0..7 { if end > 2 && starts(longs[k], w[2..end]) { b = letters[k] } }
+                given = end < w.len()
+                at = if given { end + 1 } else { end }
+                if given && b != 'A' { b = '?' }
+            }
+            if b is 'x' | 'd' | 'X' {
+                if s.kind == 'X' && b == 'X' { s.every = true }
+                if s.kind != 0 && s.kind != b { return problem(mut c, 1, b"options -d, -x and -X exclude each other") }
+                s.kind = b
+            } else if b == 'p' { s.whole = true } else if b == 'q' { s.quiet = true } else if b == 'V' { c.out.push_str("pmap (bproc)\n"); return true } else if b == 'h' { c.out.push_str(PMAP_USAGE); return true } else if b == 'A' {
+                let v = own(b"")
+                if given || at < w.len() { v.push_bytes(w[at..]) } else if i < c.words.len() { v.push_bytes(c.words[i]); i += 1 } else { why = own(b"option requires an argument -- 'A'"); wrong = true; break }
+                at = w.len()
+                let comma = std.bytes.find_byte(v, 0, v.len(), ',')
+                let low = v.view_of()[0..comma]
+                let high = if comma < v.len() { v.view_of()[comma + 1..] } else { low }
+                let from: Option<u64> = if low.len() == 0 && comma < v.len() { .Some(0u64) } else { address_of(low) }
+                let to: Option<u64> = if high.len() == 0 && comma < v.len() { .Some(std.u64.MAX) } else { address_of(high) }
+                let .Some(f) = from else { return quoted_error(mut c, 1, b"failed to parse argument", v) }
+                let .Some(t) = to else { return quoted_error(mut c, 1, b"failed to parse argument", v) }
+                s.low = f
+                s.high = t
+            } else if b is 'c' | 'C' | 'n' | 'N' { return problem(mut c, 1, b"files with settings are not supported") } else {
+                if !wrong && at > 2 && w[1] == '-' { why = own(b"unrecognized option '"); why.push_bytes(w); why.push_byte(39) } else if !wrong { why = own(b"invalid option -- '"); why.push_byte(b); why.push_byte(39) }
+                wrong = true
+                break
+            }
+        }
+    }
+    if pids.len() == 0 && c.words.len() > 1 && !wrong { why = own(b"argument missing") }
+    if why.len() > 0 { let _ = problem(mut c, 1, why) }
+    if wrong || pids.len() == 0 { c.err(PMAP_USAGE); c.status = 1; return true }
+    let dir = ProcDir.open()
+    let utf8 = utf8_locale() ?? false
+    let missing = false
+    for pid in pids {
+        let text = own(b"")
+        let q = no_proc()
+        if !dir.load(pid, 0, NEED_STAT | NEED_ARGS, mut text, mut q) { missing = true; continue }
+        c.out.push_u64(pid)
+        c.out.push_str(":   ")
+        let end = q.args.1
+        while end > q.args.0 && text.view_of()[end - 1] == 0 { end -= 1 }
+        if end > q.args.0 { let _ = put_words(mut c.out, text.view_range(q.args.0, end), utf8, true, std.u64.MAX) } else { c.out.push_byte('['); put_name(mut c.out, text.view_range(q.comm.0, q.comm.1)); c.out.push_byte(']') }
+        c.out.push_byte('\n')
+        let all = own(b"")
+        let why = dir.whole_file(pid, if s.kind is 'x' | 'X' { b"/smaps\0"[..] } else { b"/maps\0"[..] }, mut all)
+        if why != 0 {
+            c.status = 1
+            // Not being allowed to look has the exit status alone, as in the original.
+            if !(why is 1 | 13) { let m = own("$pid: "); m.push_str(reason(why)); let _ = problem(mut c, 1, m) }
+            continue
+        }
+        if s.kind == 'X' { s.counts(mut c.out, all) } else { s.areas(mut c.out, all) }
+        c.room()
+    }
+    // Both can be true.
+    if missing { c.status = c.status | 42 }
+    true
+}
+
+priv fn ProcDir.whole_file(mut dir: ProcDir, pid: u64, name: [u8], mut to: std.bytes.Bytes) -> i32 needs { Sys } {
+    dir.at(pid, name)
+    let path = own(dir.path)
+    dir.whole(path, mut to)
+}
+
+/// The three plain forms.
+priv fn Shown.areas(s: Shown, mut out: std.bytes.Bytes, d: [u8]) {
+    if !s.quiet && s.kind == 'x' { out.push_str("Address           Kbytes     RSS   Dirty Mode  Mapping\n") }
+    if !s.quiet && s.kind == 'd' { out.push_str("Address           Kbytes Mode  Offset           Device    Mapping\n") }
+    let total: [u64; 5] = [0; 5] // all, resident, changed, writeable and private, shared
+    let at: u64 = 0
+    while next_area(d, mut at) is .Some(a) {
+        if !s.takes(a) { continue }
+        let size = (a.to - a.from) / 1024
+        let shared = a.perm.len() > 3 && a.perm[3] == 's'
+        total[0] += size
+        if shared { total[4] += size } else if a.perm.len() > 1 && a.perm[1] == 'w' { total[3] += size }
+        put_hex(mut out, a.from, 16)
+        out.push_byte(' ')
+        if s.kind == 0 { put_right(mut out, size, 6); out.push_byte('K') } else { put_right(mut out, size, 7) }
+        out.push_byte(' ')
+        if s.kind == 'x' {
+            let resident = value_of(a.rest, b"Rss:") ?? 0
+            let changed = (value_of(a.rest, b"Shared_Dirty:") ?? 0) + (value_of(a.rest, b"Private_Dirty:") ?? 0)
+            total[1] += resident
+            total[2] += changed
+            put_right(mut out, resident, 7)
+            out.push_byte(' ')
+            put_right(mut out, changed, 7)
+            out.push_byte(' ')
+        }
+        for k in 0..3 { out.push_byte(if k < a.perm.len() { a.perm[k] } else { '-' }) }
+        out.push_str(if shared { "s- " } else { "-- " })
+        if s.kind == 'd' { put_hex(mut out, a.offset, 16); out.push_byte(' '); put_hex(mut out, a.major, 3); out.push_byte(':'); put_hex(mut out, a.minor, 5); out.push_byte(' ') }
+        put_mapping(mut out, a, s.whole)
+        out.push_byte('\n')
+    }
+    if s.quiet { return }
+    if s.kind == 'd' {
+        let (all, own_, shared) = (total[0], total[3], total[4])
+        out.push_str("mapped: ${all}K    writeable/private: ${own_}K    shared: ${shared}K\n")
+    } else if s.kind == 'x' {
+        out.push_str("---------------- ------- ------- ------- \ntotal kB         ")
+        for k in 0..3 { put_right(mut out, total[k], 7); out.push_byte(if k < 2 { ' ' } else { '\n' }) }
+    } else { out.push_str(" total "); put_right(mut out, total[0], 16); out.push_str("K\n") }
+}
+
+/// Counts that only `-XX` shows.
+priv const SELDOM: str = " KernelPageSize MMUPageSize Shared_Clean Shared_Dirty Private_Clean Private_Dirty AnonHugePages VmFlags "
+
+/// A column of `-X`: its name, whether it is no number, how wide it is, and the sum.
+struct Column { name: [u8], words: bool, wide: u64, sum: u64 }
+
+/// The name and the value of a line in `smaps`, and whether it is text.
+priv fn count_of(line: [u8]) -> ([u8], [u8], bool) {
+    let colon = std.bytes.find_byte(line, 0, line.len(), ':')
+    let k = colon + 1
+    while k < line.len() && (line[k] == ' ' || line[k] == '\t') { k += 1 }
+    let e = k
+    while e < line.len() && is_digit(line[e]) { e += 1 }
+    if e > k && (e == line.len() || line[e] == ' ') { return (line[0..colon], line[k..e], false) }
+    e = line.len()
+    while e > k && line[e - 1] == ' ' { e -= 1 }
+    (line[0..colon], line[(if k < e { k } else { e })..e], true)
+}
+
+priv fn put_wide(mut out: std.bytes.Bytes, d: [u8], wide: u64) { if d.len() < wide { put_blanks(mut out, wide - d.len()) }; out.push_bytes(d); out.push_byte(' ') }
+
+/// What the kernel says about each area, in its order, in columns as wide as they have to be.
+priv fn Shown.counts(s: Shown, mut out: std.bytes.Bytes, d: [u8]) {
+    let heads: [str; 5] = ["Address", "Perm", "Offset", "Device", "Inode"]
+    let fixed: [u64; 5] = [0; 5]
+    if !s.quiet { for k in 0..5 { fixed[k] = heads[k].len() } }
+    let columns: Vec<Column> = []
+    let at: u64 = 0
+    while next_area(d, mut at) is .Some(a) {
+        if !s.takes(a) { continue }
+        let parts: [[u8]; 5] = [a.address, a.perm, a.at, a.device, a.inode]
+        for k in 0..5 { if parts[k].len() > fixed[k] { fixed[k] = parts[k].len() } }
+        let from: u64 = 0
+        let n: u64 = 0
+        while from < a.rest.len() {
+            let e = std.bytes.find_byte(a.rest, from, a.rest.len(), '\n')
+            let (name, value, words) = count_of(a.rest[from..e])
+            from = e + 1
+            if !s.every && listed(SELDOM, name) { continue }
+            while n < columns.len() && !same(columns[n].name, name) { n += 1 }
+            if n == columns.len() { columns.push(Column { name, words, wide: if s.quiet { 0 } else { name.len() }, sum: 0 }) }
+            if value.len() > columns[n].wide { columns[n].wide = value.len() }
+            if !words { columns[n].sum += all_u64(value) ?? 0 }
+        }
+    }
+    if !s.quiet {
+        for k in 0..columns.len() { let n = std.text.decimal_len(columns[k].sum); if !columns[k].words && n > columns[k].wide { columns[k].wide = n } }
+        for k in 0..5 { put_wide(mut out, heads[k], fixed[k]) }
+        for x in columns { put_wide(mut out, x.name, x.wide) }
+        out.push_str("Mapping\n")
+    }
+    at = 0
+    while next_area(d, mut at) is .Some(a) {
+        if !s.takes(a) { continue }
+        let parts: [[u8]; 5] = [a.address, a.perm, a.at, a.device, a.inode]
+        for k in 0..5 { put_wide(mut out, parts[k], fixed[k]) }
+        for x in columns {
+            let value: [u8] = b""
+            let from: u64 = 0
+            while from < a.rest.len() {
+                let e = std.bytes.find_byte(a.rest, from, a.rest.len(), '\n')
+                let (name, v, _) = count_of(a.rest[from..e])
+                if same(name, x.name) { value = v; break }
+                from = e + 1
+            }
+            put_wide(mut out, value, x.wide)
+        }
+        put_name(mut out, if s.whole || !starts(a.file, b"/") { a.file } else { a.file[(std.bytes.rfind_byte(a.file, '/') ?? 0) + 1..] })
+        out.push_byte('\n')
+    }
+    if s.quiet { return }
+    let pad: u64 = 5
+    for k in 0..5 { pad += fixed[k] }
+    put_blanks(mut out, pad)
+    for x in columns { if !x.words { for _k in 0..x.wide { out.push_byte('=') }; out.push_byte(' ') } }
+    out.push_byte('\n')
+    put_blanks(mut out, pad)
+    for x in columns { if !x.words { put_right(mut out, x.sum, x.wide); out.push_byte(' ') } }
+    out.push_str("KB \n")
+}
+
+pub fn pwdx(mut c: Ctx) -> bool needs { Sys } {
+    let .Some(o) = options(mut c, b"hV", b"", ["help", "version"], 1) else { return true }
+    let usage = b"Usage: pwdx PID...\n"
+    if o.has('h') { c.out.push_bytes(usage); return true }
+    if o.has('V') { c.out.push_str("pwdx (bproc)\n"); return true }
+    if o.at >= c.words.len() { c.err(usage); c.status = 1; return true }
+    let dir = ProcDir.open()
+    for i in o.at..c.words.len() {
+        let name = own(c.words[i])
+        let pid = process_of(name)
+        // Digits alone may still be nobody's number.
+        if pid == 0 && !(name.len() > 1 && all_digits(name)) {
+            let m = own(b"invalid process id: ")
+            m.push_bytes(name)
+            return problem(mut c, 1, m)
+        }
+        let folder: [u8; 4096] = [0; 4096]
+        dir.at(pid, b"/cwd\0")
+        let n = if pid == 0 { -1 } else { Sys.sys_readlinkat(dir.fd, dir.path, mut folder) }
+        let m = own(name)
+        m.push_str(": ")
+        if n < 0 {
+            let e = if pid == 0 { 2 } else { errno() }
+            m.push_str(reason(if e == 2 { 3 } else { e }))
+            m.push_byte('\n')
+            c.err(m)
+            c.status = 1
+            continue
+        }
+        c.out.push_bytes(m)
+        c.out.push_bytes(folder[0..n.to_u64()])
+        c.out.push_byte('\n')
+    }
+    true
+}
+
+priv fn all_digits(d: [u8]) -> bool { let sum: u64 = 0; for b in d { if !is_digit(b) { return false }; if b != '0' { sum += 1 } }; sum > 0 }

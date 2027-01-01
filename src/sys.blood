@@ -53,6 +53,7 @@ pub shareable extern service Sys {
     fn sys_sendto(fd: i32, buf: [u8], flags: i32, @ptr to: [u8], len: u32) -> i64 = "sendto";
     fn sys_recv(fd: i32, mut buf: [u8], flags: i32) -> i64 = "recv";
     fn sys_errno_at() -> std.ffi.Ptr<u8> = "__errno_location";
+    fn sys_poll(@ptr mut set: [i32], count: u64, ms: i32) -> i32 = "poll";
     fn sys_nanosleep(want: std.os.Timespec, mut left: std.os.Timespec) -> i32 = "nanosleep";
 }
 

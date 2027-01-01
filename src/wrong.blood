@@ -35,7 +35,7 @@ priv fn rule_of(tool: [u8]) -> Option<Rule> {
     .None
 }
 
-priv fn listed(all: [u8], word: [u8]) -> bool {
+pub fn listed(all: [u8], word: [u8]) -> bool {
     let key = own(b" ")
     key.push_bytes(word)
     key.push_byte(' ')
@@ -113,7 +113,7 @@ priv fn unknown_name(name: [u8], group: bool) -> bool needs { Sys } {
 }
 
 /// Why a pattern can't be one, for the plainest faults only.
-priv fn broken_pattern(d: [u8]) -> str {
+pub fn broken_pattern(d: [u8]) -> str {
     let depth: u64 = 0
     let k: u64 = 0
     if d.len() > 0 && d[0] is '*' | '+' | '?' | '{' { return "Invalid preceding regular expression" }

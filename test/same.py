@@ -205,6 +205,11 @@ def controls(ours):
                 "findmnt -J -T /tmp -o TARGET,SOURCE,FSTYPE", "findmnt -o BAD",
                 "lsblk -rno NAME,MAJ:MIN,TYPE", "lsblk -dn -o NAME,SIZE,TYPE", "lsblk -o BAD",
                 f"fuser {lock.name}", f"fuser -s {lock.name}", f"fuser -u {lock.name}",
+                f"pwdx {pid}", f"pwdx /proc/{pid} 99999999 {pid}", "pwdx nope", "pwdx 1x",
+                f"pmap {pid}", f"pmap -x {pid}", f"pmap -d {pid}", f"pmap -pq {pid}", f"pmap -qd {pid} 99999999",
+                f"pmap -A 400000, {pid}", f"pmap -A x {pid}", "pmap 99999999",
+                f"killall -0 {name}", f"killall -v -0 {name} nosuch-bproc", f"killall -0 -r '^{name}$'", f"killall -q {name[:-1]}", "killall -NOPE nosuch-bproc",
+                f"killall -e -0 {name}x", f"killall -0 {d}/{name}", "killall /no/such/bproc", "killall -u no-such-user", "killall -l",
             ]
             for select in ("-C nosuch-bproc", f"-C {name}", f"-C nosuch-bproc -C {name}", f"-C {name} --ppid {pid}"):
                 for fmt in ("pid=", "pid,ppid,comm --sort=-pid", "pid=,args= --sort pid",

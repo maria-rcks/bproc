@@ -54,7 +54,7 @@ static int in_list(const char *name, const char *all) {
 }
 
 static int is_tool(const char *name) {
-  return in_list(name, " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat ");
+  return in_list(name, " ps ss lsof free kill pgrep pkill uptime top mount umount watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat killall pmap pwdx ");
 }
 
 /* The mark all Blood tools share, and which one this is. The linker puts notes first in the file, and strip
@@ -258,7 +258,7 @@ int bproc_has_original(const char *tool, const char *self) {
 /* Becomes the original called `tool`, always by its full path, or returns when there is none. */
 void bproc_hand_over(const char *tool, char **argv, const char *self) {
   /* Also applies at the CPU gate and on allocation failure. */
-  if (in_list(tool, " watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat ")) return;
+  if (in_list(tool, " watch pstree fuser lsblk findmnt netstat setsid flock renice ionice taskset vmstat killall pmap pwdx ")) return;
   if (argv[0] && in_list(tool, " ps ")) for (char **arg = argv + 1; *arg; arg++)
     if ((*arg)[0] == '-' && (*arg)[1] == 'C') return;
   /* The CPU gate, allocation failures and ordinary handovers all meet here.

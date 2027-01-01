@@ -3,9 +3,9 @@
   <img src="logo/wordmark-light.svg" alt="bproc" height="56">
 </picture>
 
-Linux process, scheduling, network and storage tools written in [Blood](https://blood-lang.org) as one static program. Run `bproc NAME` or link the binary under any of its 23 names.
+Linux process, scheduling, network and storage tools written in [Blood](https://blood-lang.org) as one static program. Run `bproc NAME` or link the binary under any of its 26 names.
 
-`taskset`, `flock`, `renice`, `setsid`, `ionice`, `fuser`, `findmnt`, `lsblk`, `netstat`, `pstree`, `vmstat`, `watch` and command-name selections with `ps -C` run without a system copy.
+`taskset`, `flock`, `renice`, `setsid`, `ionice`, `fuser`, `findmnt`, `lsblk`, `netstat`, `pstree`, `vmstat`, `watch`, `killall`, `pmap`, `pwdx` and command-name selections with `ps -C` run without a system copy.
 
 ## Benchmarks for `c7cdd31`
 
