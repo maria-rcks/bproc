@@ -22,7 +22,7 @@ The [December 26 results](numbers.md) cover 34 workloads for `c7cdd31`. BusyBox 
 ## Build
 
 ```sh
-./build.sh                        # needs Blood 0.0.28, clang 16 or newer, lld and musl-tools
+./build.sh                        # needs Blood 0.0.30, clang 16 or newer, lld and musl-tools
 ./bproc ps aux
 ln -s "$PWD/bproc" ~/bin/ps       # or start it through a link with the tool's name
 ```

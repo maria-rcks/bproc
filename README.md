@@ -19,7 +19,7 @@ Fastest in 26 of 34 tests, tied in 6, behind in 2. BusyBox led on `ps aux` with 
 ## Build
 
 ```sh
-./build.sh                        # needs Blood 0.0.28, clang 16 or newer, lld and musl-tools
+./build.sh                        # needs Blood 0.0.30, clang 16 or newer, lld and musl-tools
 ln -s "$PWD/bproc" ~/bin/ps       # start it through a link with the tool's name
 ```
 
