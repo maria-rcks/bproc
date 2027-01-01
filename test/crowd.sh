@@ -21,10 +21,12 @@ n=$((n+1)); s=$("$w/ps" -eo stat,nlwp,args | grep "$w/ps" | head -1); case $s in
 # Also for a parent that doesn't care about children.
 n=$((n+1)); for try in 1 2 3; do (trap '' CHLD; "$w/ps" -eo pid,args | others) > "$w/a"; "$w/ps" -eo pid,args | others > "$w/b"; cmp -s "$w/a" "$w/b" && break; done
 cmp -s "$w/a" "$w/b" || { bad=$((bad+1)); echo "different when children are ignored"; diff "$w/a" "$w/b" | head -4; }
-# Little memory: the right answer, or what the original does with as much.
+# Little memory: the right answer, or what the original does with as much. With the least of all also a clear no.
 for c in "ps aux" "ps -eo pid,args" "ps axf" "pgrep -f id" "pgrep -af conf" "pkill -0 -c -f id" "ss -tan" "lsof -nP -i" "top -b -n1 -p 1"; do for v in 1300 1500 1800 2100 2500 3000 3500 4000 5000 6000 8000 12000; do
   n=$((n+1)); set -- $c; t=$1; shift; for try in 1 2 3; do
     "$t" "$@" 2>&1 | others | grep -v "^top\|^%Cpu\|^MiB" > "$w/a"; (ulimit -v $v; exec "$w/$t" "$@") > "$w/raw" 2>&1; s=$?; others < "$w/raw" | grep -v "^top\|^%Cpu\|^MiB" > "$w/b"; [ $s = 0 ] && cmp -s "$w/a" "$w/b" && break
+    # 1.3 MB is hardly more than the program itself. To say that it isn't enough is right there, and only there.
+    [ $v = 1300 ] && [ $s = 127 ] && [ "$(cat "$w/raw")" = "$t: out of memory" ] && break
     (ulimit -v $v; exec -a "$w/$t" "$(command -v "$t")" "$@") > "$w/c" 2>&1; [ $s = $? ] && cmp -s "$w/raw" "$w/c" && break; false; done || { bad=$((bad+1)); echo "DIFFERENT with $v KB: $c: exit $s, $(head -c 200 "$w/raw")"; }; done; done
 # With a signal sent already it can't start over. It says so, and not with the status for "nobody".
 for v in $(seq 1600 40 4000); do n=$((n+1)); (ulimit -v $v; BPROC_WHY=1 exec "$w/pkill" -0 -e -f id) > "$w/raw" 2>&1; s=$?
