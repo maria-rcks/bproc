@@ -117,6 +117,7 @@ pub fn lsblk(mut c: Ctx) -> bool needs { Sys } {
     let .Some(o) = options(mut c, b"abdeilnoPprJfI", b"eoI", ["all","bytes","nodeps","exclude","ascii","list","noheadings","output","pairs","paths","raw","json","fs","include"], 1) else { return true }
     let defaults = if o.has('f') { "NAME,FSTYPE,LABEL,UUID,MOUNTPOINTS" } else { "NAME,MAJ:MIN,RM,SIZE,RO,TYPE,MOUNTPOINTS" }
     let t = Table.new(o, true, defaults)
+    if !(utf8_locale() ?? false) { t.ascii = true }
     for col in t.cols {
         if !includes(b"NAME,KNAME,PKNAME,PATH,MAJ:MIN,RM,SIZE,RO,TYPE,MOUNTPOINTS,MOUNTPOINT,MODEL,SERIAL,ROTA,FSTYPE,UUID,LABEL", col) {
             let m = own(b"unknown column: "); m.push_bytes(col); return problem(mut c, 1, m)

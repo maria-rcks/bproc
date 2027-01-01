@@ -13,6 +13,9 @@ priv fn mount_row(mut t: Table, m: Mounted, level: u64, no_root: bool) {
         if same(key, b"FSROOT") { v.push_bytes(m.root) }
         if same(key, b"FSTYPE") { v.push_bytes(m.kind) }
         if same(key, b"OPTIONS") { v.push_bytes(m.options) }
+        if same(key, b"VFS-OPTIONS") { v.push_bytes(m.mine) }
+        if same(key, b"FS-OPTIONS") { v.push_bytes(m.its) }
+        if same(key, b"OPT-FIELDS") { v.push_bytes(m.tags) }
         if same(key, b"MAJ:MIN") { v.push_bytes(m.number) }
         if same(key, b"ID") { v.push_u64(m.id) }
         if same(key, b"PARENT") { v.push_u64(m.parent) }
@@ -31,15 +34,83 @@ priv fn mount_children(mut t: Table, all: Vec<Mounted>, chosen: Vec<u64>, parent
     }
 }
 
+/// Whether all that `wanted` lists holds. `noX` wants X not to be there, and `+X` takes the word as it is.
+priv fn has_options(all: [u8], wanted: [u8]) -> bool {
+    let words = parts(all, ',')
+    for w in parts(wanted, ',') {
+        let no = starts(w, b"no")
+        let name = own(w.view_of()[(if no { 2u64 } else if starts(w, b"+") { 1 } else { 0 })..])
+        let found = false
+        for x in words { if same(x, name) || (starts(x, name) && x.byte(name.len()) == '=') { found = true } }
+        if found == no { return false }
+    }
+    true
+}
+
+/// Whether `kind` is in the list, or not in one that begins with `no`.
+priv fn of_kind(list: [u8], kind: [u8]) -> bool {
+    if !starts(list, b"no") { return includes(list, kind) }
+    for w in parts(list, ',') { if same(w, kind) || (starts(w, b"no") && same(w.view_of()[2..], kind)) { return false } }
+    true
+}
+
+priv fn mount_listed(mut t: Table, all: Vec<Mounted>, mut done: Vec<u64>, at: u64, no_root: bool) {
+    if done.contains(at) { return }
+    done.push(at)
+    mount_row(mut t, all[at], 0, no_root)
+    for i in 0..all.len() { if all[i].parent == all[at].id && i != at { mount_listed(mut t, all, mut done, i, no_root) } }
+}
+
+/// The whole tree below `parent` in its order, and of it only what was chosen, each below the nearest one that was.
+priv fn chosen_tree(mut t: Table, all: Vec<Mounted>, chosen: Vec<u64>, mut done: Vec<u64>, at: u64, depth: u64, no_root: bool) {
+    if done.contains(at) { return }
+    done.push(at)
+    let here = chosen.contains(at)
+    if here { mount_row(mut t, all[at], depth, no_root) }
+    for i in 0..all.len() { if all[i].parent == all[at].id && i != at { chosen_tree(mut t, all, chosen, mut done, i, if here { depth + 1 } else { depth }, no_root) } }
+}
+
 pub fn findmnt(mut c: Ctx) -> bool needs { Sys, Mounts } {
-    let .Some(o) = options(mut c, b"TMSotnrlJPfabROv", b"TMSotO", ["target","mountpoint","source","output","types","noheadings","raw","list","json","pairs","first-only","ascii","bytes","submounts","options","nofsroot"], 1) else { return true }
+    // `--kernel` may have a value, and only behind a `=`. listmount gives the same table as mountinfo.
+    for i in 1..c.words.len() {
+        let w = own(c.words[i])
+        if same(w, b"--") { break }
+        if same(w, b"--kernel") || same(w, b"--kernel=mountinfo") || same(w, b"--kernel=listmount") { c.words[i] = own(b"-k") }
+        else if starts(w, b"--kernel=") { return problem(mut c, 1, b"invalid --kernel argument") }
+    }
+    let .Some(o) = options(mut c, b"TMSotnrlJPfabROvkmAidUuCcNF", b"TMSotOdNF", ["target","mountpoint","source","output","types","noheadings","raw","list","json","pairs","first-only","ascii","bytes","submounts","options","nofsroot","","mtab","all","invert","direction","uniq","notruncate","nocanonicalize","canonicalize","task","tab-file"], 1) else { return true }
+    if o.has('m') && (o.has('k') || o.has('N')) || (o.has('k') && o.has('N')) { return problem(mut c, 1, b"mutually exclusive arguments: --task -k --mtab --fstab") }
+    if o.has('F') && !o.has('k') { return problem(mut c, 1, b"--tab-file is only for --kernel here") }
+    let way = option_value(o, 'd', b"forward")
+    let back = same(way, b"backward")
+    if !back && !same(way, b"forward") { let msg = own(b"unknown direction '"); msg.push_bytes(way); msg.push_byte(39); return problem(mut c, 1, msg) }
     let t = Table.new(o, false, b"TARGET,SOURCE,FSTYPE,OPTIONS")
+    if !(utf8_locale() ?? false) { t.ascii = true }
     for col in t.cols {
-        if !includes(b"TARGET,SOURCE,SOURCES,FSTYPE,FSROOT,OPTIONS,MAJ:MIN,ID,PARENT,PROPAGATION", col) {
+        if !includes(b"TARGET,SOURCE,SOURCES,FSTYPE,FSROOT,OPTIONS,VFS-OPTIONS,FS-OPTIONS,OPT-FIELDS,MAJ:MIN,ID,PARENT,PROPAGATION", col) {
             let msg = own(b"unknown column: "); msg.push_bytes(col); return problem(mut c, 1, msg)
         }
     }
-    let .Some(all) = mounted() else { return problem(mut c, 1, b"cannot read /proc/self/mountinfo") }
+    let table = own(b"/proc/self/mountinfo")
+    if o.has('F') { table = option_value(o, 'F', b"") }
+    if o.has('N') {
+        let task = option_value(o, 'N', b"")
+        let .Some(n) = given_u64(task) else { return quoted_error(mut c, 1, b"invalid TID argument", task) }
+        table = own("/proc/$n/mountinfo")
+    }
+    let .Some(all) = mounted_in(table) else {
+        let why = reason(errno())
+        let msg = own(b"can't read "); msg.push_bytes(table); msg.push_str(": $why")
+        return problem(mut c, 1, msg)
+    }
+    // The kernel's own name for what it started from. There is no such file, but the number says which device it is.
+    for i in 0..all.len() {
+        if !same(all[i].from, b"/dev/root") || Sys.sys_access(b"/dev/root\0", 0) == 0 { continue }
+        let link = own(b"/sys/dev/block/"); link.push_bytes(all[i].number)
+        let real = real_path(link)
+        let k = std.bytes.rfind_byte(real, '/') ?? 0
+        if starts(real, b"/sys/devices/") { let name = own(b"/dev/"); name.push_bytes(real.view_of()[k + 1..]); all[i].from = move name }
+    }
     let target = option_value(o, 'T', b"")
     let point = option_value(o, 'M', b"")
     let source = option_value(o, 'S', b"")
@@ -59,24 +130,50 @@ pub fn findmnt(mut c: Ctx) -> bool needs { Sys, Mounts } {
         }
     }
     if point.len() > 0 { point = real_path(point) }
+    // What was asked for by name comes one under the other, and only `-R` shows what is in it as a tree.
+    if !o.has('R') && (any.len() > 0 || point.len() > 0 || source.len() > 0) { t.tree = false }
     let chosen: Vec<u64> = []
     let ids: Vec<u64> = []
-    for i in 0..all.len() {
+    for k in 0..all.len() {
+        let i = if back && (!t.tree || o.has('f')) { all.len() - 1 - k } else { k }
         let m = all[i]
-        if any.len() > 0 && !same(any, m.from) && !same(any, m.to) && !same(any, m.number) { continue }
-        if point.len() > 0 && !same(point, m.to) { continue }
-        if source.len() > 0 && !same(source, m.from) && !same(source, m.number) { continue }
-        if kind.len() > 0 && !includes(kind, m.kind) { continue }
-        if opts.len() > 0 && !includes(m.options, opts) { continue }
+        let fits = (any.len() == 0 || same(any, m.from) || (same(any, m.to) && !o.has('i')) || same(any, m.number)) && (point.len() == 0 || same(point, m.to))
+            && (source.len() == 0 || same(source, m.from) || same(source, m.number)) && (kind.len() == 0 || of_kind(kind, m.kind)) && (opts.len() == 0 || has_options(m.options, opts))
+        if fits == o.has('i') { continue }
+        if o.has('U') {
+            // Of those on one place the last one is the one that is seen.
+            let covered = false
+            for j in i + 1..all.len() { if same(all[j].to, m.to) { covered = true } }
+            if covered { continue }
+        }
         chosen.push(i); ids.push(m.id)
         if o.has('f') { break }
     }
-    if chosen.len() == 0 { c.status = 1; return true }
+    if chosen.len() == 0 {
+        // For a tree, nothing is an answer too.
+        if !t.tree || o.has('R') || o.has('f') { c.status = 1 } else if t.json { t.print(mut c.out) }
+        return true
+    }
     let children: Vec<u64> = []
     if o.has('R') { for i in 0..all.len() { children.push(i) } }
+    let done: Vec<u64> = []
+    if t.tree && !o.has('R') && !o.has('f') {
+        for i in 0..all.len() {
+            let top = true
+            for m in all { if m.id == all[i].parent && m.id != all[i].id { top = false } }
+            if top { chosen_tree(mut t, all, chosen, mut done, i, 0, o.has('v')) }
+        }
+        t.print(mut c.out)
+        return true
+    }
     for i in chosen {
         let m = all[i]
         if t.tree && ids.contains(m.parent) && m.parent != m.id { continue }
+        if !t.tree && o.has('R') {
+            // In a list nothing comes twice.
+            mount_listed(mut t, all, mut done, i, o.has('v'))
+            continue
+        }
         mount_row(mut t, m, 0, o.has('v'))
         if o.has('R') { mount_children(mut t, all, children, m.id, 1, o.has('v')) }
         else if t.tree { mount_children(mut t, all, chosen, m.id, 1, o.has('v')) }

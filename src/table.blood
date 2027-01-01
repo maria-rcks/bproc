@@ -121,7 +121,7 @@ pub fn Table.print(t: Table, mut out: std.bytes.Bytes) {
     if t.json {
         out.push_str(if t.disks { "{\n   \"blockdevices\": [\n" } else { "{\n   \"filesystems\": [\n" })
         let at: u64 = 0
-        if t.rows.len() > 0 { t.json_rows(mut out, mut at, 0) }
+        if t.rows.len() > 0 { t.json_rows(mut out, mut at, 0) } else { out.push_byte('\n') }
         out.push_str("   ]\n}\n")
         return
     }

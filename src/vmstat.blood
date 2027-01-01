@@ -57,8 +57,128 @@ priv fn vm_header(mut out: std.bytes.Bytes, wide: bool, active: bool, stamp: boo
     out.push_byte('\n')
 }
 
+/// One line of `/proc/diskstats`.
+struct DiskLine { name: std.bytes.Bytes, n: [u64; 11], part: bool }
+
+priv fn vm_disks() -> Option<Vec<DiskLine>> needs { Sys } {
+    let b = own(b"")
+    if slurp(AT_CWD, b"/proc/diskstats\0", mut b) != 0 { return .None }
+    let all: Vec<DiskLine> = []
+    for line in parts(b, '\n') {
+        let w = fields(line)
+        if w.len() < 14 { continue }
+        let d = DiskLine { name: own(w[2]), n: [0; 11], part: false }
+        for i in 0..11 { d.n[i] = all_u64(w[i + 3]) ?? 0 }
+        // Only whole disks have a folder of their own there. A slash in a name is an exclamation mark.
+        let path = own(b"/sys/block/")
+        for x in d.name.view_of() { path.push_byte(if x == '/' { '!' } else { x }) }
+        d.part = Sys.sys_access(c_path(path), 0) != 0
+        all.push(move d)
+    }
+    .Some(all)
+}
+
+/// How many lines stand between two headings: so many that one is always on the terminal.
+priv fn vm_every() -> u64 needs { Sys } {
+    let size: [u8; 8] = [0; 8]
+    let _ = Sys.sys_ioctl(1, 0x5413, mut size)
+    let rows = std.bytes.load_u16_le(size, 0).to_u64()
+    if rows > 3 { rows - 3 } else { 21 }
+}
+
+priv fn vm_left(mut out: std.bytes.Bytes, s: [u8], width: u64) { out.push_bytes(s); if s.len() < width { put_blanks(mut out, width - s.len()) } }
+
+priv fn vm_stamp(mut out: std.bytes.Bytes) needs { Sys } {
+    let tm = local_time(time_now())
+    out.push_byte(' '); out.push_i64(tm.f[5].to_i64() + 1900); out.push_byte('-')
+    put_zeros(mut out, tm.f[4].to_u64() + 1, 2); out.push_byte('-'); put_zeros(mut out, tm.f[3].to_u64(), 2)
+    out.push_byte(' '); put_clock(mut out, tm, true)
+}
+
+/// `-d`, `-D`, `-p` and `-m`, each every `delay` seconds.
+priv fn vm_lists(mut c: Ctx, o: Options, delay: u64, count: u64, given: bool) -> bool needs { Sys } {
+    let wide = o.has('w')
+    let stamp = o.has('t')
+    let want = option_value(o, 'p', b"")
+    if starts(want, b"/dev/") { want = own(want.view_of()[5..]) }
+    let round: u64 = 0
+    let every = vm_every()
+    loop {
+        let lines: u64 = 0
+        // The disks of `-d 1 0` are never shown.
+        if o.has('d') && given && count == 0 { return true }
+        if o.has('m') {
+            let b = own(b"")
+            let fd = Sys.sys_openat(AT_CWD, b"/proc/slabinfo\0", 0, 0)
+            if fd < 0 { let why = reason(errno()); return problem(mut c, 1, "Unable to create slabinfo structure: $why") }
+            let _ = Sys.sys_close(fd)
+            if slurp(AT_CWD, b"/proc/slabinfo\0", mut b) != 0 { return problem(mut c, 1, b"cannot read /proc/slabinfo") }
+            let all: Vec<Vec<std.bytes.Bytes>> = []
+            for line in parts(b, '\n') { let w = fields(line); if w.len() > 5 && !starts(line, b"#") && !starts(line, b"slabinfo") { let row: Vec<std.bytes.Bytes> = []; for i in 0..5 { row.push(own(w[i])) }; all.push(move row) } }
+            all.sort_by { x, y => vm_order(x[0], y[0]) }
+            for r in all {
+                if lines == 0 || (!o.has('n') && lines % every == 0) { c.out.push_str("Cache                       Num  Total   Size  Pages\n") }
+                lines += 1
+                vm_left(mut c.out, r[0], 24)
+                for i in 1..5 { c.out.push_byte(' '); if r[i].len() < 6 { put_blanks(mut c.out, 6 - r[i].len()) }; c.out.push_bytes(r[i]) }
+                c.out.push_byte('\n')
+            }
+        } else {
+            let .Some(all) = vm_disks() else { return problem(mut c, 1, b"Unable to create diskstats structure") }
+            if o.has('D') {
+                let sum: [u64; 11] = [0; 11]
+                let disks: u64 = 0
+                let some: u64 = 0
+                for d in all { if d.part { some += 1 } else { disks += 1 }; for i in 0..11 { sum[i] += if i > 8 { d.n[i] / 1000 } else { d.n[i] } } }
+                let text = ["total reads", "merged reads", "read sectors", "milli reading", "writes", "merged writes", "written sectors", "milli writing", "inprogress IO", "milli spent IO", "milli weighted IO"]
+                put_right(mut c.out, disks, 13); c.out.push_str(" disks\n"); put_right(mut c.out, some, 13); c.out.push_str(" partitions\n")
+                for i in 0..11 { put_right(mut c.out, sum[i], 13); c.out.push_byte(' '); c.out.push_str(text[i]); c.out.push_byte('\n') }
+            } else if o.has('p') {
+                let hit: Option<u64> = .None
+                for i in 0..all.len() { if same(all[i].name, want) { hit = .Some(i) } }
+                let .Some(k) = hit else { let m = own(b"Disk/Partition "); m.push_bytes(want); m.push_str(" not found"); return problem(mut c, 1, m) }
+                if round == 0 { vm_left(mut c.out, want, 10); c.out.push_str("      reads      read sectors      writes  requested writes\n") }
+                for p in [(0u64, 21u64), (2, 18), (4, 12), (6, 18)] { put_right(mut c.out, all[k].n[p.0], p.1) }
+                c.out.push_byte('\n')
+            } else {
+                for d in all {
+                    if d.part { continue }
+                    if (lines == 0 && !(o.has('n') && round > 0)) || (!o.has('n') && lines % every == 0) {
+                        c.out.push_str(if wide { "disk- -------------------reads------------------- -------------------writes------------------ ------IO-------" } else { "disk- ------------reads------------ ------------writes----------- -----IO------" })
+                        if stamp { c.out.push_str(" -----timestamp-----") }
+                        c.out.push_str(if wide { "\n          total    merged     sectors          ms     total    merged     sectors          ms     cur     sec" } else { "\n       total merged sectors      ms  total merged sectors      ms    cur    sec" })
+                        if stamp { c.out.push_str("                 UTC") }
+                        c.out.push_byte('\n')
+                    }
+                    lines += 1
+                    vm_left(mut c.out, d.name, 5)
+                    for i in 0..10 {
+                        let width: u64 = if i > 7 { if wide { 7 } else { 6 } } else if i % 4 > 1 { if wide { 11 } else { 7 } } else if wide { 9 } else { 6 }
+                        c.out.push_byte(' '); put_right(mut c.out, if i == 9 { d.n[9] / 1000 } else { d.n[i] }, width)
+                    }
+                    if stamp { vm_stamp(mut c.out) }
+                    c.out.push_byte('\n')
+                }
+            }
+        }
+        c.flush()
+        round += 1
+        if c.lost != 0 || o.has('D') || (count > 0 && round >= count) || (given && count == 0) { break }
+        let left = std.os.Timespec { sec: 0, nsec: 0 }
+        let _ = Sys.sys_nanosleep(std.os.Timespec { sec: delay.to_i64(), nsec: 0 }, mut left)
+        continue()
+    }
+    true
+}
+
+priv fn vm_order(a: [u8], b: [u8]) -> Ordering {
+    let i: u64 = 0
+    while i < a.len() && i < b.len() { if a[i] != b[i] { return a[i].cmp(b[i]) }; i += 1 }
+    a.len().cmp(b.len())
+}
+
 pub fn vmstat(mut c: Ctx) -> bool needs { Sys } {
-    let .Some(o) = options(mut c, b"afnsSwty", b"S", ["active","forks","one-header","stats","unit","wide","timestamp","no-first"], 1) else { return true }
+    let .Some(o) = options(mut c, b"afnsSwtydDmp", b"Sp", ["active","forks","one-header","stats","unit","wide","timestamp","no-first","disk","disk-sum","slabs","partition"], 1) else { return true }
     let scale = option_value(o, 'S', b"K")
     if scale.len() != 1 || !includes(b"k,K,m,M", scale) { return problem(mut c, 1, b"-S requires k, K, m or M (default is KiB)") }
     let letter = scale.view_of()[0]
@@ -71,8 +191,15 @@ pub fn vmstat(mut c: Ctx) -> bool needs { Sys } {
         if i == o.at {
             if n == 0 { return problem(mut c, 1, b"delay must be positive integer") }
             delay = n; count = 0
-        } else { count = n }
+        } else if i == o.at + 1 { count = n } else { return usage_error(mut c, 1, b"too many arguments") }
     }
+    let kinds: u64 = 0
+    for k in b"fsdDmp" { if o.has(k) { kinds += 1 } }
+    if kinds > 1 { return usage_error(mut c, 1, b"only one of -d, -D, -f, -m, -p and -s at a time") }
+    let given = o.at + 1 < c.words.len()
+    if o.has('d') || o.has('D') || o.has('m') || o.has('p') { return vm_lists(mut c, o, delay, count, given) }
+    // `vmstat 1 0` shows one line, and only without a count it goes on for ever.
+    if given && count == 0 { count = 1; if o.has('y') { vm_header(mut c.out, o.has('w'), o.has('a'), o.has('t')); return true } }
     let s = Sample { cpu: [0; 10], mem: [0; 10], events: [0; 8], running: 0, blocked: 0 }
     let old = s
     let wide = o.has('w')
@@ -80,12 +207,13 @@ pub fn vmstat(mut c: Ctx) -> bool needs { Sys } {
     let stamp = o.has('t')
     let first = true
     let lines: u64 = 0
+    let every = vm_every()
     loop {
         if !sample(mut s) { return problem(mut c, 1, b"cannot read virtual memory statistics") }
         if o.has('f') { put_right(mut c.out, s.events[7], 13); c.out.push_str(" forks\n"); return true }
         if o.has('s') { summary(mut c.out, s, unit, letter); return true }
         if !first || !o.has('y') {
-            if lines == 0 || (!o.has('n') && lines % 22 == 0) { vm_header(mut c.out, wide, active, stamp) }
+            if lines == 0 || (!o.has('n') && lines % every == 0) { vm_header(mut c.out, wide, active, stamp) }
             let secs = if first { uptime_now().to_u64() } else { delay }
             if secs == 0 { secs = 1 }
             put_right(mut c.out, s.running, if wide { 4 } else { 2 }); c.out.push_byte(' ')

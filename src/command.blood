@@ -27,10 +27,17 @@ pub fn usage_error(mut c: Ctx, code: u8, msg: [u8]) -> bool needs { Sys } {
 
 pub fn options(mut c: Ctx, letters: [u8], takes: [u8], longs: [str], code: u8) -> Option<Options> needs { Sys } {
     let o = Options { flags: own(b""), values: [], at: 1 }
+    // These take options behind other words too.
+    let mixed = includes(b"findmnt,vmstat,lsblk,netstat", c.tool)
+    let others: Vec<std.bytes.Bytes> = [own(c.words[0])]
     while o.at < c.words.len() {
         let word = own(c.words[o.at])
         let w = word.view_of()
-        if w.len() < 2 || w[0] != '-' { break }
+        if w.len() < 2 || w[0] != '-' {
+            if !mixed { break }
+            others.push(own(w)); o.at += 1
+            continue
+        }
         o.at += 1
         if same(w, b"--") { break }
         let i: u64 = 1
@@ -42,6 +49,12 @@ pub fn options(mut c: Ctx, letters: [u8], takes: [u8], longs: [str], code: u8) -
                 b = 0
                 for k in 0..longs.len() { if same(w[i..end], longs[k]) { b = letters[k] } }
                 i = if end < w.len() { end + 1 } else { end }
+                if b != 0 && end < w.len() && std.bytes.find_byte(takes, 0, takes.len(), b) == takes.len() {
+                    let m = own(b"option '")
+                    m.push_bytes(w[0..end]); m.push_str("' doesn't allow an argument")
+                    let _ = usage_error(mut c, code, m)
+                    return .None
+                }
                 if b == 0 || (end < w.len() && std.bytes.find_byte(takes, 0, takes.len(), b) == takes.len()) {
                     let m = own(b"unrecognized option '")
                     m.push_bytes(w); m.push_byte(39)
@@ -66,6 +79,11 @@ pub fn options(mut c: Ctx, letters: [u8], takes: [u8], longs: [str], code: u8) -
                 return .None
             }
         }
+    }
+    if mixed {
+        while o.at < c.words.len() { others.push(own(c.words[o.at])); o.at += 1 }
+        c.words = move others
+        o.at = 1
     }
     .Some(move o)
 }

@@ -343,12 +343,15 @@ pub fn real_path(path: [u8]) -> std.bytes.Bytes needs { Sys, Mounts } {
 // The table.
 
 /// One line of `/proc/self/mountinfo`, as text.
-pub struct Mounted { id: u64, parent: u64, shared: bool, number: std.bytes.Bytes, root: std.bytes.Bytes, to: std.bytes.Bytes, kind: std.bytes.Bytes, from: std.bytes.Bytes, options: std.bytes.Bytes }
+pub struct Mounted { mine: std.bytes.Bytes, its: std.bytes.Bytes, tags: std.bytes.Bytes, id: u64, parent: u64, shared: bool, number: std.bytes.Bytes, root: std.bytes.Bytes, to: std.bytes.Bytes, kind: std.bytes.Bytes, from: std.bytes.Bytes, options: std.bytes.Bytes }
 
 /// The mount table, or `None` without `/proc`.
-pub fn mounted() -> Option<Vec<Mounted>> needs { Sys } {
+pub fn mounted() -> Option<Vec<Mounted>> needs { Sys } { mounted_in(b"/proc/self/mountinfo") }
+
+/// The same from a file in that form.
+pub fn mounted_in(file: [u8]) -> Option<Vec<Mounted>> needs { Sys } {
     let b = std.bytes.Bytes.new()
-    if slurp(AT_CWD, b"/proc/self/mountinfo\0", mut b) != 0 { return .None }
+    if slurp(AT_CWD, c_path(file), mut b) != 0 { return .None }
     let all: Vec<Mounted> = []
     let d: [u8] = b.view_of()
     let at: u64 = 0
@@ -369,8 +372,11 @@ pub fn mounted() -> Option<Vec<Mounted>> needs { Sys } {
         let k0 = words[0].0
         let k1 = words[1].0
         let shared = false
+        let tags = own(b"")
+        for n in 6..dash { if n > 6 { tags.push_byte(' ') }; tags.push_bytes(d[words[n].0..words[n].1]) }
         for n in 6..dash { if starts(d[words[n].0..words[n].1], b"shared:") { shared = true } }
         all.push(Mounted {
+            mine: own(d[words[5].0..words[5].1]), its: own(d[words[dash + 3].0..words[dash + 3].1]), tags: move tags,
             id: take_u64(d, mut k0), parent: take_u64(d, mut k1), shared, number: own(d[words[2].0..words[2].1]), root: unescaped(d[words[3].0..words[3].1]),
             to: unescaped(d[words[4].0..words[4].1]), kind: own(d[words[dash + 1].0..words[dash + 1].1]),
             from: unescaped(d[words[dash + 2].0..words[dash + 2].1]), options: merged(d[words[5].0..words[5].1], d[words[dash + 3].0..words[dash + 3].1]),

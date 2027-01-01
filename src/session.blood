@@ -29,7 +29,7 @@ pub fn setsid(mut c: Ctx) -> bool needs { Sys, Kids } {
 }
 
 pub fn flock(mut c: Ctx) -> bool needs { Sys, Kids } {
-    let .Some(o) = options(mut c, b"sxunwEoF", b"wE", ["shared","exclusive","unlock","nonblock","timeout","conflict-exit-code","close","no-fork"], 64) else { return true }
+    let .Some(o) = options(mut c, b"sxunwEoF\x01\x02", b"wE", ["shared","exclusive","unlock","nonblock","timeout","conflict-exit-code","close","no-fork","fcntl","verbose"], 64) else { return true }
     let op: i32 = 2
     let conflict: u8 = 1
     let timeout: u64 = 0
@@ -57,6 +57,8 @@ pub fn flock(mut c: Ctx) -> bool needs { Sys, Kids } {
     }
     if o.has('F') && o.has('o') { return problem(mut c, 64, b"the --no-fork and --close options are incompatible") }
     if o.at == c.words.len() { return usage_error(mut c, 64, b"not enough arguments") }
+    let record = o.has(1) // a lock of fcntl, on the open file
+    let tell = o.has(2)
     let file = own(c.words[o.at])
     let words = c.words.slice(o.at + 1, c.words.len())
     let fd: i32 = -1
@@ -73,7 +75,12 @@ pub fn flock(mut c: Ctx) -> bool needs { Sys, Kids } {
         }
         let path = c_path(file)
         // No O_CLOEXEC. The open description survives in descendants unless -o closes their copy.
-        fd = Sys.sys_openat(AT_CWD, path, 64 | 256, 438)
+        fd = Sys.sys_openat(AT_CWD, path, if record { 2 | 64 | 256 } else { 64 | 256 }, 438)
+        if record && fd < 0 && errno() == 21 {
+            let m = own(file)
+            m.push_str(": Is a directory")
+            return problem(mut c, 65, m)
+        }
         if fd < 0 && errno() is 21 | 30 { fd = Sys.sys_openat(AT_CWD, path, 256, 0) }
         if fd < 0 {
             let why = reason(errno())
@@ -83,11 +90,25 @@ pub fn flock(mut c: Ctx) -> bool needs { Sys, Kids } {
         }
     }
     if nonblock { op |= 4; timeout = 0 }
-    let e = Sys.sys_lock(fd, op, timeout)
-    if e == 11 { c.status = conflict; return true }
+    let began = watch_time()
+    let window: [u8; 8] = [0; 8]
+    let e = Sys.sys_lock(fd, if record { op | 256 } else { op }, timeout)
+    if e == 11 {
+        if tell { return problem(mut c, conflict, if nonblock { "failed to get lock" } else { "timeout while waiting to get lock" }) }
+        c.status = conflict
+        return true
+    }
     if e != 0 {
         let why = reason(e)
         return problem(mut c, if e == 9 { 65 } else { 71 }, "$fd: $why")
+    }
+    if tell {
+        let took = watch_time() - began
+        c.out.push_str("flock: getting lock took "); c.out.push_i64(took / 1000000000); c.out.push_byte('.')
+        put_zeros(mut c.out, (took % 1000000000 / 1000).to_u64(), 6); c.out.push_str(" seconds\n")
+        if words.len() > 0 { c.out.push_str("flock: executing "); c.out.push_bytes(words[0]); c.out.push_byte('\n') }
+        // Where nobody reads along it comes after what the command says, as from flock itself.
+        if words.len() == 0 || o.has('F') || Sys.sys_ioctl(1, 0x5413, mut window) == 0 { c.flush() }
     }
     // Never explicitly unlock here. In descriptor mode the caller still has its own reference.
     if words.len() == 0 { return true }
@@ -95,6 +116,7 @@ pub fn flock(mut c: Ctx) -> bool needs { Sys, Kids } {
         let pid = Kids.kid_fork()
         if pid < 0 { let why = reason(errno()); return problem(mut c, 71, "fork failed: $why") }
         if pid > 0 { c.status = child_status(pid); return true }
+        c.out.clear()
         if o.has('o') { let _ = Sys.sys_close(fd) }
     }
     execute(mut c, words)

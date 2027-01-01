@@ -6,6 +6,7 @@ struct Target { dev: u64, ino: u64, sockets: Vec<u64>, network: bool, mount: boo
 priv fn Target.matches(t: Target, dir: i32, path: [u8]) -> bool needs { Sys } {
     let st = std.sys.zero_stat()
     if Sys.sys_statat(dir, path, mut st, 0) != 0 { return false }
+    if (t.network || t.sockets.len() > 0) && (std.sys.stat_mode(st).to_u32() & 0xf000) == 0xc000 && t.sockets.contains(std.sys.stat_ino(st)) { return true }
     if t.network { return (std.sys.stat_mode(st).to_u32() & 0xf000) == 0xc000 && t.sockets.contains(std.sys.stat_ino(st)) }
     std.sys.stat_dev(st) == t.dev && (t.mount || std.sys.stat_ino(st) == t.ino)
 }
@@ -57,13 +58,53 @@ priv fn Target.access(t: Target, mut dir: ProcDir, pid: u64) -> std.bytes.Bytes 
     marks
 }
 
-pub fn fuser(mut c: Ctx) -> bool needs { Sys } {
+/// The sockets that are bound to a file, by what the kernel lists as their paths.
+priv fn bound_here(dev: u64, ino: u64) -> Vec<u64> needs { Sys } {
+    let found: Vec<u64> = []
+    let b = own(b"")
+    if slurp(AT_CWD, b"/proc/net/unix\0", mut b) != 0 { return found }
+    let at = std.bytes.find_byte(b, 0, b.len(), '\n') + 1
+    while at < b.len() {
+        let end = std.bytes.find_byte(b, at, b.len(), '\n')
+        // Number RefCount Protocol Flags Type State Inode Path, where the path may hold blanks.
+        let k = at
+        for _ in 0..6 { while k < end && b.byte(k) != ' ' { k += 1 }; while k < end && b.byte(k) == ' ' { k += 1 } }
+        at = end + 1
+        let socket = take_u64(b, mut k)
+        if k + 1 >= end || b.byte(k + 1) == '@' { continue }
+        let st = std.sys.zero_stat()
+        if Sys.sys_statat(AT_CWD, c_path(b.view_range(k + 1, end)), mut st, 0) == 0 && std.sys.stat_dev(st) == dev && std.sys.stat_ino(st) == ino { found.push(socket) }
+    }
+    // A path that isn't whole means something only where the socket was bound. There the kernel knows the file itself.
+    let fd = Sys.sys_socket(16, 0x80003, 4)
+    if fd < 0 { return found }
+    ask_bound(fd, dev, ino, mut b, mut found)
+    let _ = Sys.sys_close(fd)
+    found
+}
+
+/// Asks whether a process is to be killed.
+priv fn fuser_asks(mut c: Ctx, pid: u64) -> bool needs { Sys } {
+    c.flush()
+    c.err("Kill process $pid ? (y/N) ")
+    let yes = false
+    let first = true
+    let b: [u8; 1] = [0]
+    while Sys.sys_read(0, mut b) == 1 && b[0] != '\n' { if first { yes = b[0] == 'y' || b[0] == 'Y' }; first = false }
+    yes
+}
+
+pub fn fuser(mut c: Ctx) -> bool needs { Sys, Mounts } {
     let sig: i32 = 9
     let kill_it = false
     let quiet = false
     let user = false
     let mount = false
     let verbose = false
+    let all_names = false
+    let writers = false
+    let asks = false
+    let point = false
     let ns = own(b"file")
     let family: u8 = 0
     let args: Vec<std.bytes.Bytes> = []
@@ -75,9 +116,30 @@ pub fn fuser(mut c: Ctx) -> bool needs { Sys } {
         if literal || !starts(w, b"-") { args.push(own(w)); continue }
         if same(w, b"--") { literal = true; continue }
         if signal_of(w[1..]) is .Some(s) { sig = s; continue }
+        if starts(w, b"--") {
+            let longs: [(str, str); 12] = [("all", "-a"), ("interactive", "-i"), ("inode", "-I"), ("kill", "-k"), ("list-signals", "-l"), ("mount", "-m"), ("ismountpoint", "-M"), ("namespace", "-n"), ("silent", "-s"), ("user", "-u"), ("verbose", "-v"), ("writeonly", "-w")]
+            let found = own(b"")
+            for l in longs { if same(w[2..], l.0) { found = own(l.1) } }
+            if same(w[2..], b"ipv4") { found = own(b"-4") }
+            if same(w[2..], b"ipv6") { found = own(b"-6") }
+            if found.len() == 0 { let m = own(b"Invalid option "); m.push_bytes(w); return problem(mut c, 1, m) }
+            i -= 1
+            c.words[i] = move found
+            continue
+        }
         for b in w[1..] {
             match b {
                 'k' => kill_it = true
+                'a' => all_names = true
+                'w' => writers = true
+                'i' => asks = true
+                'M' => point = true
+                'f' | 'I' => {}
+                'c' => mount = true
+                'l' => {
+                    c.out.push_str("HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM STKFLT\nCHLD CONT STOP TSTP TTIN TTOU URG XCPU XFSZ VTALRM PROF WINCH POLL PWR SYS\n")
+                    return true
+                }
                 's' => quiet = true
                 'u' => user = true
                 'm' => mount = true
@@ -91,7 +153,9 @@ pub fn fuser(mut c: Ctx) -> bool needs { Sys } {
             }
         }
     }
-    if args.len() == 0 || !(same(ns, b"file") || same(ns, b"tcp") || same(ns, b"udp")) { return problem(mut c, 1, b"invalid arguments") }
+    if args.len() == 0 { c.err(b"No process specification given\n"); c.status = 1; return true }
+    if all_names && quiet { c.err(b"all option cannot be used with silent option.\n"); c.status = 1; return true }
+    if !(same(ns, b"file") || same(ns, b"tcp") || same(ns, b"udp")) { return problem(mut c, 1, b"invalid arguments") }
     let dir = ProcDir.open()
     if !dir.own_numbers() { return problem(mut c, 1, b"cannot identify processes in /proc") }
     let pids = dir.pids()
@@ -119,14 +183,22 @@ pub fn fuser(mut c: Ctx) -> bool needs { Sys } {
             }
             let _ = Sys.sys_close(fd)
             for s in all { if s.sport.to_u64() == port && s.inode != 0 { t.sockets.push(s.inode.to_u64()) } }
-            if t.sockets.len() == 0 { continue }
         } else {
+            label = real_path(path)
             let st = std.sys.zero_stat()
             if Sys.sys_statat(AT_CWD, c_path(path), mut st, 0) != 0 {
                 let m = own(b"Specified filename "); m.push_bytes(path); m.push_str(" does not exist.\n"); c.err(m)
+                if all_names { let m2 = own(path); m2.push_str(":\n"); c.err(m2) }
                 continue
             }
             t.dev = std.sys.stat_dev(st); t.ino = std.sys.stat_ino(st)
+            if point {
+                let real = real_path(own(path))
+                let is = false
+                for m in mounted() ?? [] { if same(m.to, real) { is = true } }
+                if !is { let m = own(b"Specified filename "); m.push_bytes(label); m.push_str(" is not a mountpoint.\n"); c.err(m); continue }
+            }
+            if (std.sys.stat_mode(st).to_u32() & 0xf000) == 0xc000 && !mount { t.sockets = bound_here(t.dev, t.ino) }
         }
         let first = true
         for pid in pids {
@@ -154,7 +226,7 @@ pub fn fuser(mut c: Ctx) -> bool needs { Sys } {
                         else { m.push_byte('('); m.push_bytes(name); m.push_byte(')') }
                     }
                     c.err(m)
-                    put_right(mut c.out, pid, 8)
+                    c.out.push_byte(' '); put_right(mut c.out, pid, 5)
                     let suffix = own(b"")
                     if verbose {
                         suffix.push_byte(' ')
@@ -164,11 +236,18 @@ pub fn fuser(mut c: Ctx) -> bool needs { Sys } {
                     c.err(suffix)
                 }
                 first = false
-                if kill_it && Sys.sys_call4(424, handle, sig.to_i64(), 0, 0) < 0 {
+                let go = kill_it && (!writers || starts(marks, b"F")) && (!asks || fuser_asks(mut c, pid))
+                if go && Sys.sys_call4(424, handle, sig.to_i64(), 0, 0) < 0 {
                     let why = reason(errno()); c.err("Could not kill process $pid: $why\n")
                 }
             }
             if handle >= 0 { let _ = Sys.sys_close(handle.to_i32()) }
+        }
+        if first && all_names {
+            let m = own(b"")
+            if verbose && !header { m.push_str("                     USER        PID ACCESS COMMAND\n"); header = true }
+            m.push_bytes(label); m.push_str(":\n")
+            c.err(m)
         }
         if !first && !quiet && !verbose { c.err(b"\n") }
     }

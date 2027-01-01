@@ -206,7 +206,11 @@ int bproc_lock(int fd, int op, uint64_t ns) {
     if (sigaction(SIGALRM, &act, &old) || setitimer(ITIMER_REAL, &timer, 0)) return errno;
   }
   int e;
-  do { e = flock(fd, op) ? errno : 0; } while (e == EINTR && !expired);
+  /* 256 asks for a lock of fcntl that belongs to the open file, as flock's do. */
+  struct flock all = { .l_type = op & LOCK_UN ? F_UNLCK : op & LOCK_SH ? F_RDLCK : F_WRLCK, .l_whence = SEEK_SET };
+  int how = op & LOCK_NB ? 37 : 38; /* F_OFD_SETLK, F_OFD_SETLKW */
+  do { e = (op & 256 ? fcntl(fd, how, &all) : flock(fd, op)) ? errno : 0; } while (e == EINTR && !expired);
+  if (op & 256 && e == EACCES) e = EAGAIN;
   if (ns) {
     setitimer(ITIMER_REAL, &(struct itimerval){0}, 0);
     sigaction(SIGALRM, &old, 0);

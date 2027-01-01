@@ -174,3 +174,49 @@ pub fn is_zero(a: [u8]) -> bool {
     for b in a { if b != 0 { return false } }
     true
 }
+
+/// Adds the Unix sockets that are bound to the file `ino` on `dev`.
+pub fn ask_bound(fd: i32, dev: u64, ino: u64, mut buf: std.bytes.Bytes, mut found: Vec<u64>) needs { Sys } {
+    let q = std.bytes.Bytes.with_capacity(40)
+    q.push_u32_le(40)
+    q.push_u16_le(20)
+    q.push_u16_le(0x301)
+    q.push_u32_le(1)
+    q.push_u32_le(0)
+    // Unix sockets in any state, with the file each is bound to.
+    q.push_u32_le(1)
+    q.push_u32_le(0xffff_ffff)
+    q.push_u32_le(0)
+    q.push_u32_le(2)
+    q.push_u32_le(0)
+    q.push_u32_le(0)
+    let to: [u8; 12] = [16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    if Sys.sys_sendto(fd, q, 0, to, 12) != 40 { return }
+    if buf.len() < 262144 { buf.resize(262144, 0) }
+    // The kernel's own form of a device number.
+    let device = (dev >> 8 & 0xfff | dev >> 32 & 0xfffff000) << 20 | (dev & 0xff | dev >> 12 & 0xffffff00)
+    loop {
+        let n = Sys.sys_recv(fd, mut buf.slice_mut(0, 262144), 0)
+        if n < 0 && errno() == 4 { continue() }
+        if n <= 0 { return }
+        let d = buf.view_range(0, n.to_u64())
+        let at: u64 = 0
+        while at + 16 <= d.len() {
+            let len = std.bytes.load_u32_le(d, at).to_u64()
+            let kind = std.bytes.load_u16_le(d, at + 4)
+            if len < 16 || at + len > d.len() || kind == 2 || kind == 3 { return }
+            let k = at + 32
+            while k + 4 <= at + len {
+                let size = std.bytes.load_u16_le(d, k).to_u64()
+                if size < 4 || k + size > at + len { break }
+                if std.bytes.load_u16_le(d, k + 2) == 1 && size >= 12 && std.bytes.load_u32_le(d, k + 4).to_u64() == (ino & 0xffff_ffff) && std.bytes.load_u32_le(d, k + 8).to_u64() == device {
+                    let socket = std.bytes.load_u32_le(d, at + 20).to_u64()
+                    if !found.contains(socket) { found.push(socket) }
+                }
+                k += (size + 3) & ~3
+            }
+            at += (len + 3) & ~3
+        }
+        continue()
+    }
+}
