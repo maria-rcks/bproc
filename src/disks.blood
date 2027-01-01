@@ -292,10 +292,10 @@ pub fn disk_by_tag(tag: [u8], mut doubt: std.bytes.Bytes) -> Option<std.bytes.By
     if doubt.len() > 0 { .None } else { hit }
 }
 
-/// All block devices right in `/dev`, by name.
-priv fn disks_in_dev() -> Vec<std.bytes.Bytes> needs { Sys } {
+/// What a folder holds, in order.
+priv fn names_in(dir: [u8]) -> Vec<std.bytes.Bytes> needs { Sys } {
     let all: Vec<std.bytes.Bytes> = []
-    let fd = Sys.sys_openat(AT_CWD, b"/dev\0", O_DIR, 0)
+    let fd = Sys.sys_openat(AT_CWD, c_path(dir), O_DIR, 0)
     if fd < 0 { return all }
     let b = std.bytes.Bytes.zeroed(32768)
     loop {
@@ -307,15 +307,24 @@ priv fn disks_in_dev() -> Vec<std.bytes.Bytes> needs { Sys } {
             let len = u16_at(d, at + 16)
             let name = d[at + 19..std.bytes.find_byte(d, at + 19, at + len, 0)]
             at += len
-            let p = own(b"/dev/")
-            p.push_bytes(name)
-            let st = std.sys.zero_stat()
-            if Sys.sys_statat(AT_CWD, c_path(p), mut st, 0x100) == 0 && std.sys.stat_mode(st).to_u32() & 0xf000 == 0x6000 { all.push(p) }
+            if !same(name, b".") && !same(name, b"..") { all.push(own(name)) }
         }
         continue()
     }
     let _ = Sys.sys_close(fd)
     all.sort_by { a, b => a.view_of().cmp(b.view_of()) }
+    all
+}
+
+/// All block devices right in `/dev`, by name.
+priv fn disks_in_dev() -> Vec<std.bytes.Bytes> needs { Sys } {
+    let all: Vec<std.bytes.Bytes> = []
+    for name in names_in(b"/dev") {
+        let p = own(b"/dev/")
+        p.push_bytes(name)
+        let st = std.sys.zero_stat()
+        if Sys.sys_statat(AT_CWD, c_path(p), mut st, 0x100) == 0 && std.sys.stat_mode(st).to_u32() & 0xf000 == 0x6000 { all.push(p) }
+    }
     all
 }
 

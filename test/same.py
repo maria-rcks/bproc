@@ -165,6 +165,29 @@ def compare(real, link, words, env, made):
             if n == 3: break
     return "different", text
 
+MOUNT_TABLE = r"""20 1 8:1 / / rw,relatime shared:1 - ext4 /dev/no1 rw,errors=remount-ro
+21 20 0:20 / /proc rw,nosuid,nodev,noexec shared:2 - proc proc rw
+22 20 0:21 / /sys rw,nosuid shared:3 - sysfs sysfs rw
+23 22 0:22 / /sys/fs/cgroup ro - cgroup2 cgroup2 rw,nsdelegate
+24 20 8:2 / /home rw,noatime master:5 - xfs /dev/no2 rw,attr2
+25 24 8:2 /maria /home/maria/my\040files rw unbindable - xfs /dev/no2 rw
+26 20 0:30 / /tmp rw - tmpfs tmpfs rw,size=1024k
+27 26 0:31 / /tmp rw,noexec shared:7 master:3 - tmpfs tmpfs2 rw
+19 20 0:40 /sub /data rw - btrfs /dev/no3 rw,subvolid=5,subvol=/sub
+29 19 0:51 / /data/fuse rw - fuse.sshfs host:/y rw,user_id=0
+"""
+MOUNT_LIST = r"""# comment
+UUID=1234-abcd /  ext4 defaults,errors=remount-ro 0 1
+/dev/no2	/home	xfs	noatime 0 2
+LABEL=swap none swap sw 0 0
+tmpfs /tmp tmpfs nosuid,size=5m
+/dev/no3 /data/my\040dir btrfs subvol=/a,user 1 0
+"""
+MOUNT_FORMS = """-l|-J|-P|-r|-i -t xfs|-U|-R /home|-D -t xfs,ext4|--real|--pseudo|--shadowed|--id 24|--id x|-o +ID,PARENT|-o BAD|-o TARGET,,ID|-o FREQ,PASSNO,TARGET|-J -o TARGET,ID,FREQ,SOURCES
+-o PROPAGATION,OPT-FIELDS,FSROOT,MAJ:MIN,TARGET|-y -P -o MAJ:MIN,USE%,FS-OPTIONS -t xfs|--vfs-all -o VFS-OPTIONS|-o ACTION,ID|-o ID,ACTION|-o LABEL,UUID,TARGET|-H|-H -J|/home/|/dev/no2|8:2|UUID=1234-abcd|-M /home -T /home|-S tmpfs /home
+-l --raw|-J -P|--real --pseudo|--tree -r|-Q 'FSTYPE == "xfs"'|-Q 'ID > 22 and not (FSTYPE =~ "^tmp")'|-Q 'ID==24 or ID==25 and FSTYPE=="ext4"' -l|-l -Q 'LABEL == ""'|-l -Q 'LABEL != "x"'|-Q 'PASSNO > 0'|-Q 'FSTYPE == 5'|-Q 'ID =='
+-Q '(ID == 5 5'|-Q 'BAD == 1'|-Q 'ID == 5 )'|-Q ''|-Q 'not ID == 25' -l|-Q 'ID < 25 < 2' -l|-Q 'target == "/"'|-Q 'ID < 1KiB' -J""".replace("\n", "|").split("|")
+
 def controls(ours):
     """Compare commands without root. Only change a private child's priority and affinity."""
     import fcntl, subprocess
@@ -180,6 +203,7 @@ def controls(ours):
             pid = child.pid
             os.sched_setaffinity(pid, {cpu})
             nice = os.getpriority(os.PRIO_PROCESS, pid)
+            open(d + "/mounts", "w").write(MOUNT_TABLE); open(d + "/fstab", "w").write(MOUNT_LIST)
             forms = [
                 "taskset", f"taskset -p {pid}", f"taskset -apc {pid}", f"taskset -pc {cpu} {pid}",
                 f"taskset -p {1 << cpu:x} {pid}", f"taskset -c {cpu}-{cpu}:2 sh -c 'grep Cpus_allowed_list /proc/self/status'",
@@ -210,6 +234,7 @@ def controls(ours):
                 f"flock --fcntl {d} true", f"flock --fcntl {lock.name} echo k", f"flock --fcntl=x {lock.name} true",
                 "lsblk -rno NAME,MAJ:MIN,TYPE", "lsblk -dn -o NAME,SIZE,TYPE", "lsblk -o BAD",
                 f"fuser {lock.name}", f"fuser -s {lock.name}", f"fuser -u {lock.name}",
+                *[f"findmnt -F {d}/{table} {rest}" for table in ("mounts", "fstab") for rest in MOUNT_FORMS],
                 f"pwdx {pid}", f"pwdx /proc/{pid} 99999999 {pid}", "pwdx nope", "pwdx 1x",
                 f"pmap {pid}", f"pmap -x {pid}", f"pmap -d {pid}", f"pmap -pq {pid}", f"pmap -qd {pid} 99999999",
                 f"pmap -A 400000, {pid}", f"pmap -A x {pid}", "pmap 99999999",

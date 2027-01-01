@@ -13,6 +13,18 @@ pub struct Table {
     bytes: bool
     disks: bool
     ascii: bool
+    /// Column names that a shell takes as names of variables.
+    shell: bool
+}
+
+/// What stands at the right of its column in a list of mounts.
+priv const TO_THE_RIGHT: [u8] = b"SIZE,AVAIL,USED,USE%,INO.TOTAL,INO.USED,INO.AVAIL,INO.USE%,ID,PARENT,FREQ,PASSNO,TID,UNIQ-ID"
+
+priv fn Table.shown(t: Table, key: [u8]) -> std.bytes.Bytes {
+    if !t.shell { return own(key) }
+    let b = own(b"")
+    for c in key { if c == '%' { b.push_str("_PCT") } else { b.push_byte(if c is ':' | '.' | '-' { '_' } else { c }) } }
+    b
 }
 
 pub fn option_value(o: Options, letter: u8, fallback: [u8]) -> std.bytes.Bytes {
@@ -47,7 +59,7 @@ pub fn Table.new(o: Options, disks: bool, defaults: [u8]) -> Table {
     }
     Table { cols: move cols, rows: [], depth: [], raw: o.has('r'), pairs: o.has('P'), json: o.has('J'),
         tree: !o.has('l') && !o.has('r') && !o.has('P') && (!disks || includes(names, b"NAME") || includes(names, b"name")),
-        headings: !o.has('n'), bytes: o.has('b'), disks, ascii: if disks { o.has('i') } else { o.has('a') } }
+        headings: !o.has('n'), bytes: o.has('b'), disks, ascii: if disks { o.has('i') } else { o.has('a') }, shell: !disks && o.has('y') }
 }
 
 priv fn quote_cell(mut out: std.bytes.Bytes, s: [u8], json: bool, raw: bool) {
@@ -71,9 +83,9 @@ priv fn Table.json_rows(t: Table, mut out: std.bytes.Bytes, mut i: u64, level: u
             let val = t.rows[i][j].view_of()
             put_blanks(mut out, indent + 3)
             out.push_byte('"')
-            for b in key { out.push_byte(if b >= 'A' && b <= 'Z' { b + 32 } else { b }) }
+            for b in t.shown(key).view_of() { out.push_byte(if b >= 'A' && b <= 'Z' { b + 32 } else { b }) }
             out.push_str("\": ")
-            if same(key, b"MOUNTPOINTS") {
+            if same(key, b"MOUNTPOINTS") || (!t.disks && same(key, b"SOURCES")) {
                 out.push_byte('[')
                 if val.len() > 0 {
                     out.push_byte('\n'); put_blanks(mut out, indent + 7)
@@ -87,7 +99,7 @@ priv fn Table.json_rows(t: Table, mut out: std.bytes.Bytes, mut i: u64, level: u
                 out.push_byte(']')
             } else if val.len() == 0 { out.push_str("null") }
             else if t.disks && includes(b"RO,RM,ROTA,HOTPLUG", key) { out.push_str(if same(val, b"1") { "true" } else { "false" }) }
-            else if (t.bytes && same(key, b"SIZE")) || includes(b"ID,PARENT", key) { out.push_bytes(val) }
+            else if (t.bytes && (if t.disks { same(key, b"SIZE") } else { includes(b"SIZE,USED,AVAIL", key) })) || includes(b"ID,PARENT", key) || (!t.disks && includes(b"FREQ,PASSNO,TID,UNIQ-ID", key)) { out.push_bytes(val) }
             else { quote_cell(mut out, val, true, false) }
             if j + 1 != t.cols.len() { out.push_byte(',') }
             out.push_byte('\n')
@@ -129,11 +141,18 @@ pub fn Table.print(t: Table, mut out: std.bytes.Bytes) {
     let branch = if t.disks { "NAME" } else { "TARGET" }
     for j in 0..t.cols.len() {
         let width: u64 = if t.headings { t.cols[j].len() } else { 0 }
+        let widest: u64 = 0
         if same(t.cols[j], b"MAJ:MIN") { width = 7 }
         for i in 0..t.rows.len() {
             let cell = t.rows[i][j].view_of()
             let n = std.bytes.find_byte(cell, 0, cell.len(), '\n') + (if same(t.cols[j], branch) { t.depth[i] * 2 } else { 0 })
             if width < n { width = n }
+            if widest < n { widest = n }
+        }
+        // Room for the usual length, unless all there is is shorter than the heading.
+        if widest >= (if t.headings { t.cols[j].len() } else { 1 }) {
+            let usual: u64 = if !t.disks && includes(b"UUID,PARTUUID", t.cols[j]) { 36 } else if includes(b"SIZE,AVAIL,USED", t.cols[j]) { 5 } else { 0 }
+            if width < usual { width = usual }
         }
         widths.push(width)
     }
@@ -144,14 +163,26 @@ pub fn Table.print(t: Table, mut out: std.bytes.Bytes) {
         let pos: u64 = 0
         for j in 0..t.cols.len() {
             let key = t.cols[j].view_of()
-            let v = if k == 0 { key } else { t.rows[k - 1][j].view_of() }
+            let head = t.shown(key)
+            let v = if k == 0 { head.view_of() } else { t.rows[k - 1][j].view_of() }
             if j > 0 { out.push_byte(' '); pos += 1 }
             if t.raw || t.pairs {
-                if t.pairs { out.push_bytes(key); out.push_byte('=') }
+                if t.pairs { out.push_bytes(head); out.push_byte('=') }
+                if k > 0 && t.tree && same(key, branch) && t.depth[k - 1] > 0 {
+                    // Only `--tree` asks for both.
+                    let lines = own(b"")
+                    t.branch(mut lines, k - 1)
+                    if t.pairs { out.push_byte('"') }
+                    for b in lines.view_of() { if b > 127 || (t.raw && b == ' ') { out.push_str("\\x"); put_hex(mut out, b.to_u64(), 2) } else { out.push_byte(b) } }
+                    let cell = own(b"")
+                    quote_cell(mut cell, v, false, t.raw)
+                    out.push_bytes(cell.view_of()[(if t.pairs { 1u64 } else { 0 })..])
+                    continue
+                }
                 quote_cell(mut out, v, false, t.raw)
                 continue
             }
-            if k > 0 && same(key, b"MAJ:MIN") {
+            if k > 0 && same(key, b"MAJ:MIN") && !(v.len() == 0 && j + 1 == t.cols.len()) {
                 let colon = std.bytes.find_byte(v, 0, v.len(), ':')
                 if colon < 3 { put_blanks(mut out, 3 - colon) }
                 out.push_bytes(v)
@@ -163,11 +194,13 @@ pub fn Table.print(t: Table, mut out: std.bytes.Bytes) {
             if end < v.len() { extra = own(v[end + 1..]); offset = pos }
             let tree = k > 0 && same(key, branch)
             let n = end + (if tree { t.depth[k - 1] * 2 } else { 0 })
-            let right = t.disks && includes(b"SIZE,RM,RO,ROTA,HOTPLUG", key)
-            if right { put_blanks(mut out, widths[j] - n) }
+            let right = if t.disks { includes(b"SIZE,RM,RO,ROTA,HOTPLUG", key) } else { includes(TO_THE_RIGHT, key) }
+            // A name for a shell can be longer than its column. At the end of a line there are no blanks.
+            let room = widths[j].saturating_sub(n)
+            if right && (n > 0 || j + 1 < t.cols.len() || t.disks) { put_blanks(mut out, room) }
             if tree { t.branch(mut out, k - 1) }
             out.push_bytes(v[0..end])
-            if !right && j + 1 < t.cols.len() { put_blanks(mut out, widths[j] - n) }
+            if !right && j + 1 < t.cols.len() { put_blanks(mut out, room) }
             pos += widths[j]
         }
         out.push_byte('\n')

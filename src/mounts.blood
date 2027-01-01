@@ -343,7 +343,7 @@ pub fn real_path(path: [u8]) -> std.bytes.Bytes needs { Sys, Mounts } {
 // The table.
 
 /// One line of `/proc/self/mountinfo`, as text.
-pub struct Mounted { mine: std.bytes.Bytes, its: std.bytes.Bytes, tags: std.bytes.Bytes, id: u64, parent: u64, shared: bool, number: std.bytes.Bytes, root: std.bytes.Bytes, to: std.bytes.Bytes, kind: std.bytes.Bytes, from: std.bytes.Bytes, options: std.bytes.Bytes }
+pub struct Mounted { mine: std.bytes.Bytes, its: std.bytes.Bytes, tags: std.bytes.Bytes, id: u64, parent: u64, shared: bool, number: std.bytes.Bytes, root: std.bytes.Bytes, to: std.bytes.Bytes, kind: std.bytes.Bytes, from: std.bytes.Bytes, options: std.bytes.Bytes, freq: u64 = 0, pass: u64 = 0 }
 
 /// The mount table, or `None` without `/proc`.
 pub fn mounted() -> Option<Vec<Mounted>> needs { Sys } { mounted_in(b"/proc/self/mountinfo") }

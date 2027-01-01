@@ -113,6 +113,14 @@ priv fn block_row(mut t: Table, b: Block, parent: [u8], mounts: Vec<Mounted>, sw
     t.rows.push(move row); t.depth.push(depth)
 }
 
+/// The number of a device as the kernel's interface packs it. The original sorts by it, so nbd8 (43:256) comes after vda (253:0).
+priv fn device_key(d: [u8]) -> u64 {
+    let colon = std.bytes.find_byte(d, 0, d.len(), ':')
+    let major = all_u64(d[0..colon]) ?? 0
+    let minor = if colon < d.len() { all_u64(d[colon + 1..]) ?? 0 } else { 0 }
+    (minor & 255) | major << 8 | minor >> 8 << 20
+}
+
 pub fn lsblk(mut c: Ctx) -> bool needs { Sys } {
     let .Some(o) = options(mut c, b"abdeilnoPprJfI", b"eoI", ["all","bytes","nodeps","exclude","ascii","list","noheadings","output","pairs","paths","raw","json","fs","include"], 1) else { return true }
     let defaults = if o.has('f') { "NAME,FSTYPE,LABEL,UUID,MOUNTPOINTS" } else { "NAME,MAJ:MIN,RM,SIZE,RO,TYPE,MOUNTPOINTS" }
@@ -133,7 +141,8 @@ pub fn lsblk(mut c: Ctx) -> bool needs { Sys } {
         let base = own(b"/sys/class/block/"); base.push_bytes(name)
         let path = own(b"/dev/"); path.push_bytes(name)
         let .Some(sectors) = all_u64(attr(base, b"size")) else { continue }
-        if !o.has('a') && (sectors == 0 || starts(name, b"ram")) { continue }
+        // Loop devices that hold nothing stay out, and disks in memory while nobody says which ones to leave out.
+        if !o.has('a') && ((sectors == 0 && starts(name, b"loop")) || (starts(name, b"ram") && exclude.len() + include.len() == 0)) { continue }
         let number = attr(base, b"dev")
         let major = number.view_range(0, std.bytes.find_byte(number, 0, number.len(), ':'))
         if includes(exclude, major) || (include.len() > 0 && !includes(include, major)) { continue }
@@ -141,6 +150,7 @@ pub fn lsblk(mut c: Ctx) -> bool needs { Sys } {
         blocks.push(Block { name: own(name), path: move path, base: move base, number: move number, parent: move parent, size: sectors * 512 })
     }
     if blocks.len() == 0 { partition_list(mut blocks, exclude, include) }
+    blocks.sort_by { a, b => device_key(a.number).cmp(device_key(b.number)) }
     for k in o.at..(if o.at == c.words.len() { o.at + 1 } else { c.words.len() }) {
         let found = false
         for b in blocks {

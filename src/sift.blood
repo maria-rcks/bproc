@@ -1,0 +1,236 @@
+/// The expressions of `findmnt --filter`: `FSTYPE == "xfs" and not (ID < 25)`.
+///
+/// A column is compared as what stands on the other side: as a number, a text, or true and false. Of two values the
+/// second one becomes what the first one is.
+namespace bproc
+
+pub enum Val { Nothing { number: bool }, Num { n: f64 }, Text { s: std.bytes.Bytes }, Flag { on: bool } }
+
+enum Token { End, Bad, Open, Close, Not, And, Or, Same, Other, Less, LessSame, More, MoreSame, Like, Unlike, Column { name: std.bytes.Bytes }, Value { v: Val, name: str } }
+
+enum Node { Column { name: std.bytes.Bytes }, Value { v: Val }, Not { a: u64 }, Both { a: u64, b: u64 }, Either { a: u64, b: u64 }, Match { a: u64, p: u64, no: bool }, Compare { how: u64, a: u64, b: u64 } }
+
+/// `problem` holds why it can't be used, as the original says it.
+pub struct Sift { text: std.bytes.Bytes, at: u64, now: Token, nodes: Vec<Node>, top: u64, problem: std.bytes.Bytes, columns: Vec<std.bytes.Bytes>, patterns: Vec<Pattern> }
+
+priv fn token_name(t: Token) -> str {
+    match t {
+        .End => "end of file", .Bad => "invalid token", .Open => "'('", .Close => "')'", .Not => "NEG", .And => "AND", .Or => "OR", .Same => "EQ", .Other => "NE", .Less => "LT", .LessSame => "LE"
+        .More => "GT", .MoreSame => "GE", .Like => "REG", .Unlike => "NREG", .Column { .. } => "HOLDER", .Value { name, .. } => name.clone()
+    }
+}
+
+priv fn letter(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' }
+priv fn digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+fn Sift.step(mut f: Sift) {
+    let d: [u8] = f.text.view_of()
+    while f.at < d.len() && d[f.at] is ' ' | '\t' | '\n' { f.at += 1 }
+    if f.at >= d.len() { f.now = .End; return }
+    let from = f.at
+    let b = d[from]
+    let two = if from + 1 < d.len() { d[from + 1] } else { 0u8 }
+    f.at += 1
+    if b == '(' { f.now = .Open; return }
+    if b == ')' { f.now = .Close; return }
+    if two != 0 && (two == '=' || two == '~' || two == b) {
+        let t: Token = match (b, two) { ('=', '=') => .Same, ('!', '=') => .Other, ('<', '=') => .LessSame, ('>', '=') => .MoreSame, ('=', '~') => .Like, ('!', '~') => .Unlike, ('&', '&') => .And, ('|', '|') => .Or, _ => .End }
+        if !(t is .End) { f.at += 1; f.now = move t; return }
+    }
+    if b == '!' { f.now = .Not; return }
+    if b == '<' { f.now = .Less; return }
+    if b == '>' { f.now = .More; return }
+    if b == '"' || b == 39 {
+        let end = std.bytes.find_byte(d, from + 1, d.len(), b)
+        if end >= d.len() { f.now = .Bad; return }
+        f.at = end + 1
+        f.now = .Value { v: .Text { s: own(d[from + 1..end]) }, name: "STRING" }
+        return
+    }
+    if digit(b) {
+        let n: f64 = 0.0
+        let k = from
+        while k < d.len() && digit(d[k]) { n = n * 10.0 + (d[k] - '0').to_f64(); k += 1 }
+        let name = "NUMBER"
+        if k + 1 < d.len() && d[k] == '.' && digit(d[k + 1]) {
+            name = "FLOAT"
+            let part: f64 = 1.0
+            k += 1
+            while k < d.len() && digit(d[k]) { part = part / 10.0; n += (d[k] - '0').to_f64() * part; k += 1 }
+        } else if k < d.len() {
+            let units: [u8] = b"KMGTPEZY"
+            let u = std.bytes.find_byte(units, 0, units.len(), d[k])
+            if u < units.len() {
+                for _ in 0..u + 1 { n = n * 1024.0 }
+                k += 1
+                if k + 1 < d.len() && d[k] == 'i' && d[k + 1] == 'B' { k += 2 }
+            }
+        }
+        f.at = k
+        f.now = .Value { v: .Num { n }, name }
+        return
+    }
+    if !letter(b) { f.now = .Bad; return }
+    let k = from
+    while k < d.len() && (letter(d[k]) || digit(d[k]) || d[k] is '.' | '%' | ':' | '-') { k += 1 }
+    f.at = k
+    let w = d[from..k]
+    f.now = if same(w, b"and") || same(w, b"AND") { .And } else if same(w, b"or") || same(w, b"OR") { .Or } else if same(w, b"not") || same(w, b"NOT") { .Not }
+        else if same(w, b"eq") || same(w, b"EQ") { .Same } else if same(w, b"ne") || same(w, b"NE") { .Other } else if same(w, b"lt") || same(w, b"LT") { .Less } else if same(w, b"le") || same(w, b"LE") { .LessSame }
+        else if same(w, b"gt") || same(w, b"GT") { .More } else if same(w, b"ge") || same(w, b"GE") { .MoreSame }
+        else if same(w, b"true") || same(w, b"TRUE") { .Value { v: .Flag { on: true }, name: "TRUE" } } else if same(w, b"false") || same(w, b"FALSE") { .Value { v: .Flag { on: false }, name: "FALSE" } }
+        else { .Column { name: own(w) } }
+}
+
+fn Sift.stop(mut f: Sift, ends: bool) -> u64 {
+    if f.problem.len() > 0 { return 0 }
+    f.problem.push_str("failed to parse \""); f.problem.push_bytes(f.text); f.problem.push_str("\": syntax error, unexpected "); f.problem.push_str(token_name(f.now))
+    if ends { f.problem.push_str(", expecting end of file") }
+    0
+}
+
+fn Sift.add(mut f: Sift, move n: Node) -> u64 { f.nodes.push(move n); f.nodes.len() - 1 }
+
+/// A value, a column, something in brackets, or the opposite of one of them.
+fn Sift.one(mut f: Sift, depth: u64) -> u64 {
+    if f.problem.len() > 0 { return 0 }
+    if depth > 200 { f.problem = own(b"this filter is nested too deeply"); return 0 }
+    match f.now.clone() {
+        .Not => { f.step(); let a = f.one(depth + 1); f.add(.Not { a }) }
+        .Open => {
+            f.step()
+            let a = f.any(depth + 1)
+            if f.problem.len() > 0 { return 0 }
+            if !(f.now is .Close) { return f.stop(false) }
+            f.step()
+            a
+        }
+        .Column { name } => {
+            let big = own(b"")
+            for b in name.view_of() { big.push_byte(if b >= 'a' && b <= 'z' { b - 32 } else { b }) }
+            f.columns.push(move name)
+            f.step()
+            f.add(.Column { name: move big })
+        }
+        .Value { v, .. } => { f.step(); f.add(.Value { v: move v }) }
+        _ => f.stop(false)
+    }
+}
+
+fn Sift.pair(mut f: Sift, depth: u64) -> u64 {
+    let a = f.one(depth)
+    loop {
+        if f.problem.len() > 0 { return 0 }
+        let how: u64 = match f.now { .Same => 0, .Other => 1, .Less => 2, .LessSame => 3, .More => 4, .MoreSame => 5, .Like => 6, .Unlike => 7, _ => return a }
+        f.step()
+        let b = f.one(depth)
+        if f.problem.len() > 0 { return 0 }
+        if how < 6 { a = f.add(.Compare { how, a, b }); continue }
+        let p: Option<Pattern> = match f.nodes[b] { .Value { v } => match v { .Text { s } => if s.len() == 0 { .Some(Pattern.empty()) } else { Pattern.new(s, true, false, false) }, _ => .None }, _ => .None }
+        let .Some(known) = move p else {
+            f.problem.push_str("failed to parse \""); f.problem.push_bytes(f.text); f.problem.push_str("\": not a regular expression that is known here")
+            return 0
+        }
+        f.patterns.push(move known)
+        a = f.add(.Match { a, p: f.patterns.len() - 1, no: how == 7 })
+    }
+}
+
+/// `and` and `or` count the same and go from left to right.
+fn Sift.any(mut f: Sift, depth: u64) -> u64 {
+    let a = f.pair(depth)
+    while f.problem.len() == 0 && f.now is .And | .Or {
+        let both = f.now is .And
+        f.step()
+        let b = f.pair(depth)
+        a = f.add(if both { .Both { a, b } } else { .Either { a, b } })
+    }
+    a
+}
+
+pub fn Sift.new(text: [u8]) -> Sift {
+    let f = Sift { text: own(text), at: 0, now: .End, nodes: [], top: 0, problem: own(b""), columns: [], patterns: [] }
+    f.step()
+    // Nothing asked lets all through.
+    if f.now is .End { f.top = f.add(.Value { v: .Flag { on: true } }); return f }
+    f.top = f.any(0)
+    if f.problem.len() == 0 && !(f.now is .End) { let _ = f.stop(true) }
+    f
+}
+
+priv fn truth(v: Val) -> bool { match v { .Nothing { .. } => false, .Num { n } => n != 0.0, .Text { s } => s.len() > 0, .Flag { on } => on } }
+
+priv fn number_in(s: [u8]) -> Option<f64> {
+    let k: u64 = if s.len() > 0 && s[0] == '-' { 1 } else { 0 }
+    let n: f64 = 0.0
+    let part: f64 = 0.0
+    if k >= s.len() || !digit(s[k]) { return .None }
+    while k < s.len() {
+        if s[k] == '.' && part == 0.0 && k + 1 < s.len() { part = 1.0; k += 1; continue }
+        if !digit(s[k]) { return .None }
+        if part > 0.0 { part = part / 10.0; n += (s[k] - '0').to_f64() * part } else { n = n * 10.0 + (s[k] - '0').to_f64() }
+        k += 1
+    }
+    .Some(if s[0] == '-' { 0.0 - n } else { n })
+}
+
+/// `v` as the kind of thing that `like` is, also when that isn't there. None when a text is no number.
+priv fn turned(v: Val, like: Val) -> Option<Val> {
+    if like is .Flag { .. } {
+        return .Some(match v { .Num { n } => .Flag { on: n != 0.0 }, .Text { s } => .Flag { on: same(s, b"true") || same(s, b"1") }, .Nothing { number } => if number { .Flag { on: false } } else { v.clone() }, .Flag { .. } => v.clone() })
+    }
+    let to_number = match like { .Num { .. } => true, .Nothing { number } => number, _ => false }
+    .Some(match v {
+        .Nothing { number } => if to_number == number { v.clone() } else if to_number { .Nothing { number: true } } else { .Text { s: own(b"0") } }
+        .Num { n } => if to_number { v.clone() } else { .Text { s: number_text(n) } }
+        .Text { s } => if to_number { .Num { n: number_in(s)? } } else { v.clone() }
+        .Flag { on } => if to_number { .Num { n: if on { 1.0 } else { 0.0 } } } else { .Text { s: own(if on { "true" } else { "false" }) } }
+    })
+}
+
+priv fn number_text(n: f64) -> std.bytes.Bytes {
+    let b = own(b"")
+    let whole = n.to_u64()
+    b.push_u64(whole)
+    let rest = n - whole.to_f64()
+    if rest > 0.0 { b.push_byte('.'); for _ in 0..6 { if rest <= 0.0000001 { break }; rest = rest * 10.0; let one = rest.to_u64(); b.push_u64(one); rest = rest - one.to_f64() } }
+    b
+}
+
+/// What the filter makes of a row, or None when a column isn't the number it is compared with. `cell` gives a column.
+fn Sift.value(mut f: Sift, at: u64, cell: |[u8]| -> Val) -> Option<Val> {
+    match f.nodes[at] {
+        .Column { name } => .Some(cell(name))
+        .Value { v } => .Some(v.clone())
+        .Not { a } => .Some(.Flag { on: !truth(f.value(a, cell)?) })
+        .Both { a, b } => .Some(.Flag { on: truth(f.value(a, cell)?) && truth(f.value(b, cell)?) })
+        .Either { a, b } => .Some(.Flag { on: truth(f.value(a, cell)?) || truth(f.value(b, cell)?) })
+        .Match { a, p, no } => {
+            let v = f.value(a, cell)?
+            if !(f.nodes[a] is .Column { .. } || v is .Text { .. }) { return .None }
+            let text = match turned(v, .Text { s: own(b"") })? { .Text { s } => s.clone(), _ => own(b"") }
+            let hit = f.patterns[p].steps.len() == 0 && f.patterns[p].plain is .None || f.patterns[p].matches(text, true)
+            .Some(.Flag { on: hit != no })
+        }
+        .Compare { how, a, b } => {
+            let x = f.value(a, cell)?
+            let y = f.value(b, cell)?
+            let left = f.nodes[a] is .Column { .. }
+            let right = f.nodes[b] is .Column { .. }
+            if left && !right { x = turned(x, y)? } else { y = turned(y, x)? }
+            // A text that isn't there comes before all others. A number that isn't there is neither the same nor another.
+            let gone = x is .Nothing { .. } || y is .Nothing { .. }
+            if gone && !((x is .Text { .. } || x is .Nothing { number: false }) && (y is .Text { .. } || y is .Nothing { number: false })) { return .Some(.Flag { on: false }) }
+            let order: Ordering = match (x, y) {
+                (.Num { n: p }, .Num { n: q }) => if p < q { .Less } else if p > q { .Greater } else { .Equal }
+                (.Text { s: p }, .Text { s: q }) => p.view_of().cmp(q.view_of())
+                (.Flag { on: p }, .Flag { on: q }) => if p == q { .Equal } else if q { .Less } else { .Greater }
+                _ => if x is .Text { .. } { .Greater } else if y is .Text { .. } { .Less } else { .Equal }
+            }
+            .Some(.Flag { on: match how { 0 => order is .Equal, 1 => !(order is .Equal), 2 => order is .Less, 3 => !(order is .Greater), 4 => order is .Greater, _ => !(order is .Less) } })
+        }
+    }
+}
+
+/// Whether a row stays.
+pub fn Sift.keeps(mut f: Sift, cell: |[u8]| -> Val) -> Option<bool> { .Some(truth(f.value(f.top, cell)?)) }
